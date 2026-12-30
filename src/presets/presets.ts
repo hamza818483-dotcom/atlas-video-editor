@@ -136,6 +136,26 @@ export const PRESETS: Preset[] = [
     subtitle: {small:"কেমিস্ট্রিতে দক্ষতা চাই",hero:"কেমিস্ট্রি ২০+",heroColor:"#F97316",gradient:false,scrimOpacity:0.48,size:64,entrance:"pop",sfx:true},
     musicVolume:0.2,sfxVolume:0.55,
   },
+  {
+    id: "smartboard-class",
+    name: "Smartboard Class",
+    description:
+      "Long class/promo: teacher + full board, green chapter list, hand annotation, voice only, no music/SFX.",
+    layout: "smartboard",
+    transition: "hard-cut",
+    subtitle: {
+      small: "অধ্যায় তালিকা",
+      hero: "জীববিজ্ঞান",
+      heroColor: "#22C55E",
+      gradient: false,
+      scrimOpacity: 0.25,
+      size: 38,
+      entrance: "fade",
+      sfx: false,
+    },
+    musicVolume: 0,
+    sfxVolume: 0,
+  },
 ];
 
 /** Preset applied to a brand-new project when none is chosen. */
