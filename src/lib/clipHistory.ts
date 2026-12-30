@@ -59,6 +59,6 @@ export function splitClips(clips: Clip[], time: number, selectedId: string | nul
   if (!targets.size) return clips;
   return clips.flatMap(clip => targets.has(clip.id) ? [
     { ...clip, duration: time - clip.start },
-    { ...clip, id: nextId(), start: time, duration: clip.start + clip.duration - time },
+    { ...clip, id: nextId(), start: time, duration: clip.start + clip.duration - time, ...(clip.src || clip.mediaKey || clip.sourceOffset !== undefined ? {sourceOffset:(clip.sourceOffset??0)+(time-clip.start)*(clip.rate??1)}:{}) },
   ] : [clip]);
 }

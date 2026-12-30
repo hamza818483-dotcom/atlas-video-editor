@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Clip, TrackKind } from '../types';
+import {maxDuration,offsetOf,rateOf} from '../lib/composition';
 import { MIN_SPLIT_DURATION } from '../lib/clipHistory';
 
 interface TimelineProps {
@@ -13,6 +14,7 @@ interface TimelineProps {
   onSplit: () => void;
   canSplit: boolean;
   onDelete: () => void;
+  onRippleDelete: () => void;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
@@ -42,15 +44,16 @@ function fmt(t: number): string {
 interface DragState {
   id: string;
   pointerId: number;
-  mode: 'move' | 'trim';
+  mode: 'move' | 'trim' | 'trim-left';
   startX: number;
   origStart: number;
   origDuration: number;
+  clip: Clip;
 }
 
-export default function Timeline({ clips, setClips, time, setTime, duration, selectedId, onSelect, onSplit, canSplit, onDelete, onUndo, onRedo, canUndo, canRedo }: TimelineProps) {
+export default function Timeline({ clips, setClips, time, setTime, duration, selectedId, onSelect, onSplit, canSplit, onDelete, onRippleDelete, onUndo, onRedo, canUndo, canRedo }: TimelineProps) {
   const [pxPerSec, setPxPerSec] = useState(56);
-  const [draft, setDraft] = useState<{id: string; start: number; duration: number} | null>(null);
+  const [draft, setDraft] = useState<{id: string; start: number; duration: number; sourceOffset?:number} | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -69,7 +72,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     return out;
   }, [total, tickStep]);
 
-  function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim') {
+  function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim' | 'trim-left') {
     if (!e.isPrimary || e.button !== 0 || dragRef.current) return;
     e.preventDefault();
     e.stopPropagation();
@@ -77,7 +80,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       id: clip.id, pointerId: e.pointerId, mode, startX: e.clientX,
-      origStart: clip.start, origDuration: clip.duration,
+      origStart: clip.start, origDuration: clip.duration, clip,
     };
   }
 
@@ -87,9 +90,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     const dx = e.clientX - d.startX;
     const dt = dx / pxPerSec;
     if (Math.abs(dx) < 2) return {id: d.id, start: d.origStart, duration: d.origDuration};
-    return d.mode === 'move'
-      ? {id: d.id, start: clamp(snap(d.origStart + dt), 0, Math.max(0, total - d.origDuration)), duration: d.origDuration}
-      : {id: d.id, start: d.origStart, duration: clamp(snap(d.origDuration + dt), Math.min(MIN_CLIP, d.origDuration), total - d.origStart)};
+    if(d.mode==='move')return {id:d.id,start:clamp(snap(d.origStart+dt),0,Math.max(0,total-d.origDuration)),duration:d.origDuration};
+    if(d.mode==='trim-left'){
+      const hasSource=!!(d.clip.src||d.clip.mediaKey);
+      const change=clamp(snap(d.origStart+dt)-d.origStart,Math.max(-d.origStart,hasSource?-offsetOf(d.clip)/rateOf(d.clip):-Infinity),d.origDuration-Math.min(MIN_CLIP,d.origDuration));
+      return {id:d.id,start:d.origStart+change,duration:d.origDuration-change,...(hasSource?{sourceOffset:offsetOf(d.clip)+change*rateOf(d.clip)}:{})};
+    }
+    return {id:d.id,start:d.origStart,duration:clamp(snap(d.origDuration+dt),Math.min(MIN_CLIP,d.origDuration),Math.max(Math.min(MIN_CLIP,d.origDuration),Math.min(total-d.origStart,maxDuration(d.clip))))};
   }
 
   function updateDrag(e: React.PointerEvent) {
@@ -103,7 +110,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     dragRef.current = null;
     setDraft(null);
     // One undoable change per completed gesture, regardless of pointermove count.
-    setClips(prev => prev.map(clip => clip.id !== next.id ? clip : {...clip, start: next.start, duration: next.duration}));
+    setClips(prev => prev.map(clip => clip.id !== next.id ? clip : {...clip, start: next.start, duration: next.duration,...(next.sourceOffset!==undefined?{sourceOffset:next.sourceOffset}:{})}));
   }
 
   function cancelDrag(e: React.PointerEvent) {
@@ -144,6 +151,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
         >
           Delete selected
         </button>
+        <button type="button" onClick={onRippleDelete} disabled={!selected} className="atlas-ghost h-8 whitespace-nowrap text-xs" title="Delete and close gap on this track">Ripple delete</button>
         {selected && (
           <span className="max-w-56 truncate text-xs text-ink-secondary">
             {selected.title} · {fmt(selected.start)} · {selected.duration.toFixed(1)}s
@@ -265,6 +273,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                         <span className="pointer-events-none shrink-0 pr-2 font-time text-[10px] text-white/85">
                           {shown.duration.toFixed(1)}s
                         </span>
+                        <div onPointerDown={e=>startDrag(e,clip,'trim-left')} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none border-r border-white/20 bg-black/15" title="Drag to trim left"/>
                         {/* Trim handle (right edge) */}
                         <div
                           onPointerDown={(e) => startDrag(e, clip, 'trim')}
