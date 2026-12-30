@@ -155,7 +155,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 
 /** Area where scene graphics live, per framing mode. */
 function sceneArea(mode: VideoMode, ringSize: number) {
-  if (mode === 'ring') return { x: 48, y: 486, w: STAGE_W - 96, h: 560 };
+  if (mode === 'ring') return { x: 48, y: 470, w: STAGE_W - 96, h: 600 };
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
   return { x: 48, y: 640, w: STAGE_W - 96, h: 430 }; // full: lower stage over video
@@ -194,14 +194,14 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
-  const mode = s.scene?.layout || s.framing.mode;
+  const mode = s.scene?.layout || (s.scene?.type === 'full' ? 'full' : s.framing.mode);
   // Framing guide (step 1): still frame completely fixed, tall yellow
   // oval ring over it. Drag moves ring, slider resizes, image no zoom/pan.
   if (s.framingGuide) {
     const src: FrameSource | null = s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster
       : (s.video && s.video.readyState >= 2 ? s.video : null);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-    if (src) drawVideoFixed(ctx, src, { ...s.framing, zoom: 1, offsetX: 0, offsetY: 0 });
+    if (src) { const vw=srcW(src), vh=srcH(src); const sc=Math.min(STAGE_W/vw, STAGE_H/vh); const dw=vw*sc, dh=vh*sc; ctx.drawImage(src,(STAGE_W-dw)/2,(STAGE_H-dh)/2,dw,dh); }
     const g = ringGeometry(s.framing.ringSize, s.framing.ringX, s.framing.ringY);
     ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2);
     ctx.strokeStyle = '#FFD400'; ctx.lineWidth = 8; ctx.stroke();
@@ -227,7 +227,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     } else if (mode === 'ring') {
       const isCircle = s.scene?.type === 'crowd' || s.scene?.type === 'network';
       if (isCircle) {
-        const r = 118, ccx = STAGE_W / 2, ccy = s.scene?.type === 'network' ? 300 : 640;
+        const r = 105, ccx = STAGE_W / 2, ccy = 205;
         ctx.save();
         ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2); ctx.clip();
         drawHeadCrop(ctx, frameSrc, s.framing, ccx - r, ccy - r, r * 2, r * 2);
@@ -529,7 +529,7 @@ function drawSceneContent(
       const nodes = (pay.nodes && pay.nodes.length ? pay.nodes
         : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 6);
       drawLines(ctx, s, scene, area, local, font, 0);
-      const cy = area.y + 330, radius = Math.min(210, area.w / 2 - 70);
+      const cy = area.y + 360, radius = Math.min(190, area.w / 2 - 80);
       const pts = nodes.map((_, i) => {
         const a = (i / Math.max(1, nodes.length)) * Math.PI * 2 - Math.PI / 2;
         return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius * 0.72 };
@@ -588,7 +588,7 @@ function drawSceneContent(
           if (gone) continue;
           const x = area.x + 40 + col * ((area.w - 80) / (cols - 1));
           const wave = Math.sin(local * 5 + col * 0.8 + r) * 12;
-          const y = area.y + 250 + r * 74 + wave;
+          const y = area.y + 300 + r * 68 + wave;
           ctx.fillStyle = i % 5 === 0 ? accent : c.muted;
           ctx.beginPath(); ctx.arc(x, y - 18, 17, 0, Math.PI * 2); ctx.fill();
           rr(ctx, x - 21, y + 2, 42, 34, 14); ctx.fill();

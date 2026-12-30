@@ -58,7 +58,7 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 
 /* Editor tab bar: Style/Animation/Text/Picture/Colour/Sound/Pauses */
 .cm-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--border-subtle); border-radius: 24px; background: var(--app-bg); }
-.cm-tab { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cm-tab { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 6px 8px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .cm-tab[aria-selected="true"] { background: #f5f5f7; color: #111114; }
 
 /* Style card: shudhu CutMaster 5ta — Reel Edit FREE, baki Premium */
@@ -83,7 +83,7 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 @media (min-width: 1024px) {
   .cm-edit-grid { grid-template-columns: 400px minmax(0,1fr); align-items: start; }
   .cm-edit-grid .cm-preview-col { position: sticky; top: 76px; }
-  .cm-tabs { flex-wrap: nowrap; border-radius: 999px; }
+  .cm-tabs { flex-wrap: wrap; border-radius: 24px; }
   .cm-style-grid { grid-template-columns: repeat(5, minmax(0,1fr)); }
   .cm-frame-grid { display: grid; grid-template-columns: 400px minmax(0,1fr); gap: 20px; align-items: start; }
 }
