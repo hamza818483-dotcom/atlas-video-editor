@@ -211,6 +211,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     return;
   }
   const sceneSpan = s.scene ? Math.max(0.3, s.scene.end - s.scene.start) : 1;
+  // Screen change transition (CutMaster feel): first 300ms frame
+  // scale 1.06->1 + fade, hard cut na. Full<->box morph feel ashe.
+  const transP = s.scene ? easeOut(Math.min(1, Math.max(0, (s.time - s.scene.start) / 0.3))) : 1;
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.75 * transP;
+  const tScale = 1.06 - 0.06 * transP;
+  ctx.translate(STAGE_W/2, STAGE_H/2); ctx.scale(tScale, tScale); ctx.translate(-STAGE_W/2, -STAGE_H/2);
   const sceneP = s.scene ? clamp01((s.time - s.scene.start) / sceneSpan) : 0;
   const effFraming = s.scene?.payload?.zoom
     ? { ...s.framing, zoom: s.framing.zoom * (1 + 0.16 * sceneP) }
@@ -279,6 +286,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     ctx.restore();
   }
 
+  ctx.restore();
   // Subtitle: full-width lower gradient scrim (never a tight box).
   if (s.showSubtitle && s.words.length) {
     const subT = s.time + (s.subtitleOffset || 0);

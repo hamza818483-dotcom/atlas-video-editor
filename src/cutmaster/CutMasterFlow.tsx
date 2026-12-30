@@ -25,6 +25,7 @@ import {
   getStyle, listUiStyles,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
+import { sfxSchedule, type SfxKind } from './sfx';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
@@ -149,6 +150,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const mediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
   const voiceGainRef = useRef<GainNode | null>(null);
   const lastSceneRef = useRef<string | null>(null);
+  const firedSfxRef = useRef<Set<string>>(new Set());
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
   stateRef.current = { step, poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
@@ -395,24 +397,43 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     } catch { return null; }
   }, [voiceVol, cleanedVoice]);
 
-  const playSfx = useCallback((kind: 'pop' | 'ding' | 'tick') => {
+  const playSfx = useCallback((kind: SfxKind, gainMul = 1) => {
     const st = stateRef.current;
     if (!st.sfxOn || st.sfxVol <= 0) return;
     try {
       audioCtxRef.current ??= new AudioContext();
-      const ctx = audioCtxRef.current;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      const freq = kind === 'ding' ? 1180 : kind === 'tick' ? 900 : 520;
-      o.type = 'sine';
-      o.frequency.setValueAtTime(freq, ctx.currentTime);
-      o.frequency.exponentialRampToValueAtTime(freq * 0.55, ctx.currentTime + 0.14);
-      g.gain.setValueAtTime((st.sfxVol / 100) * 0.16, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
-      o.connect(g);
-      g.connect(ctx.destination);
+      const ctx = audioCtxRef.current; const t0 = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.value = (st.sfxVol / 100) * 0.22 * gainMul;
+      master.connect(ctx.destination);
       const dest = (window as any).__atlasRenderDest as MediaStreamAudioDestinationNode | undefined;
-      if (dest) g.connect(dest);
-      o.start(); o.stop(ctx.currentTime + 0.22);
+      if (dest) master.connect(dest);
+      const tone = (f0:number,f1:number,dur:number,type:OscillatorType='sine',vol=1,delay=0)=>{
+        const o=ctx.createOscillator(),g=ctx.createGain();
+        o.type=type; o.frequency.setValueAtTime(f0,t0+delay);
+        o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t0+delay+dur);
+        g.gain.setValueAtTime(vol,t0+delay);
+        g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);
+        o.connect(g); g.connect(master); o.start(t0+delay); o.stop(t0+delay+dur+0.02);
+      };
+      const noise=(dur:number,f0:number,f1:number,vol=1)=>{
+        const len=Math.floor(ctx.sampleRate*dur), buf=ctx.createBuffer(1,len,ctx.sampleRate);
+        const d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+        const src=ctx.createBufferSource(); src.buffer=buf;
+        const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.2;
+        bp.frequency.setValueAtTime(f0,t0); bp.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+        const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t0);
+        g.gain.exponentialRampToValueAtTime(vol,t0+dur*0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+        src.connect(bp); bp.connect(g); g.connect(master); src.start(t0);
+      };
+      if(kind==='whoosh') noise(0.28,400,2400,0.9);
+      else if(kind==='send'){ noise(0.22,900,3200,0.7); tone(700,1400,0.18,'sine',0.4); }
+      else if(kind==='riser') tone(300,900,0.5,'sine',0.5);
+      else if(kind==='ding'){ tone(1318,1318,0.35,'sine',0.8); tone(1975,1975,0.28,'sine',0.35); }
+      else if(kind==='click'){ tone(1800,900,0.06,'square',0.35); tone(500,300,0.08,'sine',0.6,0.02); }
+      else if(kind==='tick') tone(1100,800,0.05,'sine',0.5);
+      else tone(520,240,0.14,'sine',0.9); // pop
     } catch { /* sfx optional */ }
   }, []);
 
@@ -436,9 +457,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         }
       }
       const scene = st.scenes.find((s: ResolvedScene) => t >= s.start && t < s.end) || st.scenes[st.scenes.length - 1] || null;
-      if (scene && scene.id !== lastSceneRef.current) {
-        if (lastSceneRef.current && !v.paused) playSfx(scene.type === 'counter' ? 'ding' : 'pop');
-        lastSceneRef.current = scene.id;
+      if (scene && scene.id !== lastSceneRef.current) lastSceneRef.current = scene.id;
+      if (!v.paused && st.scenes?.length) {
+        const sched = sfxSchedule(st.scenes);
+        for (const e of sched) {
+          const key = e.at.toFixed(2) + e.kind;
+          if (t >= e.at && t < e.at + 0.12 && !firedSfxRef.current.has(key)) { firedSfxRef.current.add(key); playSfx(e.kind, e.gain); }
+        }
+        if (firedSfxRef.current.size > 400) firedSfxRef.current.clear();
       }
       const segs: KeepSegment[] = keepSegmentsRef.current;
       const outDur = segs.length ? segs.reduce((n: number, sg: KeepSegment) => n + sg.sourceEnd - sg.sourceStart, 0) : (st.duration || v.duration || 1);
@@ -569,7 +595,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       v.pause();
       v.currentTime = keepSegments[0]?.sourceStart ?? 0;
       await new Promise((r) => setTimeout(r, 180));
-      lastSceneRef.current = null;
+      lastSceneRef.current = null; firedSfxRef.current.clear();
       rec.start(250);
       startMusic(audio?.dest);
       await v.play();

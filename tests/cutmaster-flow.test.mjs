@@ -294,3 +294,17 @@ test('scene strip CutMaster moto: thumb, playhead, holud border, silence lekha, 
   assert.ok(css.includes('#f5c542'), 'holud border colour');
   assert.ok(!flow.includes('Silence cut:'), 'purono silence lekha nai');
 });
+
+test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async () => {
+  const { sfxSchedule } = await import('../src/cutmaster/sfx.ts');
+  const mk=(type,start,end,payload={})=>({id:type+start,type,start,end,payload,lines:[],transcript:'x'});
+  const sched=sfxSchedule([mk('full',0,3),mk('counter',3,6),mk('compose',6,9),mk('checks',9,12,{rows:[{text:'a',ok:true},{text:'b',ok:true}]})]);
+  assert.ok(sched.some(e=>e.kind==='whoosh'&&e.at===3));
+  assert.ok(sched.some(e=>e.kind==='ding'));
+  assert.ok(sched.filter(e=>e.kind==='tick').length>=6);
+  assert.ok(sched.some(e=>e.kind==='send'));
+  const draw=readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.ok(draw.includes('transP')&&draw.includes('0.3'));
+  const flow=readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.ok(flow.includes('sfxSchedule')&&flow.includes('whoosh'));
+});
