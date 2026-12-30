@@ -7,7 +7,7 @@ import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel f
 import AudioPanel from './components/AudioPanel';import PresetsPanel from './components/PresetsPanel';import ToolsPanel from './components/ToolsPanel';
 import ExportPanel from './components/ExportPanel';import MediaPanel from './components/MediaPanel';import EffectsPanel from './components/EffectsPanel';
 import ProgressPanel from './components/ProgressPanel';import Inspector from './components/Inspector';
-import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';
+import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';import CutMasterPanel from './components/CutMasterPanel';
 import type {Clip,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl} from './lib/editorApi';
 
@@ -20,18 +20,17 @@ export default function App(){
  const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState('full');const [transition,setTransition]=useState('light-leak');
  const [preset,setPreset]=useState('teaching');const [musicVolume,setMusicVolume]=useState(20);const [sfxVolume,setSfxVolume]=useState(60);
  const [selectedId,setSelectedId]=useState<string|null>(null);const undoRef=useRef<Clip[][]>([]);
- const [mode,setMode]=useState<'auto'|'mobile'|'desktop'>(()=>(localStorage.getItem('atlas-editor-mode') as any)||'auto');
+ // Layout is automatic only: desktop at >=1024px viewport, mobile below. No mode buttons.
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
- useEffect(()=>{const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
- const effectiveMode=mode==='auto'?(wide?'desktop':'mobile'):mode;
- const chooseMode=(m:'auto'|'mobile'|'desktop')=>{setMode(m);localStorage.setItem('atlas-editor-mode',m)};const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
+ useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
+ const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
  const [subtitle,setSubtitle]=useState<SubtitleStyle>({small:'কেমিস্ট্রিতে দক্ষতা চাই',hero:'কেমিস্ট্রি ২০+',heroColor:'#F05623',gradient:false,scrimOpacity:0.42,size:1,entrance:'fade-blur-drift',sfx:true});
  const [clips,setClips]=useState<Clip[]>([
-  {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#111827'},
-  {id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#16a34a'},
-  {id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#d97706'},
-  {id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#ea580c'},
-  {id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#2563eb'}]);
+  {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},
+  {id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#3F5A4C'},
+  {id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#5A4A3A'},
+  {id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#7A4E38'},
+  {id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#3A4A66'}]);
  const project:Project=useMemo(()=>({name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume}),[name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume]);
  const stateRef=useRef({project,tab,time,playing});stateRef.current={project,tab,time,playing};
 
@@ -123,11 +122,7 @@ export default function App(){
  const selected=clips.find(c=>c.id===selectedId)||null;
 
  return <div className={"atlas-editor mode-"+effectiveMode} data-mode={effectiveMode}>
-  <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}
-   layoutControls={<div className="atlas-layout-switch flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface-raised p-0.5" role="group" aria-label="Layout mode">
-    {(['auto','mobile','desktop'] as const).map(m=><button key={m} type="button" onClick={()=>chooseMode(m)} aria-pressed={mode===m}
-      className={`rounded-sm px-2 py-1.5 text-[11px] font-medium capitalize transition-colors duration-150 ${mode===m?'bg-surface-active text-ink-primary':'text-ink-secondary hover:bg-surface-hover'}`}>{m}</button>)}
-   </div>}/>
+  <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}/>
   <div className="editor-grid">
    <Sidebar tab={tab} setTab={setTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
    <section className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
@@ -148,6 +143,7 @@ export default function App(){
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Pro'&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
     {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
+    {tab==='CutMaster'&&<CutMasterPanel onAdd={(t:string)=>add(t,'graphic')} onVideo={(u:string)=>setVideoSrc(u)}/>}
     {tab==='Canvas'&&<CanvasStage time={time} clips={clips} onAdd={add}/>}
     {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}

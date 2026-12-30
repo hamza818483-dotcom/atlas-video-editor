@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 interface TopBarProps {
   name: string;
   setName: (name: string) => void;
@@ -7,7 +6,6 @@ interface TopBarProps {
   onExport: () => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
-  layoutControls?: ReactNode;
 }
 
 const secondaryButtonClass = "btn2 h-8 shrink-0 whitespace-nowrap";
@@ -83,7 +81,6 @@ export default function TopBar({
   onExport,
   theme = "light",
   onToggleTheme,
-  layoutControls,
 }: TopBarProps) {
   const isDark = theme === "dark";
 
@@ -118,7 +115,6 @@ export default function TopBar({
           />
         </div>
 
-        {layoutControls}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onToggleTheme && (
             <button

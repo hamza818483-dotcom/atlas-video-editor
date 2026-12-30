@@ -31,6 +31,7 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--border-subtle); background: var(--surface-raised); color: var(--text-primary); font-size: 11px; font-weight: 500; }
 .field { width: 100%; border: 1px solid var(--border-default); border-radius: 5px; background: var(--surface-raised); color: var(--text-primary); padding: 6px 8px; font-size: 12px; line-height: 18px; }
 input.field, select.field { min-height: 32px; }
+textarea.field { min-height: 64px; }
 .field:hover { border-color: var(--border-strong); }
 .field:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
 .field::placeholder { color: var(--text-muted); }
@@ -70,7 +71,7 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
   grid-template-areas: "rail assets preview inspector" "timeline timeline timeline timeline";
   overflow: auto;
 }
-.mode-desktop .sidebar-desktop { display: flex; min-height: 0; overflow: auto; border-right: 1px solid var(--border-subtle); }
+.mode-desktop .sidebar-desktop { display: flex; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; border-right: 1px solid var(--border-subtle); }
 .mode-desktop .editor-panel { min-height: 0; overflow: auto; border-right: 1px solid var(--border-subtle); }
 .mode-desktop .editor-inspector { min-height: 0; overflow: auto; border-left: 1px solid var(--border-subtle); }
 .mode-desktop .editor-main, .mode-desktop .editor-timeline { min-height: 0; overflow: hidden; }
@@ -89,8 +90,6 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .mode-mobile .sidebar-mobile { display: block; }
 .mode-mobile .mobile-menu-dialog { display: block; }
 .mode-mobile .atlas-topbar-inner { min-height: 52px; height: auto; flex-wrap: wrap; padding-block: 5px; }
-.mode-mobile .atlas-layout-switch { order: 5; margin-left: auto; }
-.mode-mobile .atlas-layout-switch button { min-height: 36px; }
 .mode-mobile :is(.btn, .btn2, .atlas-ghost) { min-height: 44px; }
 .mode-mobile .atlas-icon { width: 44px; height: 44px; }
 .mode-mobile .field:is(input,select,textarea) { font-size: 16px; min-height: 44px; }
@@ -117,7 +116,7 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .sidebar-desktop .atlas-nav-sections { padding: 8px 0; }
 .sidebar-desktop .atlas-nav-heading { display: none; }
 .sidebar-desktop .atlas-nav-sections > div + div { border-top: 1px solid var(--border-subtle); padding-top: 8px; }
-.sidebar-desktop .atlas-nav-item, .sidebar-desktop .atlas-project-btn { width: 40px; height: 40px; padding: 0; margin-inline: auto; justify-content: center; }
+.sidebar-desktop .atlas-nav-item, .sidebar-desktop .atlas-project-btn { flex-shrink: 0; transform: none; width: 40px; height: 40px; padding: 0; margin-inline: auto; justify-content: center; }
 .sidebar-desktop .atlas-nav-label { display: none; }
 .sidebar-desktop .atlas-project-tools { padding-inline: 0; }
 .atlas-project-btn:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -152,15 +151,12 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .editor-panel :is(input, select, textarea).field { min-width: 0; }
 /* The existing advanced tools need a slightly wider workspace. */
 @media (min-width: 1200px) {
-  .mode-desktop .editor-grid:has(.editor-panel:is([aria-label="Canvas panel"],[aria-label="Pro panel"],[aria-label="MotionPilot panel"],[aria-label="Export panel"],[aria-label="Fine panel"])) {
+  .mode-desktop .editor-grid:has(.editor-panel:is([aria-label="Canvas panel"],[aria-label="Pro panel"],[aria-label="MotionPilot panel"],[aria-label="Export panel"],[aria-label="Fine panel"],[aria-label="CutMaster panel"])) {
     --assets-width: 420px;
   }
 }
 @media (min-width: 1024px) and (max-width: 1199px) {
-  .mode-desktop .editor-grid:has(.editor-panel:is([aria-label="Canvas panel"],[aria-label="Pro panel"],[aria-label="MotionPilot panel"],[aria-label="Export panel"],[aria-label="Fine panel"])) {
+  .mode-desktop .editor-grid:has(.editor-panel:is([aria-label="Canvas panel"],[aria-label="Pro panel"],[aria-label="MotionPilot panel"],[aria-label="Export panel"],[aria-label="Fine panel"],[aria-label="CutMaster panel"])) {
     --assets-width: 320px;
   }
-}
-@media (max-width: 480px) {
-  .mode-mobile .atlas-layout-switch { flex-basis: 100%; justify-content: center; }
 }

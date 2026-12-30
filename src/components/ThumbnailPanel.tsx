@@ -45,19 +45,19 @@ export default function ThumbnailPanel(){
   const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`thumbnail-${platform}-${W}x${H}.png`;a.click();setShowSafe(true)},80)};
  const onPhoto=(f:File)=>{const img=new Image();img.onload=()=>{setPhoto(img);setPhotoName(f.name)};img.src=URL.createObjectURL(f)};
  const label='text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-zinc-400';
- const field='w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#f05623] focus:ring-2 focus:ring-[#f05623]/25 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500';
+ const field='w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#FF8A50] focus:ring-2 focus:ring-[#FF8A50]/25 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-zinc-100 dark:placeholder:text-zinc-500';
  return <div className="space-y-4">
   <div className="flex items-center justify-between">
    <h3 className="text-sm font-extrabold text-gray-900 dark:text-zinc-100">Thumbnail</h3>
-   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-gray-600 dark:bg-zinc-800 dark:text-zinc-300">{W} × {H} PNG</span>
+   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-gray-600 dark:bg-[#20222A] dark:text-zinc-300">{W} × {H} PNG</span>
   </div>
 
   <div className="space-y-1.5">
    <p className={label}>Platform</p>
    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Platform">
     {PLATFORMS.map(p=>{const on=platform===p.id;return <button key={p.id} role="radio" aria-checked={on} onClick={()=>setPlatform(p.id)}
-     className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${on?'border-[#f05623] bg-[#f05623]/10 ring-1 ring-[#f05623] dark:bg-[#f05623]/15':'border-gray-200 bg-white hover:border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600'}`}>
-     <span className={`${p.box} shrink-0 rounded-[4px] border-2 ${on?'border-[#f05623] bg-[#f05623]/20':'border-gray-300 bg-gray-100 dark:border-zinc-600 dark:bg-zinc-800'}`}/>
+     className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${on?'border-[#FF8A50] bg-[#FF8A50]/10 ring-1 ring-[#FF8A50] dark:bg-[#FF8A50]/15':'border-gray-200 bg-white hover:border-gray-300 dark:border-[#26282E] dark:bg-[#181A1F] dark:hover:border-zinc-600'}`}>
+     <span className={`${p.box} shrink-0 rounded-[4px] border-2 ${on?'border-[#FF8A50] bg-[#FF8A50]/20':'border-gray-300 bg-gray-100 dark:border-zinc-600 dark:bg-[#20222A]'}`}/>
      <span className="min-w-0">
       <span className="block text-xs font-extrabold text-gray-900 dark:text-zinc-100">{p.name} <span className="font-bold text-gray-400 dark:text-zinc-500">{p.ratio}</span></span>
       <span className="block text-[11px] font-semibold tabular-nums text-gray-500 dark:text-zinc-400">{p.size}</span>
@@ -70,13 +70,13 @@ export default function ThumbnailPanel(){
    <p className={label}>Template</p>
    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Template">
     {TEMPLATES.map(t=>{const on=tpl.id===t.id;return <button key={t.id} role="radio" aria-checked={on} onClick={()=>setTpl(t)} title={t.name}
-     className={`group overflow-hidden rounded-xl border text-left transition ${on?'border-[#f05623] ring-2 ring-[#f05623]':'border-gray-200 hover:border-gray-300 dark:border-zinc-700 dark:hover:border-zinc-600'}`}>
+     className={`group overflow-hidden rounded-xl border text-left transition ${on?'border-[#FF8A50] ring-2 ring-[#FF8A50]':'border-gray-200 hover:border-gray-300 dark:border-[#26282E] dark:hover:border-zinc-600'}`}>
      <span className="relative flex aspect-[4/3] flex-col items-center justify-center gap-1 px-2" style={{background:`linear-gradient(135deg,${t.bg[0]},${t.bg[1]})`}}>
       <span className="h-2 w-3/4 rounded-full" style={{background:t.accent}}/>
       <span className="h-1.5 w-1/2 rounded-full opacity-90" style={{background:t.text}}/>
-      {on&&<span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#f05623] text-[10px] font-extrabold leading-none text-white">✓</span>}
+      {on&&<span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#FF8A50] text-[10px] font-extrabold leading-none text-white">✓</span>}
      </span>
-     <span className={`block truncate px-1.5 py-1 text-[10px] font-bold ${on?'bg-[#f05623]/10 text-gray-900 dark:bg-[#f05623]/15 dark:text-zinc-100':'bg-white text-gray-600 dark:bg-zinc-900 dark:text-zinc-400'}`}>{t.name}</span>
+     <span className={`block truncate px-1.5 py-1 text-[10px] font-bold ${on?'bg-[#FF8A50]/10 text-gray-900 dark:bg-[#FF8A50]/15 dark:text-zinc-100':'bg-white text-gray-600 dark:bg-[#181A1F] dark:text-zinc-400'}`}>{t.name}</span>
     </button>})}
    </div>
   </div>
@@ -94,14 +94,14 @@ export default function ThumbnailPanel(){
   <div className="space-y-1.5">
    <p className={label}>Face / photo</p>
    {photo
-    ?<div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900">
+    ?<div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-[#26282E] dark:bg-[#181A1F]">
       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-700 dark:text-zinc-200">{photoName||'Photo added'}</span>
-      <label className="cursor-pointer text-xs font-bold text-[#f05623] hover:underline">Replace
+      <label className="cursor-pointer text-xs font-bold text-[#FF8A50] hover:underline">Replace
        <input type="file" accept="image/*" className="hidden" onChange={e=>e.target.files?.[0]&&onPhoto(e.target.files[0])}/></label>
       <button onClick={()=>{setPhoto(null);setPhotoName('')}} aria-label="Remove photo"
-       className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-500 transition hover:bg-gray-200 hover:text-gray-800 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100">✕</button>
+       className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-500 transition hover:bg-gray-200 hover:text-gray-800 dark:bg-[#20222A] dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100">✕</button>
      </div>
-    :<label className="block cursor-pointer rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-center transition hover:border-[#f05623] hover:bg-[#f05623]/5 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-[#f05623]">
+    :<label className="block cursor-pointer rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-center transition hover:border-[#FF8A50] hover:bg-[#FF8A50]/5 dark:border-[#26282E] dark:bg-[#181A1F] dark:hover:border-[#FF8A50]">
       <span className="block text-xs font-bold text-gray-700 dark:text-zinc-200">Add face / photo</span>
       <span className="mt-0.5 block text-[11px] font-medium text-gray-400 dark:text-zinc-500">Fills the frame, text stays on top</span>
       <input type="file" accept="image/*" className="hidden" onChange={e=>e.target.files?.[0]&&onPhoto(e.target.files[0])}/>
@@ -112,17 +112,17 @@ export default function ThumbnailPanel(){
    <div className="flex items-center justify-between">
     <p className={label}>Preview</p>
     <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-zinc-300">
-     <input type="checkbox" checked={showSafe} onChange={e=>setShowSafe(e.target.checked)} className="h-3.5 w-3.5 accent-[#f05623]"/>
+     <input type="checkbox" checked={showSafe} onChange={e=>setShowSafe(e.target.checked)} className="h-3.5 w-3.5 accent-[#FF8A50]"/>
      Centre safe zone
     </label>
    </div>
-   <div className="rounded-2xl bg-gray-100 p-3 dark:bg-zinc-900">
+   <div className="rounded-2xl bg-gray-100 p-3 dark:bg-[#181A1F]">
     <canvas ref={canvasRef} className={`block rounded-lg shadow-md ring-1 ring-black/10 dark:ring-white/10 ${platform==='yt'?'mx-auto w-3/5':'w-full'}`} style={{aspectRatio:`${W}/${H}`}}/>
    </div>
   </div>
 
   <button onClick={download}
-   className="w-full rounded-xl bg-gradient-to-br from-[#f05623] to-[#ff8a3d] px-3 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]">
+   className="w-full rounded-xl bg-gradient-to-br from-[#FF8A50] to-[#FF8A50] px-3 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]">
    Download PNG · {W} × {H}
   </button>
  </div>

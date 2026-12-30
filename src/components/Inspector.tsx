@@ -16,18 +16,16 @@ function Header({ subtitle }: { subtitle: string }) {
       <h2 className="text-[13px] font-semibold text-ink-primary">
         Inspector
       </h2>
-      <p className="mt-0.5 text-[11px] capitalize text-ink-muted">{subtitle}</p>
+      <p className="mt-0.5 text-xs capitalize text-ink-muted">{subtitle}</p>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-control border border-border-subtle bg-surface-raised px-2 py-1.5">
-      <dt className="label">{label}</dt>
-      <dd className="mt-1 truncate font-time text-[11px] font-medium tabular-nums text-ink-primary">
-        {value}
-      </dd>
+    <div className="grid min-h-8 grid-cols-[92px_minmax(0,1fr)] items-center gap-2">
+      <span className="label truncate">{label}</span>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -52,16 +50,16 @@ function FineControl({
     if (Number.isFinite(next)) onChange(clamp(next, min, max));
   };
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <label htmlFor={id} className="label">
+    <div className="grid min-h-8 grid-cols-[92px_minmax(0,1fr)] items-center gap-2">
+      <div className="min-w-0">
+        <label htmlFor={id} className="label block truncate">
           {label}
         </label>
         <span className="text-[11px] tabular-nums text-ink-muted">
           {min}–{max}%
         </span>
       </div>
-      <div className="flex items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <input
           id={id}
           type="range"
@@ -72,7 +70,7 @@ function FineControl({
           onChange={(event) => set(event.target.value)}
           className="atlas-range min-w-0 flex-1"
         />
-        <div className="relative w-[76px] shrink-0">
+        <div className="relative w-[64px] shrink-0">
           <input
             type="number"
             aria-label={`${label} percent`}
@@ -108,7 +106,7 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
         <Header subtitle="Clip properties" />
         <div className="flex flex-1 items-center justify-center px-6 py-10 text-center">
           <div>
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-surface-raised text-ink-muted border-border-subtle">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-raised text-ink-muted">
               <svg
                 aria-hidden="true"
                 className="h-5 w-5"
@@ -150,7 +148,7 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           <div className="flex items-start gap-3">
             <span
               aria-hidden="true"
-              className="mt-0.5 h-9 w-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15"
+              className="mt-0.5 h-8 w-8 shrink-0 rounded-md border border-black/10 dark:border-white/15"
               style={{ backgroundColor: selected.color }}
             />
             <div className="min-w-0 flex-1">
@@ -169,29 +167,18 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
             </div>
           </div>
 
-          <dl className="mt-4 grid grid-cols-3 gap-2">
-            <Stat label="Start" value={seconds(selected.start)} />
-            <Stat label="Duration" value={seconds(selected.duration)} />
-            <Stat label="End" value={seconds(selected.start + selected.duration)} />
-          </dl>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div>
-              <span className="label">Track</span>
-              <input className="field mt-1.5 capitalize" value={selected.track} readOnly />
-            </div>
-            <div>
-              <span className="label">Color</span>
-              <input className="field mt-1.5 tabular-nums" value={selected.color} readOnly />
-            </div>
+          <div className="mt-4 space-y-1">
+            <PropertyRow label="Start"><span className="font-time text-[12px] font-medium tabular-nums">{seconds(selected.start)}</span></PropertyRow>
+            <PropertyRow label="Duration"><span className="font-time text-[12px] font-medium tabular-nums">{seconds(selected.duration)}</span></PropertyRow>
+            <PropertyRow label="End"><span className="font-time text-[12px] font-medium tabular-nums">{seconds(selected.start + selected.duration)}</span></PropertyRow>
+            <PropertyRow label="Track"><input className="field capitalize" value={selected.track} readOnly /></PropertyRow>
+            <PropertyRow label="Color"><input className="field tabular-nums" value={selected.color} readOnly /></PropertyRow>
+            {details.map(([label, value]) => (
+              <PropertyRow key={label} label={label}>
+                <p className="field whitespace-pre-wrap break-words leading-5">{value}</p>
+              </PropertyRow>
+            ))}
           </div>
-
-          {details.map(([label, value]) => (
-            <div key={label} className="mt-3">
-              <span className="label">{label}</span>
-              <p className="field mt-1.5 whitespace-pre-wrap break-words leading-5">{value}</p>
-            </div>
-          ))}
         </section>
 
         <section className="space-y-3 border-t border-border-subtle pt-3">

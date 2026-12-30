@@ -315,7 +315,7 @@ export default function Preview({
                   {heroWords.map((word, index) => (
                     <span
                       key={`${word}-${index}`}
-                      className="inline-block transition-all duration-200"
+                      className="inline-block transition-all duration-150"
                       style={{
                         opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34,
                         transform: index === activeWord ? 'scale(1.07)' : 'scale(1)',

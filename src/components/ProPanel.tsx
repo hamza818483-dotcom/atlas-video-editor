@@ -135,13 +135,13 @@ function Section({ id, title, tag, open, onToggle, children }: {
         className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800/60"
       >
         <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
-          open ? 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+          open ? 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400' : 'bg-gray-100 text-gray-500 dark:bg-[#181A1F] dark:text-gray-400'
         }`}>
           <ToolIcon id={id} />
         </span>
         <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-gray-900 dark:text-gray-100">{title}</span>
         {tag && (
-          <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+          <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-[#181A1F] dark:text-gray-400">
             {tag}
           </span>
         )}
@@ -172,7 +172,7 @@ function Num({ label, value, set, min, max, step = 1, unit = '' }: {
           type="number" min={min} max={max} step={step} value={value}
           aria-label={`${label} value`}
           onChange={(e) => set(clamp(Number(e.target.value), min, max))}
-          className="w-16 rounded-md border border-gray-200 bg-white px-1.5 py-1 text-right text-[12px] font-semibold tabular-nums text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-green-500"
+          className="w-16 rounded-md border border-gray-200 bg-white px-1.5 py-1 text-right text-[12px] font-semibold tabular-nums text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-100 dark:focus:border-green-500"
         />
         {unit && <span className="w-4 text-[11px] font-medium text-gray-400 dark:text-gray-500">{unit}</span>}
       </span>
@@ -204,7 +204,7 @@ function Chips<T extends string>({ items, value, set }: { items: readonly T[]; v
           className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition ${
             value === item
               ? 'border-green-600 bg-green-50 text-green-800 dark:border-green-500 dark:bg-green-500/10 dark:text-green-300'
-              : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-gray-600'
+              : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-300 dark:hover:border-gray-600'
           }`}
         >
           {item}
@@ -222,10 +222,10 @@ function AddBtn({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-const selectCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-semibold text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-green-500';
-const inputCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-medium text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-green-500';
-const colorCls = 'cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-800';
-const tileCls = 'rounded-xl border border-gray-200 bg-white transition hover:border-green-600 hover:bg-green-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-green-500 dark:hover:bg-green-500/10';
+const selectCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-semibold text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-100 dark:focus:border-green-500';
+const inputCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-medium text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-green-500';
+const colorCls = 'cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5 dark:border-[#26282E] dark:bg-[#181A1F]';
+const tileCls = 'rounded-xl border border-gray-200 bg-white transition hover:border-green-600 hover:bg-green-50 dark:border-[#26282E] dark:bg-[#181A1F] dark:hover:border-green-500 dark:hover:bg-green-500/10';
 
 interface ToolSection {
   id: string;
@@ -478,7 +478,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
               key={p.name} type="button" onClick={() => setSpeedPreset(p.name)} aria-pressed={speedPreset === p.name}
               className={`rounded-xl border px-2 py-2 transition ${speedPreset === p.name
                 ? 'border-green-600 bg-green-50 dark:border-green-500 dark:bg-green-500/10'
-                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600'}`}
+                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-[#26282E] dark:bg-[#181A1F] dark:hover:border-gray-600'}`}
             >
               <svg viewBox="0 0 60 30" aria-hidden="true" className={`h-7 w-full ${speedPreset === p.name ? 'text-green-600 dark:text-green-400' : 'text-gray-400 dark:text-gray-500'}`}>
                 <polyline points={p.points} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -569,9 +569,9 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
         <div className="grid grid-cols-4 gap-1.5">
           {FILTERS.map((f) => (
             <button key={f.name} type="button" onClick={() => setFilterName(f.name)} aria-pressed={filterName === f.name}
-              className={`overflow-hidden rounded-xl border bg-white text-left transition dark:bg-gray-800 ${filterName === f.name
+              className={`overflow-hidden rounded-xl border bg-white text-left transition dark:bg-[#181A1F] ${filterName === f.name
                 ? 'border-green-600 ring-1 ring-green-600 dark:border-green-500 dark:ring-green-500'
-                : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'}`}>
+                : 'border-gray-200 hover:border-gray-300 dark:border-[#26282E] dark:hover:border-gray-600'}`}>
               <span className="block h-9" style={{ background: f.css }} />
               <span className="block truncate px-1.5 py-1 text-[10px] font-bold text-gray-800 dark:text-gray-200">{f.name}</span>
             </button>
@@ -634,7 +634,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
         {markers.length > 0 && (
           <ul className="max-h-36 space-y-1 overflow-y-auto pr-1">
             {markers.map((m) => (
-              <li key={m.id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5 dark:bg-gray-800">
+              <li key={m.id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5 dark:bg-[#181A1F]">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: m.color }} />
                 <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-800 dark:text-gray-200">{m.label}</span>
                 <span className="text-[11px] font-medium tabular-nums text-gray-400 dark:text-gray-500">{m.time.toFixed(1)}s</span>
@@ -723,7 +723,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
             className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
               groupFilter === g
                 ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
-                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-gray-600'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-300 dark:hover:border-gray-600'
             }`}
           >
             {g}
@@ -742,7 +742,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
 
       <div className="flex max-h-[640px] flex-col gap-4 overflow-y-auto pr-1">
         {shown.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center dark:border-gray-700">
+          <div className="rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center dark:border-[#26282E]">
             <p className="text-[12px] font-semibold text-gray-500 dark:text-gray-400">
               No tools match{query.trim() ? ` “${query.trim()}”` : ''}.
             </p>
@@ -758,7 +758,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
             <div key={group} className="flex flex-col gap-2">
               <h3 className="flex items-center gap-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
                 {group}
-                <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" aria-hidden="true" />
+                <span className="h-px flex-1 bg-gray-200 dark:bg-[#181A1F]" aria-hidden="true" />
                 <span className="tabular-nums">{items.length}</span>
               </h3>
               {items.map((s) => (

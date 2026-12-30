@@ -64,7 +64,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search DNA, flask, revision, doctor..."
-            className="w-full rounded-lg border border-slate-300 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-800 dark:focus:ring-emerald-500/25 [&::-webkit-search-cancel-button]:hidden"
+            className="w-full rounded-lg border border-slate-300 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-[#26282E] dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-800 dark:focus:ring-emerald-500/25 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
@@ -98,7 +98,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                 className={
                   active
                     ? 'shrink-0 rounded-full bg-slate-900 px-2.5 py-1 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:bg-slate-100 dark:text-slate-900'
-                    : 'shrink-0 rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white'
+                    : 'shrink-0 rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-[#26282E] dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white'
                 }
               >
                 {cat}
@@ -119,7 +119,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:thin]">
         {filtered.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center dark:border-slate-700">
+          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center dark:border-[#26282E]">
             <p className="text-sm font-medium text-slate-700 dark:text-slate-200">No stock found</p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Try another word, or clear the search.
@@ -130,7 +130,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                 setQuery('');
                 setCategory('All');
               }}
-              className="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-[#26282E] dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Clear search
             </button>
@@ -159,7 +159,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                       </span>
                     )}
                     <span className="absolute inset-0 flex items-center justify-center">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow transition-transform duration-200 group-hover:scale-110">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow transition-transform duration-150 group-hover:scale-110">
                         <span className="ml-0.5 block h-0 w-0 border-y-[6px] border-l-[9px] border-y-transparent border-l-slate-900" />
                       </span>
                     </span>
@@ -197,7 +197,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                         target="_blank"
                         rel="noreferrer"
                         title={item.localFile ? `Source page — local file: ${item.localFile}` : 'Open free-licence source search page'}
-                        className="rounded-md border border-slate-300 px-2 py-1.5 text-center text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="rounded-md border border-slate-300 px-2 py-1.5 text-center text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-[#26282E] dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         Source
                       </a>

@@ -5,6 +5,7 @@ export default {
     extend: {
       colors: {
         primary: '#ff8a50',
+        charcoal: { 900: '#101114', 800: '#14161A', 700: '#181A1F', border: '#26282E' },
         accent: { DEFAULT: '#ff8a50', hover: '#ff9d6b', pressed: '#e97543', ink: 'var(--accent-ink)' },
         app: 'var(--app-bg)',
         preview: 'var(--preview-bg)',

@@ -42,7 +42,7 @@ function TextLines({ dark = false, widths = ["w-full", "w-3/4"] }: { dark?: bool
       {widths.map((width, index) => (
         <div
           key={index}
-          className={`h-1 rounded-full ${width} ${dark ? "bg-slate-700/70" : "bg-white dark:bg-[#15181d]/85"}`}
+          className={`h-1 rounded-full ${width} ${dark ? "bg-slate-700/70" : "bg-white dark:bg-[#14161A]/85"}`}
         />
       ))}
     </div>
@@ -52,7 +52,7 @@ function TextLines({ dark = false, widths = ["w-full", "w-3/4"] }: { dark?: bool
 function SubtitleBars() {
   return (
     <div className="absolute inset-x-3 bottom-3 space-y-1" aria-hidden="true">
-      <div className="mx-auto h-1.5 w-4/5 rounded-full bg-white dark:bg-[#15181d]" />
+      <div className="mx-auto h-1.5 w-4/5 rounded-full bg-white dark:bg-[#14161A]" />
       <div className="mx-auto h-1.5 w-3/5 rounded-full bg-emerald-400" />
     </div>
   );
@@ -75,16 +75,16 @@ function Diagram({ id }: { id: LayoutId }) {
       return (
         <div className={`${frame} bg-[#f3ead8]`}>
           {/* Zoom-out corner guides */}
-          <div className="absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-[#f05623]" aria-hidden="true" />
-          <div className="absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-[#f05623]" aria-hidden="true" />
-          <div className="absolute bottom-2 left-2 h-3 w-3 border-b-2 border-l-2 border-[#f05623]" aria-hidden="true" />
-          <div className="absolute bottom-2 right-2 h-3 w-3 border-b-2 border-r-2 border-[#f05623]" aria-hidden="true" />
+          <div className="absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-[#FF8A50]" aria-hidden="true" />
+          <div className="absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-[#FF8A50]" aria-hidden="true" />
+          <div className="absolute bottom-2 left-2 h-3 w-3 border-b-2 border-l-2 border-[#FF8A50]" aria-hidden="true" />
+          <div className="absolute bottom-2 right-2 h-3 w-3 border-b-2 border-r-2 border-[#FF8A50]" aria-hidden="true" />
           {/* Device */}
           <div className="absolute inset-x-5 top-8 bottom-10 rounded-[1.1rem] border-[3px] border-slate-900 bg-gradient-to-b from-slate-500 to-slate-800 shadow-lg">
             <div className="mx-auto mt-1.5 h-1 w-6 rounded-full bg-slate-900" aria-hidden="true" />
             <Speaker className="absolute inset-x-3 top-5 bottom-7" />
             <div className="absolute inset-x-3 bottom-2.5 space-y-1" aria-hidden="true">
-              <div className="mx-auto h-1 w-4/5 rounded-full bg-white dark:bg-[#15181d]" />
+              <div className="mx-auto h-1 w-4/5 rounded-full bg-white dark:bg-[#14161A]" />
               <div className="mx-auto h-1 w-3/5 rounded-full bg-emerald-400" />
             </div>
           </div>
@@ -102,10 +102,10 @@ function Diagram({ id }: { id: LayoutId }) {
             </div>
             {/* Right icon / box / text */}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f05623]" aria-hidden="true">
+              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FF8A50]" aria-hidden="true">
                 <div className="h-2.5 w-2.5 rounded-[3px] border-2 border-white" />
               </div>
-              <div className="rounded-md border border-[#f05623]/50 bg-emerald-50 px-1.5 py-1.5">
+              <div className="rounded-md border border-[#FF8A50]/50 bg-emerald-50 px-1.5 py-1.5">
                 <TextLines dark widths={["w-full", "w-2/3"]} />
               </div>
               <div className="px-0.5 pt-0.5">
@@ -122,15 +122,15 @@ function Diagram({ id }: { id: LayoutId }) {
     case "cream-motion-cards":
       return (
         <div className={`${frame} bg-[#fff6e3]`}>
-          <div className="absolute left-3 right-6 top-6 rotate-[-3deg] rounded-lg bg-white dark:bg-[#15181d] p-2 shadow-md ring-1 ring-amber-100">
-            <div className="mb-1.5 h-2 w-2 rounded-full bg-[#f05623]" aria-hidden="true" />
+          <div className="absolute left-3 right-6 top-6 rotate-[-3deg] rounded-lg bg-white dark:bg-[#14161A] p-2 shadow-md ring-1 ring-amber-100">
+            <div className="mb-1.5 h-2 w-2 rounded-full bg-[#FF8A50]" aria-hidden="true" />
             <TextLines dark widths={["w-full", "w-3/4"]} />
           </div>
           <div className="absolute left-6 right-3 top-[38%] rotate-[2deg] rounded-lg bg-slate-900 p-2 shadow-md">
             <div className="mb-1.5 h-2 w-2 rounded-full bg-amber-300" aria-hidden="true" />
             <TextLines widths={["w-full", "w-2/3"]} />
           </div>
-          <div className="absolute bottom-9 left-3 right-8 rotate-[-1.5deg] rounded-lg bg-white dark:bg-[#15181d] p-2 shadow-md ring-1 ring-amber-100">
+          <div className="absolute bottom-9 left-3 right-8 rotate-[-1.5deg] rounded-lg bg-white dark:bg-[#14161A] p-2 shadow-md ring-1 ring-amber-100">
             <TextLines dark widths={["w-5/6", "w-1/2"]} />
           </div>
           {/* Small speaker badge */}
@@ -172,8 +172,8 @@ function Diagram({ id }: { id: LayoutId }) {
         <div className={`${frame} bg-gradient-to-b from-slate-500 via-slate-700 to-slate-900`}>
           <Speaker className="absolute inset-x-6 top-5 bottom-20" />
           {/* Lower-third bar */}
-          <div className="absolute inset-x-0 bottom-8 flex items-center gap-2 bg-white dark:bg-[#15181d]/95 py-2 pl-3 pr-2 shadow-lg">
-            <div className="h-7 w-1 shrink-0 rounded-full bg-[#f05623]" aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-8 flex items-center gap-2 bg-white dark:bg-[#14161A]/95 py-2 pl-3 pr-2 shadow-lg">
+            <div className="h-7 w-1 shrink-0 rounded-full bg-[#FF8A50]" aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="h-1.5 w-4/5 rounded-full bg-slate-900" aria-hidden="true" />
               <div className="h-1 w-3/5 rounded-full bg-slate-400" aria-hidden="true" />

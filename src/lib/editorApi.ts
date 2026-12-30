@@ -6,7 +6,7 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
  const track=tracks.includes(raw?.track)?raw.track:'stock';
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
   start:Math.max(0,Number(raw?.start??fallbackStart)||0),duration:Math.max(.1,Number(raw?.duration??4)||4),
-  color:String(raw?.color||(track==='audio'?'#2563eb':track==='text'?'#ea580c':'#16a34a')),
+  color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
   ...(raw?.src?{src:String(raw.src)}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
 }
 export function normalizeProject(raw:any,current:Project):Project{

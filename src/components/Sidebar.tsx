@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
-export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'Canvas'|'Thumbnail'|'Export';
+export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'Canvas'|'Thumbnail'|'Export';
 
 type Item={tab:EditorTab;label:string;hint:string;path:string};
 const sections:{title:string;items:Item[]}[]=[
@@ -23,6 +23,7 @@ const sections:{title:string;items:Item[]}[]=[
   {tab:'Fine',label:'Fine',hint:'Exact values',path:'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4'},
   {tab:'Pro',label:'Pro',hint:'CapCut / Premiere',path:'M6 3h12l3 6-9 12L3 9l3-6ZM3 9h18M12 21 8 9l2.5-6M12 21l4-12-2.5-6'},
   {tab:'MotionPilot',label:'MotionPilot',hint:'Recorder, 32 transitions',path:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 8.5l6 3.5-6 3.5v-7Z'},
+  {tab:'CutMaster',label:'CutMaster',hint:'Video AI Edit MP4',path:'M4 5h16v14H4zM4 9h16M8 5v14M16 5v14'},
   {tab:'Canvas',label:'Canvas',hint:'Drag, resize, layers',path:'M4 4h16v16H4zM4 12h16M12 4v16'},
   {tab:'Thumbnail',label:'Thumbnail',hint:'FB / YouTube',path:'M4 5h16v14H4zM8 15l3-3 2 2 3-4 4 5'},
   {tab:'Tools',label:'Tools',hint:'ATLAS systems',path:'M14.7 6.3a4 4 0 0 0-5.4 5L4 16.6V20h3.4l5.3-5.3a4 4 0 0 0 5-5.4l-2.6 2.6-2.1-.7-.7-2.1 2.4-2.8Z'},
@@ -30,7 +31,7 @@ const sections:{title:string;items:Item[]}[]=[
 const allItems=sections.flatMap(s=>s.items);
 
 function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
- return <svg aria-hidden="true" className={`${className} shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
+ return <svg aria-hidden="true" className={`${className} block shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
 }
 
 function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:EditorTab)=>void}){
@@ -78,8 +79,10 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
  },[drawer]);
 
  useEffect(()=>{
-  bottomRef.current?.querySelector('[aria-current="page"]')
-   ?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  const box=bottomRef.current;const el=box?.querySelector('[aria-current="page"]') as HTMLElement|null;
+  if(!box||!el)return;
+  const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();
+  if(r.left<b.left||r.right>b.right)el.scrollIntoView({behavior:'auto',block:'nearest',inline:'nearest'});
  },[tab]);
 
  const pick=(x:EditorTab)=>{setTab(x);setDrawer(false);};
@@ -127,12 +130,12 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
     </button>
    <div ref={bottomRef} className="flex min-w-0 flex-1 snap-x overflow-x-auto px-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {allItems.map(it=>{const active=tab===it.tab;return <button key={it.tab} type="button" title={it.hint} onClick={()=>setTab(it.tab)} aria-current={active?'page':undefined}
-     className={`flex min-h-[60px] min-w-[68px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-control px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f05623]/60 ${active
+     className={`flex h-[60px] w-[68px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-control px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f05623]/60 ${active
       ?'font-semibold text-accent-ink'
       :'font-medium text-ink-secondary hover:text-ink-primary'}`}>
      <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active?'bg-surface-hover text-accent-ink':'text-ink-secondary'}`}>
       <Icon path={it.path}/></span>
-     <span className="max-w-full truncate leading-tight">{it.label}</span>
+     <span className="h-[14px] max-w-full truncate leading-[14px]">{it.label}</span>
     </button>;})}
    </div>
    </div>

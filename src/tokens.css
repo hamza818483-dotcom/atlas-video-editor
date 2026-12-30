@@ -113,6 +113,16 @@
   --muted: var(--text-secondary);
   --accent2: var(--accent-hover);
   --radius: var(--radius-lg);
+  --on-accent: var(--text-on-accent);
+  --btn-h: 32px;
+  --motion: var(--duration-fast);
+  --topbar-h: var(--topbar-height);
+  --rail-w: var(--rail-width);
+  --assets-w: var(--assets-width);
+  --inspector-w: var(--inspector-width);
+  --timeline-h: var(--timeline-height);
+  --property-label-w: 92px;
+  --scrollbar: 6px;
 }
 .dark {
   color-scheme: dark;
