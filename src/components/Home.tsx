@@ -1,3 +1,5 @@
+import {useRef,useState} from 'react';
+import type {ChangeEvent,DragEvent} from 'react';
 import type {EditorTab} from './Sidebar';
 
 const steps:{n:string;bn:string;en:string;desc:string;tab:EditorTab;icon:string}[]=[
@@ -13,18 +15,41 @@ const groups:{bn:string;en:string;items:{bn:string;en:string;tab:EditorTab}[]}[]
 ];
 function Icon({d}:{d:string}){return <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>}
 
-export default function Home({onOpen,onAllTools}:{onOpen:(t:EditorTab)=>void;onAllTools:()=>void}){
+export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:EditorTab)=>void;onAllTools:()=>void;onVideo:(url:string,name:string)=>void;onSample:()=>void}){
+ const inputRef=useRef<HTMLInputElement>(null);
+ const [dragging,setDragging]=useState(false);
+ const [error,setError]=useState('');
+ const pick=(file?:File|null)=>{
+  if(!file)return;
+  if(!file.type.startsWith('video/')){setError('শুধু ভিডিও ফাইল দিন · Please choose a video file');return}
+  setError('');
+  onVideo(URL.createObjectURL(file),file.name);
+ };
+ const onChange=(e:ChangeEvent<HTMLInputElement>)=>{pick(e.target.files?.[0]);e.target.value=''};
+ const onDrop=(e:DragEvent<HTMLDivElement>)=>{e.preventDefault();setDragging(false);pick(e.dataTransfer.files?.[0])};
  return <main className="home-shell">
   <section className="home-hero">
    <div className="home-copy">
     <p className="home-eyebrow">ATLAS VIDEO EDITOR</p>
     <h2>সহজে রিল বানান</h2>
     <p className="home-sub">Make a reel in 4 easy steps. ভিডিও দিন, স্টাইল বেছে নিন, লেখা ঠিক করুন, ডাউনলোড করুন।</p>
+    <input ref={inputRef} type="file" accept="video/*" className="hidden" onChange={onChange} aria-label="Gallery theke video choose korun"/>
+    <div className={'home-upload'+(dragging?' home-upload-drag':'')} role="button" tabIndex={0}
+     aria-label="Video upload ba gallery theke choose korun"
+     onClick={()=>inputRef.current?.click()}
+     onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inputRef.current?.click()}}}
+     onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={onDrop}>
+     <span className="home-upload-icon"><Icon d="M12 16V4m0 0 4 4m-4-4L8 8M4 20h16"/></span>
+     <strong>ভিডিও আপলোড করুন</strong>
+     <span>Gallery থেকে choose করুন · Upload / choose from gallery</span>
+     <small>Tap করুন বা ভিডিও এখানে drag করে ছাড়ুন — MP4, MOV, WebM</small>
+    </div>
+    {error&&<p className="home-upload-error" role="alert">{error}</p>}
     <div className="home-actions">
-     <button type="button" className="home-primary" onClick={()=>onOpen('Media')}>শুরু করুন · Start</button>
+     <button type="button" className="home-secondary" onClick={onSample}>স্যাম্পল দিয়ে ট্রাই করুন · Try sample</button>
      <button type="button" className="home-secondary" onClick={()=>onOpen('CutMaster')}>অটো এডিট · Auto edit</button>
     </div>
-    <p className="home-note">সব ফিচার আছে — দরকারের সময় “সব টুল” থেকে নিন।</p>
+    <p className="home-note">ভিডিও দিলেই পরের ধাপে স্টাইল বেছে এডিট শুরু হবে।</p>
    </div>
    <div className="home-phone" aria-hidden="true">
     <div className="home-phone-screen">

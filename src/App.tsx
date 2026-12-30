@@ -125,7 +125,7 @@ export default function App(){
  return <div className={"min-h-screen mode-"+effectiveMode} data-mode={effectiveMode}>
   <TopBar name={name} setName={setName} onSave={save} onLoad={load} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} sidebarOpen={sidebarOpen} onToggleSidebar={()=>setSidebarOpen(o=>!o)} onHome={()=>setView('home')} onExport={()=>openTab('Export')}/>
   <Sidebar open={sidebarOpen} onClose={()=>setSidebarOpen(false)} tab={tab} setTab={openTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
-  {view==='home'?<Home onOpen={openTab} onAllTools={()=>setSidebarOpen(true)}/>:<>
+  {view==='home'?<Home onOpen={openTab} onAllTools={()=>setSidebarOpen(true)} onSample={()=>openTab('Presets')} onVideo={(u,n)=>{setVideoSrc(u);setName(n.replace(/\.[^.]+$/,'')||'ATLAS Reel Project');addClip({title:n||'Uploaded video',track:'video',start:0,duration:12});setApiStatus('Video added — ekhon style beche nin');openTab('Presets')}}/>:<>
   <nav className="step-bar" aria-label="Steps">
    {([['1','ভিডিও','Media'],['2','স্টাইল','Presets'],['3','লেখা','Subtitle'],['4','ডাউনলোড','Export']] as [string,string,EditorTab][]).map(([n,bn,t])=>
     <button key={n} type="button" onClick={()=>openTab(t)} aria-current={tab===t?'step':undefined} className={tab===t?'step-active':''}><span>{n}</span>{bn}</button>)}

@@ -130,3 +130,19 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
  .mobile-nav .mobile-active strong,.mobile-nav .mobile-active span{color:var(--on-accent)}
  .mode-mobile .editor-grid{padding-bottom:104px!important}
 }
+
+/* First screen upload (2026-12-30): video upload/gallery first, sample second, then style/edit. */
+.home-upload{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin-top:24px;padding:28px 20px;border:2px dashed var(--accent);border-radius:18px;background:var(--surface2);cursor:pointer;min-height:168px;justify-content:center}
+.home-upload:hover,.home-upload:focus-visible{border-style:solid}
+.home-upload-drag{border-style:solid;background:rgba(255,138,80,.14)}
+.home-upload-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+.home-upload-icon svg{width:28px;height:28px}
+.home-upload strong{font-size:22px;line-height:1.25}
+.home-upload span{font-size:15px;font-weight:700}
+.home-upload small{font-size:13px;color:var(--muted)}
+.home-upload-error{margin-top:10px;font-size:14px;font-weight:700;color:#E5484D}
+@media(max-width:1023px){
+ .home-upload{min-height:190px;padding:30px 16px}
+ .home-upload strong{font-size:24px}
+ .home-actions button{min-height:56px}
+}
