@@ -605,13 +605,10 @@ export const SCENE_LAYOUTS: SceneLayoutDef[] = [
 
 /** Layouts that fit this scene's content (17 base, +Number/Chart/Switch). */
 export function layoutsForScene(scene: ResolvedScene): SceneLayoutDef[] {
-  const text = scene.transcript || '';
-  return SCENE_LAYOUTS.filter((l) => {
-    if (!l.needs) return true;
-    if (l.needs === 'number') return bnNumber(text) !== null;
-    if (l.needs === 'chart') return bnNumber(text) !== null || /(বাড়|কমে|গ্রাফ|চার্ট)/.test(text);
-    return /(চালু|বন্ধ|অন|অফ|সুইচ)/i.test(text);
-  });
+  // Animation list CutMaster moto 17ta — Number/Chart/Switch extra na
+  // (counter/chart/toggle scene JSON theke render hoy, picker-e na)
+  void scene;
+  return SCENE_LAYOUTS.filter((l) => !l.needs);
 }
 
 /** Apply an Animation-tab layout to a scene (pure — returns new scene). */

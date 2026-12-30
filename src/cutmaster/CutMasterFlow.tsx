@@ -26,6 +26,7 @@ import {
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
 import { sfxSchedule, type SfxKind } from './sfx';
+import { loadProjectFile, loadProjectState, saveProjectFile, saveProjectState } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
@@ -145,6 +146,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileKeyRef = useRef('');
+  const restoredRef = useRef(false);
   const analyzedKeyRef = useRef('');
   const audioCtxRef = useRef<AudioContext | null>(null);
   const mediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
@@ -212,6 +214,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const key = `${f.name}:${f.size}:${f.lastModified}`;
     if (key === fileKeyRef.current) { setNote('এই ভিডিওটাই আছে — duplicate copy বানানো হয়নি'); return; }
     fileKeyRef.current = key;
+    void saveProjectFile(f);
     setFile(f); setScenes([]); setWords([]); setDownload(null); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
     setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
@@ -221,15 +224,39 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   }, []);
 
   useEffect(() => { if (props.initialFile) acceptFile(props.initialFile, true); }, [props.initialFile, acceptFile]);
+  // Refresh persist: video + scene + style + step fire ashe, homepage na.
+  // Fresh start-e default Reel Edit; project thakle shetai restore.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('atlas-cutmaster-autosave') || '{}');
-      if (saved.styleId) applyStyle(getStyle(saved.styleId));
-      if (saved.framing) setFraming(saved.framing);
-      if (saved.accent) setAccent(saved.accent);
-    } catch { /* fresh start */ }
+    (async () => {
+      const saved = loadProjectState();
+      const f = saved ? await loadProjectFile() : null;
+      if (saved && f && !props.initialFile) {
+        fileKeyRef.current = `${f.name}:${f.size}:${f.lastModified}`;
+        setFile(f); setUrl(URL.createObjectURL(f));
+        if (saved.styleId) { setStyleId(saved.styleId); }
+        if (saved.accent) setAccent(saved.accent);
+        if (saved.framing) setFraming(saved.framing);
+        if (Array.isArray(saved.scenes)) setScenes(saved.scenes);
+        if (Array.isArray(saved.words)) setWords(saved.words);
+        if (saved.jsonText) setJsonText(saved.jsonText);
+        if (saved.projectTitle) setProjectTitle(saved.projectTitle);
+        if (saved.tab) setTab(saved.tab);
+        setKeepWhole(!!saved.keepWhole);
+        if (typeof saved.step === 'number') setStep(Math.min(3, Math.max(0, saved.step)));
+        setNote('আগের edit ফিরে এলো — যেখানে ছিলে সেখান থেকেই');
+      }
+      restoredRef.current = true;
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (!restoredRef.current || !file) return;
+    const t = setTimeout(() => saveProjectState({
+      step, tab, styleId, accent, framing, scenes, words, jsonText,
+      projectTitle, keepWhole, fileName: file.name,
+    }), 400);
+    return () => clearTimeout(t);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole]);
   useEffect(() => {
     // Theme accent = selected style/accent (CutMaster moto UI accent mile)
     const root = document.documentElement;
@@ -811,7 +838,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const framingControls = (
     <div className="space-y-3">
       <div className="flex gap-2">{(['circular','rectangular'] as const).map((sh) => (
-        <button key={sh} type="button" className={framing.frameShape === sh || (!framing.frameShape && sh === 'circular') ? 'btn-primary' : 'btn-ghost'}
+        <button key={sh} type="button" aria-pressed={framing.frameShape === sh || (!framing.frameShape && sh === 'circular')} className="cm-shape-btn"
           onClick={() => setFraming((f) => ({ ...f, frameShape: sh }))}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
       <label className="block text-xs">Ring size · {framing.ringSize}
@@ -1042,7 +1069,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {tab === 'Style' && (<div className="space-y-2"><p className="label">One press changes the look of the whole video.</p>{stylePicker(true)}</div>)}
             {tab === 'Animation' && (
               <div className="space-y-3">
-                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `Scene ${t.index + 1} · ${layoutsForScene(t).length} fit this scene` : 'No scene'; })()}</p>
+                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `${layoutsForScene(t).length} fit this scene. Press one to change it.` : 'No scene'; })()}</p>
                 <div className="flex flex-wrap gap-1">
                   {(() => {
                     const target = scenes.find((s) => s.id === selectedId) || activeScene;

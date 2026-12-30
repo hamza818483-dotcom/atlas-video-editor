@@ -7,6 +7,7 @@
    rose primary button, pill step bar + tab bar, rounded style card.
    Extra kichu na — layout/card/button/step/tab oder moto. */
 html, body, #root { min-height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; -webkit-font-smoothing: antialiased; }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -83,7 +84,7 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 /* Desktop wide: preview + controls fold-er niche na, pasapasi */
 .cm-edit-grid { display: grid; gap: 12px; }
 @media (min-width: 1024px) {
-  .cm-edit-grid { grid-template-columns: 400px minmax(0,1fr); align-items: start; }
+  .cm-edit-grid { grid-template-columns: 440px minmax(0,1fr); align-items: start; }
   .cm-edit-grid .cm-preview-col { position: sticky; top: 76px; }
   .cm-tabs { flex-wrap: wrap; border-radius: 24px; }
   .cm-style-grid { grid-template-columns: repeat(5, minmax(0,1fr)); }
@@ -114,3 +115,11 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-thumb-active .cm-thumb-label b{ color:#e8b93e; }
 .cm-playhead{ position:absolute; top:0; bottom:26px; width:2px; margin-left:-1px; background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.35); z-index:2; pointer-events:none; }
 .cm-playhead span{ position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:16px; height:16px; border-radius:999px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+
+/* Circular/Rectangular badge button */
+.cm-shape-btn{ display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 18px; border:1px solid var(--border-default); border-radius:999px; background:var(--surface-raised); color:var(--text-secondary); font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.12); transition:all var(--duration-fast); }
+.cm-shape-btn::before{ content:""; width:14px; height:14px; border:2px solid currentColor; border-radius:999px; }
+.cm-shape-btn:last-child::before{ border-radius:4px; }
+.cm-shape-btn:hover{ background:var(--surface-hover); color:var(--text-primary); transform:translateY(-1px); }
+.cm-shape-btn:active{ transform:scale(.97); }
+.cm-shape-btn[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.22); }

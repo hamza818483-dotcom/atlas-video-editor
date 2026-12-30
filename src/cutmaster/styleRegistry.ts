@@ -49,21 +49,21 @@ const SAMPLE = { small: 'মাত্র ২ মার্ক', hero: 'নিশ�
 /** CutMaster style card hubuhu: Reel Edit FREE + Gold/Lime/Neon/Studio Premium. */
 export const BUILTIN_STYLES: StyleConfig[] = [
   {
-    id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — light stage, bold lines', tier: 'free', variant: 'classic',
-    colors: { bg: '#F2F5E6', surface: '#FFFFFF', fg: '#1A1C14', muted: '#6B705C', accent: '#E11D48', onAccent: '#FFFFFF', hero: '#1A1C14', border: 'rgba(0,0,0,0.08)', correct: '#22C55E', wrong: '#EF4444' },
-    gradient: { from: '#F5F7EA', to: '#EEF2DC', angle: 165 },
+    id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — blue stage, white lines', tier: 'free', variant: 'classic',
+    colors: { bg: '#2456E6', surface: '#173A9E', fg: '#FFFFFF', muted: '#C7D6FF', accent: '#C6F01C', onAccent: '#16240A', hero: '#FFFFFF', border: 'rgba(255,255,255,0.25)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#2B62F0', to: '#1B3FA0', angle: 165 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 18 },
     animation: { entrance: 'pop', sceneMs: 320, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.55, currentColor: '#F5C542', size: 1 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
     sound: { sfxVol: 100, musicVol: 20, duck: true },
     sample: SAMPLE,
   },
   // CutMaster Premium style — oder nam-ei, paywall nai, click-e apply hoy.
   {
-    id: 'gold', name: 'Gold', desc: 'Black glass, gold pill headline', tier: 'premium', variant: 'premium',
-    colors: { bg: '#0E0D0B', surface: '#1A1712', fg: '#F5E7C6', muted: '#B8A888', accent: '#F0C75E', onAccent: '#201806', hero: '#F0C75E', border: 'rgba(217,164,65,0.35)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#211A10', to: '#060504', angle: 170 },
+    id: 'gold', name: 'Gold', desc: 'Purple stage, gold pill headline', tier: 'premium', variant: 'premium',
+    colors: { bg: '#2A1454', surface: '#341A66', fg: '#FFF3D6', muted: '#CBB8F0', accent: '#F0C75E', onAccent: '#201806', hero: '#F0C75E', border: 'rgba(240,199,94,0.35)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#3B1D73', to: '#1E0E42', angle: 170 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 24 },
     animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },

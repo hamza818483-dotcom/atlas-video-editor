@@ -194,7 +194,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
-  const mode = s.scene?.layout || (s.scene?.type === 'full' ? 'full' : s.framing.mode);
+  const mode = (s.scene?.type === 'full' && !s.scene.payload?.position) ? 'full' : (s.scene?.layout || (s.scene?.type === 'full' ? 'full' : s.framing.mode));
   // Framing guide (step 1): still frame completely fixed, tall yellow
   // oval ring over it. Drag moves ring, slider resizes, image no zoom/pan.
   if (s.framingGuide) {
@@ -227,11 +227,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   const frameSrc: FrameSource | null = s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null);
   if (frameSrc) {
     if (mode === 'full') {
-      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, { ...effFraming, zoom: 1.15, offsetX: 0, offsetY: 0 });
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-      { const vw2 = srcW(frameSrc), vh2 = srcH(frameSrc); const sc2 = Math.min(STAGE_W / vw2, STAGE_H / vh2);
-        const dw2 = vw2 * sc2, dh2 = vh2 * sc2;
-        ctx.drawImage(frameSrc, (STAGE_W - dw2) / 2, Math.max(0, (STAGE_H - dh2) / 2 - 60), dw2, dh2); } // contain: forehead crop na
+      // Full screen: full-bleed video, cream bg/circle/inset na
+      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, { ...effFraming, zoom: 1, offsetX: 0, offsetY: 0 });
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
@@ -377,13 +374,12 @@ function drawLines(
     const total = widths.reduce((a, b) => a + b, 0);
     const fit = Math.min(1, area.w / Math.max(1, total));
     let x = align === 'left' ? area.x : area.x + (area.w - total * fit) / 2;
-    if (scene.type === 'full' || scene.layout === 'full') { ctx.fillStyle = 'rgba(0,0,0,0.58)'; rr(ctx, x - 18, y - base * 0.62, total * fit + 36, base * 1.24, 18); ctx.fill(); }
     ctx.textBaseline = 'middle';
     line.words.forEach((w, i) => {
       const size = sizes[i] * fit * (style.animation.wordPop ? 0.7 + 0.3 * e : 1);
       ctx.font = `${style.font.weight} ${size}px ${font}`;
       ctx.textAlign = 'center';
-      ctx.fillStyle = w.x ? accent : (scene.layout === 'full' || (!scene.layout && s.framing.mode === 'full') ? '#FFFFFF' : style.colors.fg);
+      ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' ? '#FFFFFF' : style.colors.fg);
       ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
       ctx.fillText(w.t, x + (widths[i] * fit) / 2, y);
       x += widths[i] * fit;

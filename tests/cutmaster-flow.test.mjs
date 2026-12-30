@@ -102,6 +102,10 @@ test('style card shudhu CutMaster 5ta: Reel Edit FREE + Gold/Lime/Neon/Studio Pr
   assert.deepEqual(ui.map((x) => x.name), ['Reel Edit', 'Gold', 'Lime', 'Neon', 'Studio']);
   assert.equal(ui[0].tier, 'free');
   assert.equal(ui[0].layout.ringSize, 59);
+  assert.equal(ui[0].id, 'reel-edit', 'default style Reel Edit');
+  assert.equal(ui[0].colors.accent, '#C6F01C', 'accent default lime');
+  assert.ok(ui[0].gradient.from.startsWith('#2'), 'Reel Edit blue card');
+  assert.equal(ui[1].colors.bg, '#2A1454', 'Gold purple card');
   for (const x of ui.slice(1)) assert.equal(x.tier, 'premium', x.name);
   // extra style pack delete: purono id ele Reel Edit-e fallback
   for (const id of ['atlas-navy-gold', 'doc', 'promo', 'animation', 'motion-graphics', 'auto-gold']) {
@@ -122,12 +126,13 @@ test('style registry is pluggable: partial JSON config becomes a style', () => {
   assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
 });
 
-test('17 scene layouts + conditional Number/Chart/Switch', () => {
+test('Animation list 17ta, Number/Chart/Switch extra na', () => {
   assert.equal(SCENE_LAYOUTS.length, 20);
   const base = { id: 's1', index: 0, type: 'full', start: 0, end: 3, transcript: 'সবাই ভুল করে থাকে', lines: [], wordStart: 0, wordEnd: 3, payload: { type: 'full', at: 0 } };
   assert.equal(layoutsForScene(base).length, 17);
   const withNum = { ...base, transcript: '৯০ শতাংশ ভুল কমে যাবে' };
-  assert.ok(layoutsForScene(withNum).some((l) => l.id === 'number'));
+  assert.equal(layoutsForScene(withNum).length, 17);
+  assert.ok(!layoutsForScene(withNum).some((l) => ['number','chart','switch'].includes(l.id)));
   const zoom = applySceneLayout(base, SCENE_LAYOUTS.find((l) => l.id === 'zoom-in'));
   assert.equal(zoom.payload.zoom, true);
   assert.equal(zoom.layout, 'full');
