@@ -7,7 +7,10 @@
  *    scene list/edit)  4 MP4 (Make MP4, Full HD default, download).
  * Automatic paste-er alada flow nai. Muse chaile nije JSON baniye
  * paste kore dite pare, kintu UI CutMaster-er motoi.
- * Style pluggable config vitore (styleRegistry), paywall nai.
+ * Style card shudhu CutMaster-er 5ta: Reel Edit FREE +
+ * Gold/Lime/Neon/Studio Premium. Extra style card delete
+ * (user order 2026-12-30); pluggable config vitore thake, UI-te na.
+ * Design pray same: dark stage, pill step/tab, rounded card.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode, type SilenceAnalysis } from '../auto/silence';
@@ -19,7 +22,7 @@ import {
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
 } from './cutJson';
 import {
-  getStyle, listStyles, loadCustomStyles,
+  getStyle, listUiStyles,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
 import { STAGE_H, STAGE_W, drawSceneFrame, type Framing, type SceneOverlay } from './sceneDraw';
@@ -60,7 +63,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [url, setUrl] = useState('');
   const [duration, setDuration] = useState(0);
   const [note, setNote] = useState('');
-  const [styles] = useState<StyleConfig[]>(() => { loadCustomStyles(); return listStyles(); });
+  const [styles] = useState<StyleConfig[]>(() => listUiStyles()); // shudhu CutMaster 5 card
   const [styleId, setStyleId] = useState('reel-edit');
   const style = getStyle(styleId);
   const [accent, setAccent] = useState(style.colors.accent);
@@ -600,20 +603,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   const stylePicker = (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="cm-style-grid">
         {styles.map((s) => (
           <button key={s.id} onClick={() => applyStyle(s)}
-            className="overflow-hidden rounded-xl border text-left"
-            style={{ borderColor: styleId === s.id ? accent : 'var(--border-default)', borderWidth: styleId === s.id ? 2 : 1 }}
+            className="cm-style-card"
             aria-pressed={styleId === s.id}>
-            <span className="block p-3" style={{ background: `linear-gradient(${s.gradient.angle}deg, ${s.gradient.from}, ${s.gradient.to})`, fontFamily: s.font.display }}>
-              <span className="block text-[11px]" style={{ color: s.colors.muted }}>{s.sample.small}</span>
-              <span className="block text-xl font-extrabold" style={{ color: s.colors.hero }}>{s.sample.hero}</span>
-              <span className="mt-1 inline-block h-2 w-10 rounded" style={{ background: s.colors.accent }} />
+            <span className="cm-style-preview" style={{ background: `linear-gradient(${s.gradient.angle}deg, ${s.gradient.from}, ${s.gradient.to})`, fontFamily: s.font.display }}>
+              <span className="block text-[11px] font-semibold" style={{ color: s.colors.muted }}>{s.sample.small}</span>
+              <span className="block text-[22px] font-extrabold leading-tight" style={{ color: s.colors.hero }}>{s.sample.hero}</span>
+              <span className="mt-1 inline-block h-2 w-10 rounded-full" style={{ background: s.colors.accent }} />
             </span>
-            <span className="block p-2">
-              <b className="text-[13px]">{s.name}</b>
-              <span className="muted block text-[11px]">{s.desc}</span>
+            {styleId === s.id && <span className="cm-style-check" aria-hidden>✓</span>}
+            <span className="cm-style-name">
+              {s.name}
+              <span className={`cm-badge ${s.tier === 'free' ? 'cm-badge-free' : 'cm-badge-premium'}`}>
+                {s.tier === 'free' ? 'FREE' : 'Premium'}
+              </span>
             </span>
           </button>
         ))}
@@ -623,8 +628,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         const next = modes[(modes.indexOf(framing.mode) + 1) % modes.length];
         setReshuffle((n) => n + 1);
         setFraming((f) => ({ ...f, mode: next }));
-        setNote(`একই style, অন্য arrangement: ${next} (variant ${reshuffle + 2})`);
-      }}>একই style অন্য arrangement</button>
+        setNote(`Same style, arranged differently: ${next} (variant ${reshuffle + 2})`);
+      }}>Same style, arranged differently</button>
     </div>
   );
 
@@ -662,14 +667,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       <video ref={videoRef} src={url || undefined} playsInline preload="auto" className="hidden"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onLoadedMetadata={(e) => { if (!duration) setDuration(e.currentTarget.duration || 0); }} />
-      <ol className="flex flex-wrap gap-1" aria-label="CutMaster steps">
+      <ol className="cm-steps" aria-label="CutMaster steps">
         {STEPS.map((label, i) => (
           <li key={label}>
-            <button className={step === i ? 'btn' : 'btn2'}
+            <button className="cm-step"
               disabled={(i === 1 && !file) || (i >= 2 && scenes.length === 0)}
               onClick={() => setStep(i)}
               aria-current={step === i ? 'step' : undefined}>
-              {i + 1}. {label}
+              <span className="cm-step-no" aria-hidden>{i + 1}</span>{label}
             </button>
           </li>
         ))}
@@ -681,12 +686,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       )}
 
       {step === 0 && (
-        <section className="card space-y-3 p-4">
-          <h3 className="text-lg font-bold">1. Video — style বেছে নিন, ভিডিও load করুন</h3>
-          <p className="muted text-sm">কথা বলা ভিডিও দিন, তৈরি reel নিন। ভিডিও ব্রাউজারেই থাকে — upload হয় না, watermark নেই। বাংলা + English।</p>
-          {stylePicker}
-          <label className="btn flex min-h-[56px] cursor-pointer items-center justify-center text-base">
-            {file ? 'অন্য ভিডিও load করুন' : 'ভিডিও load করুন'}
+        <section className="card space-y-4 p-4 sm:p-6">
+          <div className="space-y-2">
+            <h2 className="cm-headline">Talking video in.<br />Finished reel out.</h2>
+            <p className="muted text-sm">কথা বলা ভিডিও দিন, তৈরি reel নিন। No upload — ভিডিও ব্রাউজারেই থাকে, watermark নেই। বাংলা + English।</p>
+          </div>
+          <div className="space-y-2">
+            <h3 className="section-title">1. Bring the video — pick a style</h3>
+            {stylePicker}
+          </div>
+          <label className="cm-drop">
+            <span className="text-base font-bold">{file ? 'অন্য ভিডিও load করুন' : 'Drop your video here'}</span>
+            <span className="muted text-sm">বা click করে ভিডিও বেছে নিন — একজনের কথা বলা 9:16 ভিডিও সবচেয়ে ভালো</span>
             <input type="file" accept="video/*" className="hidden"
               onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
@@ -705,8 +716,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       )}
 
       {step === 1 && (
-        <section className="card space-y-3 p-4">
-          <h3 className="text-lg font-bold">2. AI — audio + prompt AI-কে দিন, JSON paste করুন</h3>
+        <section className="card space-y-4 p-4 sm:p-6">
+          <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
+          <p className="muted text-sm">Audio + ready prompt AI-কে দিন, answer JSON এখানে paste করুন।</p>
           <p className="label">AI provider বেছে নিন</p>
           <div className="flex flex-wrap gap-1" role="group" aria-label="AI provider">
             {PROVIDERS.map((pr) => (
@@ -762,8 +774,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       )}
 
       {step === 3 && (
-        <section className="card space-y-3 p-4">
-          <h3 className="font-bold">4. MP4 — Make MP4, ব্রাউজারেই render, watermark নেই</h3>
+        <section className="card space-y-4 p-4 sm:p-6">
+          <h3 className="text-xl font-extrabold">4. Download and post</h3>
+          <p className="muted text-sm">Make MP4 — ব্রাউজারেই render, watermark নেই। Reels / Shorts / TikTok ready।</p>
           {preview}
           <div className="flex flex-wrap gap-1" role="group" aria-label="Export quality">
             <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>
@@ -818,7 +831,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <section className="space-y-3">
           <div className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold">3. Edit — {scenes.length}টি scene তৈরি</h3>
+              <h3 className="text-xl font-extrabold">3. Make it yours — {scenes.length}টি scene</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
               {scenes.some((s) => s.hidden) && (
                 <button className="btn2" onClick={() => setScenes((prev) => prev.map((s) => ({ ...s, hidden: false })))}>
@@ -854,10 +867,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </div>
 
           <div className="card space-y-3 p-3">
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Scene edit tabs">
+            <div className="cm-tabs" role="tablist" aria-label="Scene edit tabs">
               {TABS.map((t) => (
                 <button key={t} role="tab" aria-selected={tab === t}
-                  className={tab === t ? 'btn' : 'btn2'} onClick={() => setTab(t)}>{t}</button>
+                  className="cm-tab" onClick={() => setTab(t)}>{t}</button>
               ))}
             </div>
             {tab === 'Style' && stylePicker}

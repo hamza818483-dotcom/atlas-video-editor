@@ -6,7 +6,7 @@ import {
   removeRanges, resolveScenes, splitParts, timeWords,
 } from '../src/cutmaster/cutJson.ts';
 import {
-  getStyle, importStyleJson, listStyles, validateStyleConfig,
+  getStyle, importStyleJson, listStyles, listUiStyles, validateStyleConfig,
 } from '../src/cutmaster/styleRegistry.ts';
 
 test('splitParts: ~2.3s parts, 1-based, covers duration', () => {
@@ -96,14 +96,16 @@ test('autoScenesFromWords: 5-14 word scenes, full first, no repeat type', () => 
   }
 });
 
-test('style registry: Reel Edit free + navy-gold premium built in', () => {
-  const reel = getStyle('reel-edit');
-  assert.equal(reel.tier, 'free');
-  assert.equal(reel.layout.ringSize, 59);
-  const navy = getStyle('atlas-navy-gold');
-  assert.equal(navy.tier, 'premium');
-  assert.equal(navy.variant, 'premium');
-  assert.ok(listStyles().length >= 7, 'auto styles joined registry');
+test('style card shudhu CutMaster 5ta: Reel Edit FREE + Gold/Lime/Neon/Studio Premium', () => {
+  const ui = listUiStyles();
+  assert.deepEqual(ui.map((x) => x.name), ['Reel Edit', 'Gold', 'Lime', 'Neon', 'Studio']);
+  assert.equal(ui[0].tier, 'free');
+  assert.equal(ui[0].layout.ringSize, 59);
+  for (const x of ui.slice(1)) assert.equal(x.tier, 'premium', x.name);
+  // extra style pack delete: purono id ele Reel Edit-e fallback
+  for (const id of ['atlas-navy-gold', 'doc', 'promo', 'animation', 'motion-graphics', 'auto-gold']) {
+    assert.equal(getStyle(id).id, 'reel-edit', id + ' delete');
+  }
 });
 
 test('style registry is pluggable: partial JSON config becomes a style', () => {
@@ -114,7 +116,8 @@ test('style registry is pluggable: partial JSON config becomes a style', () => {
   const added = importStyleJson(JSON.stringify({ id: 'unit-test-style', name: 'Unit Test', variant: 'minimal', layout: { videoMode: 'mobile' } }));
   assert.equal(added[0].variant, 'minimal');
   assert.equal(getStyle('unit-test-style').layout.videoMode, 'mobile');
-  assert.ok(listStyles().some((s) => s.id === 'unit-test-style'), 'appears in picker list');
+  assert.ok(listStyles().some((s) => s.id === 'unit-test-style'), 'registry-te ache');
+  assert.ok(!listUiStyles().some((s) => s.id === 'unit-test-style'), 'kintu UI card-e na — extra card nai');
   assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
 });
 
@@ -133,7 +136,7 @@ test('17 scene layouts + conditional Number/Chart/Switch', () => {
 });
 
 test('premium styles are config, no paywall; remove[] ranges', () => {
-  for (const id of ['gold', 'lime', 'neon', 'studio', 'doc', 'promo', 'animation', 'motion-graphics']) {
+  for (const id of ['gold', 'lime', 'neon', 'studio']) {
     assert.equal(getStyle(id).id, id, id);
     assert.equal(getStyle(id).tier, 'premium', id);
   }
@@ -161,7 +164,11 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
     assert.ok(ui.includes(`'${tab}'`), tab);
   }
   assert.ok(ui.includes("useState<'1080' | '720'>('1080')"), 'Full HD default');
-  for (const banned of ['Auto Edit', 'Pipeline JSON', 'Advanced / Pipeline', 'auto-apply', 'PREMIUM</span>']) {
+  for (const banned of ['Auto Edit', 'Pipeline JSON', 'Advanced / Pipeline', 'auto-apply',
+    'ATLAS Navy Gold', 'loadCustomStyles']) {
     assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
   }
+  assert.ok(ui.includes('listUiStyles()'), 'picker-e shudhu CutMaster 5 card');
+  assert.ok(ui.includes('cm-steps') && ui.includes('cm-tabs') && ui.includes('cm-style-card'),
+    'CutMaster-pray-same design: pill step bar, tab bar, style card');
 });

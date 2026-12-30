@@ -15,9 +15,13 @@ Automatic paste-er alada flow nai, extra tab/tool nai.
   remove/undo/hide.
 - **4 MP4**: Make MP4 browser-ei render+download, sound shoho,
   Full HD 1080x1920 default (HD 720x1280 option), % + ETA + Pause.
-- Style pluggable config vitore (`src/cutmaster/styleRegistry.ts`):
-  Reel Edit + ATLAS Navy Gold + Gold/Lime/Neon/Studio/Doc/Promo/
-  Animation/Motion Graphics, paywall nai. Notun style config
-  diye add hoy, code rewrite lage na.
+- Style card shudhu CutMaster-er 5ta: **Reel Edit FREE +
+  Gold/Lime/Neon/Studio Premium** (oder nam-ei, paywall nai,
+  click-e apply hoy). Extra style pack/card delete (2026-12-30).
+  Pluggable config vitore thake (`src/cutmaster/styleRegistry.ts`),
+  kintu UI-te extra card na.
+- Design pray same CutMaster: dark stage, rose primary button,
+  pill step bar (1 Video · 2 AI · 3 Edit · 4 MP4), pill tab bar,
+  rounded style card FREE/Premium badge shoho.
 
 Details: `docs/CUTMASTER_FLOW.md`. Test: `npm test`. Build: `npm run build`.

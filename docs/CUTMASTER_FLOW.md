@@ -4,7 +4,7 @@ User order 2026-12-30 13:20: flow 100% CutMaster-er moto,
 automatic paste-er alada flow na. Extra tab/tool/UI delete.
 Steps bar: **1 Video → 2 AI → 3 Edit → 4 MP4**.
 
-1. **Video** — style select (pluggable config, paywall nai) +
+1. **Video** — style select (shudhu CutMaster 5 card, paywall nai) +
    video load (browser-ei thake, upload/storage copy nai) +
    ring/framing (ring size default 59, zoom, offset, layout
    ring/full/square-left/mobile) → **Looks right**.
@@ -42,13 +42,20 @@ Steps bar: **1 Video → 2 AI → 3 Edit → 4 MP4**.
 Style = pure config (`src/cutmaster/styleRegistry.ts`): colours,
 gradient, font, layout, animation, subtitle, sound defaults,
 drawer variant (`classic` / `premium` / `minimal`). Drawer
-(`src/cutmaster/sceneDraw.ts`) shudhu config pore, tai notun
-style-e preview + MP4 render kaj kore — code rewrite lage na,
-paywall-o nai (sob style sobar jonno khola).
+(`src/cutmaster/sceneDraw.ts`) shudhu config pore.
 
-Notun style add: `BUILTIN_STYLES`-e config object, ba code theke
-`registerStyle(config)` / `importStyleJson(json)` (partial JSON-o
-chole, baki field Reel Edit theke fallback, localStorage-e save).
+UI style card shudhu CutMaster-er 5ta (user order 2026-12-30):
+**Reel Edit FREE + Gold/Lime/Neon/Studio Premium** — oder nam-ei,
+paywall nai, click-e apply hoy. Extra style pack/card (ATLAS
+Navy Gold, Doc, Promo, Animation, Motion Graphics, duplicate
+auto card) delete. `listUiStyles()` picker-e shudhu ei 5ta dey;
+pluggable config vitore thake (`registerStyle` /
+`importStyleJson` code theke), kintu UI-te extra card ashe na.
+
+Design pray same CutMaster: dark stage, rose primary button,
+pill step bar, pill tab bar (Style/Animation/Text/Picture/
+Colour/Sound/Pauses), rounded style card FREE/Premium badge
+shoho, drop-video area, "Talking video in. Finished reel out." 
 
 Core logic (`src/cutmaster/cutJson.ts`) pure + unit-tested:
 `tests/cutmaster-flow.test.mjs`.

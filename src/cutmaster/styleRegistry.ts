@@ -7,16 +7,17 @@
  *
  *   1. Add one object to BUILTIN_STYLES below, or
  *   2. call registerStyle(config) from anywhere, or
- *   3. import a style JSON in the editor UI (Style tab → Import style);
- *      it is validated, saved to localStorage and appears in the picker.
+ *   3. importStyleJson(json) from code; it is validated and saved to
+ *      localStorage. Pluggable config vitore thake, kintu UI picker-e
+ *      shudhu CutMaster-er 5 style card: Reel Edit (FREE) +
+ *      Gold/Lime/Neon/Studio (Premium). Extra style card UI-te na
+ *      (user order 2026-12-30).
  *
  * The drawer (sceneDraw.ts) reads only this config, so a config-only
  * style gets preview + MP4 render for free. `variant` picks the drawer
- * flavour: 'classic' (CutMaster free Reel look), 'premium' (ATLAS
- * navy-gold, deeper shadows/gradient ring), 'minimal' (flat, no glow).
+ * flavour: 'classic' (CutMaster free Reel look), 'premium' (deeper
+ * shadows/gradient ring), 'minimal' (flat, no glow).
  */
-import { AUTO_STYLES } from '../auto/styles.ts';
-
 export type StyleVariant = 'classic' | 'premium' | 'minimal';
 export type VideoMode = 'full' | 'ring' | 'square-left' | 'mobile';
 export type Entrance = 'pop' | 'fade-rise' | 'word-stagger' | 'none';
@@ -45,7 +46,7 @@ export interface StyleConfig {
 const HIND = '"Hind Siliguri",sans-serif';
 const SAMPLE = { small: 'মাত্র ২ মার্ক', hero: 'নিশ্চিত' };
 
-/** CutMaster free "Reel Edit" look + ATLAS premium navy-gold, config only. */
+/** CutMaster style card hubuhu: Reel Edit FREE + Gold/Lime/Neon/Studio Premium. */
 export const BUILTIN_STYLES: StyleConfig[] = [
   {
     id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — dark stage, bold lines', tier: 'free', variant: 'classic',
@@ -58,22 +59,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     sound: { sfxVol: 45, musicVol: 20, duck: true },
     sample: SAMPLE,
   },
-  {
-    id: 'atlas-navy-gold', name: 'ATLAS Navy Gold', desc: 'Premium navy stage, gold hero words', tier: 'premium', variant: 'premium',
-    colors: { bg: '#071527', surface: '#0D2138', fg: '#F7F3E8', muted: '#A9BCD4', accent: '#F5C542', onAccent: '#1A1206', hero: '#F5C542', border: 'rgba(245,197,66,0.35)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#0E2A4A', via: '#071527', to: '#040D1A', angle: 170 },
-    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
-    layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 22 },
-    animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.5, currentColor: '#F5C542', size: 1 },
-    sound: { sfxVol: 45, musicVol: 20, duck: true },
-    sample: SAMPLE,
-  },
-];
-
-
-/** CutMaster premium equivalents — ATLAS-e paywall nai, sob config style. */
-const PREMIUM_STYLES: StyleConfig[] = [
+  // CutMaster Premium style — oder nam-ei, paywall nai, click-e apply hoy.
   {
     id: 'gold', name: 'Gold', desc: 'Black glass, gold pill headline', tier: 'premium', variant: 'premium',
     colors: { bg: '#0E0D0B', surface: '#1A1712', fg: '#F5E7C6', muted: '#B8A888', accent: '#F0C75E', onAccent: '#201806', hero: '#F0C75E', border: 'rgba(217,164,65,0.35)', correct: '#4ADE80', wrong: '#F87171' },
@@ -114,72 +100,20 @@ const PREMIUM_STYLES: StyleConfig[] = [
     subtitle: { scrimOpacity: 0.45, currentColor: '#F97316', size: 1 },
     sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
   },
-  {
-    id: 'doc', name: 'Doc', desc: 'Document / class style pack', tier: 'premium', variant: 'minimal',
-    colors: { bg: '#101820', surface: '#18242F', fg: '#F2F5F7', muted: '#9FB2C0', accent: '#38BDF8', onAccent: '#06222E', hero: '#BAE6FD', border: 'rgba(56,189,248,0.3)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#16222C', to: '#0A1118', angle: 170 },
-    font: { display: HIND, subtitle: HIND, weight: 700, heroScale: 0.9 },
-    layout: { videoMode: 'square-left', ringSize: 59, textAlign: 'left', radius: 12 },
-    animation: { entrance: 'fade-rise', sceneMs: 320, wordPop: false, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.5, currentColor: '#38BDF8', size: 1 },
-    sound: { sfxVol: 40, musicVol: 15, duck: true }, sample: SAMPLE,
-  },
-  {
-    id: 'promo', name: 'Promo', desc: 'Offer / course promo style pack', tier: 'premium', variant: 'premium',
-    colors: { bg: '#1B0A14', surface: '#2A1220', fg: '#FFF5F7', muted: '#D8A9BC', accent: '#EC4899', onAccent: '#FFFFFF', hero: '#F9A8D4', border: 'rgba(236,72,153,0.35)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#33102A', to: '#12060E', angle: 165 },
-    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.1 },
-    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 20 },
-    animation: { entrance: 'pop', sceneMs: 300, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.55, currentColor: '#EC4899', size: 1 },
-    sound: { sfxVol: 50, musicVol: 25, duck: true }, sample: SAMPLE,
-  },
-  {
-    id: 'animation', name: 'Animation', desc: 'Animated explainer style pack', tier: 'premium', variant: 'classic',
-    colors: { bg: '#0B1B2B', surface: '#122A42', fg: '#FFFFFF', muted: '#A5C4DE', accent: '#FACC15', onAccent: '#1A1405', hero: '#FDE68A', border: 'rgba(250,204,21,0.3)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#14324F', to: '#06121E', angle: 170 },
-    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
-    layout: { videoMode: 'ring', ringSize: 52, textAlign: 'center', radius: 22 },
-    animation: { entrance: 'word-stagger', sceneMs: 340, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.5, currentColor: '#FACC15', size: 1 },
-    sound: { sfxVol: 50, musicVol: 20, duck: true }, sample: SAMPLE,
-  },
-  {
-    id: 'motion-graphics', name: 'Motion Graphics', desc: 'Motion graphics style pack', tier: 'premium', variant: 'premium',
-    colors: { bg: '#0D0D12', surface: '#17171F', fg: '#FFFFFF', muted: '#A8A8B8', accent: '#793CD5', onAccent: '#FFFFFF', hero: '#C4B5FD', border: 'rgba(121,60,213,0.4)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#1D1430', to: '#08080C', angle: 160 },
-    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
-    layout: { videoMode: 'mobile', ringSize: 59, textAlign: 'center', radius: 20 },
-    animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.55, currentColor: '#A78BFA', size: 1 },
-    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
-  },
 ];
-BUILTIN_STYLES.push(...PREMIUM_STYLES);
-
-/** Existing auto styles join the same registry — one picker, no duplicate. */
-function fromAutoStyle(s: (typeof AUTO_STYLES)[number]): StyleConfig {
-  return {
-    id: 'auto-' + s.id, name: s.name, desc: s.desc, tier: 'free',
-    variant: s.id === 'gold' ? 'premium' : 'classic',
-    colors: { bg: s.colors.bg, surface: s.colors.surface, fg: s.colors.fg, muted: s.colors.muted, accent: s.colors.accent, onAccent: s.colors.onAccent, hero: s.colors.hero, border: s.colors.border, correct: s.colors.correct, wrong: s.colors.wrong },
-    gradient: { from: s.colors.surface, to: s.colors.bg, angle: 165 },
-    font: { display: s.fonts.display, subtitle: s.fonts.subtitle, weight: 800, heroScale: 1 },
-    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: Math.min(24, s.radius) },
-    animation: { entrance: 'pop', sceneMs: 320, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.55, currentColor: s.colors.accent, size: 1 },
-    sound: { sfxVol: 45, musicVol: 20, duck: true },
-    sample: s.sample,
-  };
-}
 
 const registry = new Map<string, StyleConfig>();
 for (const s of BUILTIN_STYLES) registry.set(s.id, s);
-for (const s of AUTO_STYLES) { if (registry.has(s.id)) continue; const c = fromAutoStyle(s); if (!registry.has(c.id)) registry.set(c.id, c); }
 
 const CUSTOM_KEY = 'atlas-cutmaster-custom-styles-v1';
 
 export function listStyles(): StyleConfig[] { return [...registry.values()]; }
+
+/** UI picker-e shudhu ei 5 card, ei order-e — extra/custom card UI-te na. */
+export const UI_STYLE_IDS = ['reel-edit', 'gold', 'lime', 'neon', 'studio'] as const;
+export function listUiStyles(): StyleConfig[] {
+  return UI_STYLE_IDS.map((id) => registry.get(id)!).filter(Boolean);
+}
 export function getStyle(id: string | null | undefined): StyleConfig {
   return (id && registry.get(id)) || registry.get('reel-edit')!;
 }
@@ -255,7 +189,7 @@ export function importStyleJson(text: string): StyleConfig[] {
 
 function saveCustomStyles(): void {
   try {
-    const builtinIds = new Set([...BUILTIN_STYLES.map((s) => s.id), ...AUTO_STYLES.map((s) => 'auto-' + s.id)]);
+    const builtinIds = new Set(BUILTIN_STYLES.map((s) => s.id));
     const custom = listStyles().filter((s) => !builtinIds.has(s.id));
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
   } catch { /* storage unavailable — style still works this session */ }
@@ -273,7 +207,7 @@ export function loadCustomStyles(): StyleConfig[] {
 }
 
 export function removeCustomStyle(id: string): boolean {
-  if (BUILTIN_STYLES.some((s) => s.id === id) || id.startsWith('auto-')) return false;
+  if (BUILTIN_STYLES.some((s) => s.id === id)) return false;
   const ok = registry.delete(id);
   if (ok) saveCustomStyles();
   return ok;
