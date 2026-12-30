@@ -95,6 +95,7 @@ export default function App(){
    const tracks=existing?base.tracks:[...base.tracks,target];const normalized=normalizeTimelineClip({...clip,trackId:target.id,startFrame:clip.startFrame??secondsToFrame(clip.start,base.fps)},base.fps,tracks);
    timelineCommand(existing?{type:'addClip',clip:normalized,atFrame:normalized.startFrame}:{type:'batch',commands:[{type:'addTrack',track:target},{type:'addClip',clip:normalized,atFrame:normalized.startFrame}]});setSelectedId(normalized.id);return normalized;
  },[timelineCommand]);
+ const lastVideoSrc=useRef('');useEffect(()=>{if(!videoSrc||lastVideoSrc.current===videoSrc)return;lastVideoSrc.current=videoSrc;if(!clips.some(c=>c.src===videoSrc))addClip({title:'Video source',track:'video',src:videoSrc,mediaKind:'video',start:0,duration:Math.max(1,duration)});},[videoSrc,clips,addClip,duration]);
  const add=(title:string,track:TrackKind='stock')=>{const clip=addClip({title,track,start:time,duration:4});setSelectedId(clip.id);
   window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return clip};
 
