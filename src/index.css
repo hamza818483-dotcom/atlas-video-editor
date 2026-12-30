@@ -241,3 +241,7 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
  .mode-desktop .preview-stage{width:min(100%,calc((100dvh - 560px)*.5625))!important;min-width:min(100%,200px)}
  .mode-desktop .editor-main{overflow:hidden}
 }
+
+/* Preview screens always visible above transport (2026-12-30 screenshot fix) */
+.preview-stage{min-height:340px}
+.mode-mobile .preview-stage{min-height:300px}

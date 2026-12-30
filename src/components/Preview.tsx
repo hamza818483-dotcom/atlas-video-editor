@@ -54,7 +54,7 @@ export default function Preview({
   const [pan, setPan] = useState<{x:number;y:number}>(() => { try { const v=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').pan; return v&&Number.isFinite(v.x)?v:{x:50,y:32}; } catch { return {x:50,y:32}; } });
   const dragRef = useRef<{x:number;y:number;moved:boolean}|null>(null);
   const rawRef = useRef<HTMLVideoElement|null>(null);
-  const [compare,setCompare]=useState(()=>{try{return localStorage.getItem('atlas-preview-compare')==='1'}catch{return false}});
+  const [compare,setCompare]=useState(()=>{try{return localStorage.getItem('atlas-preview-compare')!=='0'}catch{return true}}); // default ON: bame mul, dane edited
   useEffect(()=>{try{localStorage.setItem('atlas-preview-compare',compare?'1':'0')}catch{}},[compare]);
   // Inline click-to-edit text (subtitle/headline/cue), drag move, resize handle.
   const [selText,setSelText]=useState<'small'|'hero'|'cue'|null>(null);
@@ -84,8 +84,14 @@ export default function Preview({
   const activeCue = cues?.find((c) => safeTime >= c.start && safeTime < c.end + 0.08) || null;
   const punchSegment = activeCue ? activeCue.id : Math.floor(safeTime / 2.4);
   const punchScale = punchSegment % 2 === 0 ? 1.03 : 1.16;
+  // MotoCOP beat: overlay hold 100-167ms then resume scale pop 1.03 (no freeze/vanish).
+  const [beatCfg,setBeatCfg]=useState(()=>{try{return {enabled:true,interval:3.2,holdMs:140,...JSON.parse(localStorage.getItem('atlas-beat')||'{}')}}catch{return {enabled:true,interval:3.2,holdMs:140}}});
+  useEffect(()=>{const f=(e:any)=>setBeatCfg((b:any)=>({...b,...e.detail}));window.addEventListener('atlas-beat',f);return()=>window.removeEventListener('atlas-beat',f)},[]);
+  const beatPhase = beatCfg.enabled && safeTime>0.5 ? safeTime % Math.min(4,Math.max(2.5,beatCfg.interval)) : 99;
+  const beatHold = Math.min(167,Math.max(100,beatCfg.holdMs))/1000;
+  const beatScale = !beatCfg.enabled||beatPhase>=beatHold+0.45 ? 1 : beatPhase<beatHold ? 1 : 1+0.03*Math.exp(-(beatPhase-beatHold)/0.07);
   const mediaStyle: CSSProperties = {
-    transform: `scale(${(punchScale*zoom).toFixed(3)})`,
+    transform: `scale(${(punchScale*zoom*beatScale).toFixed(3)})`,
     transformOrigin: `${pan.x}% ${pan.y}%`,
     transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
     // Warm grade: gentle sepia + saturation/contrast lift, skin stays natural.
@@ -297,7 +303,7 @@ export default function Preview({
   const subtitleWidth = layout === 'mobile-tab' ? 'w-[60%]' : 'w-[90%]';
 
   return (
-    <section className="preview-panel card flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
+    <section className="preview-panel card sticky top-0 z-40 flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">Preview</h2>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
@@ -329,15 +335,15 @@ export default function Preview({
       <div className={`flex ${compare?'flex-row items-start justify-center gap-2':'justify-center'}`}>
         {compare && (
           <figure className="min-w-0 flex-1">
-            <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">বামে মূল ভিডিও</figcaption>
+            <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">মূল ভিডিও</figcaption>
             <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
               {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted /> :
               <div className="flex h-full items-center justify-center bg-gray-800 px-3 text-center text-xs font-bold text-gray-300">ভিডিও আপলোড করলে মূল ভিডিও এখানে</div>}
             </div>
           </figure>
         )}
-        <figure className={compare?'min-w-0 flex-1':''}>
-        {compare && <figcaption className="mb-1 text-center text-xs font-extrabold text-[#FF8A50]">ডানে এডিট করা ভিডিও</figcaption>}
+        <figure className={compare?'min-w-0 flex-1':'flex w-full justify-center'}>
+        {compare && <figcaption className="mb-1 text-center text-xs font-extrabold text-[#FF8A50]">এডিট করা ভিডিও</figcaption>}
         <div ref={stageRef}
           className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
           style={{ width: compare?'100%':frameWidth, containerType: 'inline-size', touchAction: zoom>1?'none':'auto' }}

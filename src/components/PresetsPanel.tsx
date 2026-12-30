@@ -1,4 +1,5 @@
-import { PRESETS as ALL_PRESETS, type Preset } from '../presets/presets';
+import { useEffect, useState } from 'react';
+import { PRESETS as ALL_PRESETS, BEAT_DEFAULT, type Preset } from '../presets/presets';
 export interface PresetsPanelProps {
   preset: string;
   setPreset: (preset: string) => void;
@@ -29,7 +30,7 @@ const SWATCH: Record<string,string> = {
   faceless:'bg-gradient-to-br from-indigo-600 to-slate-800', sabbir:'bg-gradient-to-br from-green-900 to-orange-700',
   'smartboard-class':'bg-gradient-to-b from-emerald-700 to-slate-900', 'cutmaster-gradient':'bg-gradient-to-br from-violet-900 to-amber-400',
   'mohai-card-wipe':'bg-gradient-to-br from-amber-100 to-orange-300', 'matro-2-mark-v4':'bg-gradient-to-br from-neutral-900 to-amber-600',
-  'small-left-text-right':'bg-gradient-to-r from-slate-700 to-amber-100', 'mobile-layer-frame':'bg-gradient-to-b from-slate-200 to-slate-500',
+  'small-left-text-right':'bg-gradient-to-r from-slate-700 to-amber-100', 'mobile-layer-frame':'bg-gradient-to-b from-slate-200 to-slate-500', 'motocop-beat':'bg-gradient-to-br from-orange-600 to-neutral-900',
 };
 const PRESETS: PresetOption[] = ALL_PRESETS.map(p=>({
   id:p.id, name:p.name, tagline:p.screenChange, description:p.description,
@@ -39,6 +40,8 @@ const PRESETS: PresetOption[] = ALL_PRESETS.map(p=>({
 
 export default function PresetsPanel({ preset, setPreset, onApply }: PresetsPanelProps) {
   const active = PRESETS.find((option) => option.id === preset);
+  const [beat,setBeat]=useState(()=>{try{return {...BEAT_DEFAULT,...JSON.parse(localStorage.getItem('atlas-beat')||'{}')}}catch{return {...BEAT_DEFAULT}}});
+  useEffect(()=>{try{localStorage.setItem('atlas-beat',JSON.stringify(beat))}catch{};window.dispatchEvent(new CustomEvent('atlas-beat',{detail:beat}))},[beat]);
 
   return (
     <section className="card p-4" aria-label="Presets">
@@ -65,7 +68,7 @@ export default function PresetsPanel({ preset, setPreset, onApply }: PresetsPane
               type="button"
               data-preset-id={option.id}
               aria-pressed={selected}
-              onClick={() => { setPreset(option.id); const full=ALL_PRESETS.find(p=>p.id===option.id); if(full) onApply?.(full); }}
+              onClick={() => { setPreset(option.id); const full=ALL_PRESETS.find(p=>p.id===option.id); if(full?.beat) setBeat(full.beat); if(full) onApply?.(full); }}
               className={
                 'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ' +
                 (selected
@@ -142,6 +145,18 @@ export default function PresetsPanel({ preset, setPreset, onApply }: PresetsPane
         })}
       </div>
 
+
+      <div className="mt-3 rounded-xl border border-orange-200 bg-orange-50/60 p-3 dark:border-[#26282E] dark:bg-[#181A1F]">
+        <label className="flex items-center justify-between gap-3 text-[13px] font-bold">
+          <span>Beat (MotoCOP ছন্দ)</span>
+          <input type="checkbox" checked={beat.enabled} onChange={e=>setBeat({...beat,enabled:e.target.checked})} className="h-5 w-5 accent-[#FF8A50]" aria-label="Beat on off" />
+        </label>
+        <p className="mt-1 text-[11px] leading-snug text-gray-500">প্রতি ২.৫–৪ সেকেন্ডে micro-pause: keyword-এ hold, তারপর scale pop, music dip। Freeze না, speaker/board হারাবে না।</p>
+        <label className="mt-2 block text-[11px] font-semibold">Beat interval: {beat.interval.toFixed(1)}s
+          <input type="range" min={2.5} max={4} step={0.1} value={beat.interval} disabled={!beat.enabled} onChange={e=>setBeat({...beat,interval:Number(e.target.value)})} className="w-full accent-[#FF8A50]" /></label>
+        <label className="mt-1 block text-[11px] font-semibold">Hold: {beat.holdMs}ms
+          <input type="range" min={100} max={167} step={1} value={beat.holdMs} disabled={!beat.enabled} onChange={e=>setBeat({...beat,holdMs:Number(e.target.value)})} className="w-full accent-[#FF8A50]" /></label>
+      </div>
       <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 ring-1 ring-inset ring-amber-200">
         No template lock without user permission. Choosing a preset only sets
         the starting style — layout, subtitles, and every other setting stay

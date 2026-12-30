@@ -24,7 +24,10 @@ export interface Preset {
   musicVolume: number;
   sfxVolume: number;
   font: string; gradientCss: string; screenChange: string; animation: string; sfx: string;
+  /** MotoCOP beat rhythm (micro-pause, not freeze). */
+  beat?: { enabled: boolean; interval: number; holdMs: number };
 }
+export const BEAT_DEFAULT = { enabled: true, interval: 3.2, holdMs: 140 };
 
 const BASE_PRESETS: Omit<Preset,'font'|'gradientCss'|'screenChange'|'animation'|'sfx'>[] = [
   {
@@ -173,6 +176,7 @@ const MORE: Preset[] = [
  {id:'mohai-card-wipe',name:'Mohai Card-Wipe',description:'Card wipe-up motion blur, punch, keyword 4-5x cream glow.',layout:'full',transition:'card-wipe',subtitle:{small:'আগে ছোট সাদা',hero:'বড় কীওয়ার্ড',heroColor:'#FFF7E8',gradient:false,scrimOpacity:0.4,size:72,entrance:'letter-stagger',sfx:true},musicVolume:0,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'cream glow',screenChange:'card wipe-up rotate 2-4°',animation:'letter stagger scale 95→100',sfx:'riser + thud scene-e'},
  {id:'matro-2-mark-v4',name:'মাত্র ২ মার্ক V4',description:'Faint blur bg, black-glass gold pill, Hind Siliguri Bold.',layout:'full',transition:'hard-cut',subtitle:{small:'মাত্র ২ মার্ক',hero:'নিশ্চিত',heroColor:'#FCD46C',gradient:true,scrimOpacity:0.55,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.6,font:'Hind Siliguri Bold',gradientCss:'gold pill',screenChange:'hard cut',animation:'pop',sfx:'ding keyword-e'},
  {id:'small-left-text-right',name:'Small Video Left + Text Right',description:'Bam choto square video, dan icon/text/box.',layout:'left-square-right-content',transition:'slide',subtitle:{small:'মূল পয়েন্ট',hero:'কেমিস্ট্রি ২০+',heroColor:'#F97316',gradient:false,scrimOpacity:0.35,size:56,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'square→card',animation:'icon pop',sfx:'pop icon-e'},
+ {id:'motocop-beat',name:'MotoCOP Beat',description:'2.5-4s beat-e micro-pause: keyword-e 100-167ms hold, resume scale pop, music dip. Freeze na, speaker/board vanish na.',layout:'full',transition:'hard-cut',subtitle:{small:'কথার ছন্দে কাট',hero:'বিট',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.42,size:64,entrance:'pop',sfx:true},musicVolume:0.25,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'jump-cut 2-4s + breath gap',animation:'overlay hold 140ms + pop 1.03',sfx:'halka pop beat resume-e, music -3dB dip',beat:{enabled:true,interval:3.2,holdMs:140}},
  {id:'mobile-layer-frame',name:'Mobile Layer Frame',description:'Phone layer frame, zoom-out reveal, corner guides.',layout:'mobile-tab-zoom-out',transition:'zoom-out',subtitle:{small:'মোবাইলে দেখো',hero:'অ্যাপে শেখো',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.42,size:56,entrance:'fade-blur-drift',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'zoom-out frame reveal',animation:'blur-zoom',sfx:'whoosh reveal-e'},
 ];
 export const PRESETS: Preset[] = [...BASE_PRESETS.map(p=>({...p,...(META[p.id]||{font:'Hind Siliguri Bold',gradientCss:'',screenChange:'',animation:p.subtitle.entrance,sfx:p.subtitle.sfx?'pop':'none'})})),...MORE];
