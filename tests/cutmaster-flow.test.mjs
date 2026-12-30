@@ -353,3 +353,31 @@ test('Zoom lock: desktop mode-eo zoom in hobe na (LMS moto)', () => {
   const main = readFileSync('src/main.tsx','utf8');
   assert.match(main, /touches\.length>1/);
 });
+
+test('exact marking crop + prottek screen change whoosh', async () => {
+  const { markingCrop, ringGeometry, guideTransform } = await import('../src/cutmaster/sceneDraw.ts');
+  const f = { mode:'ring', ringSize:40, zoom:1, offsetX:0, offsetY:0, ringX:0.5, ringY:0.3 };
+  const c = markingCrop(f, 720, 1280);
+  const g = ringGeometry(40, 0.5, 0.3); const { sc } = guideTransform(720,1280);
+  assert.ok(Math.abs(c.cw - g.rx*2/sc) < 0.01); assert.ok(Math.abs(c.ch - g.ry*2/sc) < 0.01);
+  assert.ok(Math.abs(c.cx - g.cx) < 0.01); assert.ok(Math.abs(c.cy - g.cy) < 0.01);
+  const { sfxSchedule } = await import('../src/cutmaster/sfx.ts');
+  const mk=(type,start,end)=>({id:type+start,type,start,end,lines:[],payload:{},transcript:''});
+  const whoosh = sfxSchedule([mk('full',0,3),mk('chat',3,6),mk('counter',6,9)]).filter(e=>e.kind==='whoosh');
+  assert.equal(whoosh.length, 3);
+});
+
+test('prompt 100% CutMaster structure + double kotha na', async () => {
+  const { buildCutPrompt } = await import('../src/cutmaster/cutJson.ts');
+  const p = buildCutPrompt({ parts: 34 });
+  for (const n of ['split into 34 parts separated by beeps','STEP 1 — words','[number,"word",part]','Part is 1..34','Bangla in Bangla script','STEP 2 — remove','[["w40","w47"]]','STEP 3 — scenes','about 20 scenes, 5–14 words','"w28e"','first scene is at:0','full:','chat:','counter:','chart:','toggle:','steps:','network:','checks:','crowd:','compose:','Open with chat or full','full scene every 2nd–3rd','same non-full type twice','KEY words, not subtitles','no added claim, number, name or brand','Output ONLY valid JSON','"style":"reel"']) assert.ok(p.includes(n), n);
+  const fs = await import('node:fs');
+  const draw = fs.readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
+  assert.ok(draw.includes('lineWords.has(s.words[idx].word)'));
+});
+
+test('double lekha na: subtitle off, lines ekbar', async () => {
+  const fs = await import('node:fs');
+  const flow = fs.readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  assert.ok(flow.includes('useState(false); // oder system'));
+});

@@ -161,22 +161,25 @@ function sceneArea(mode: VideoMode, ringSize: number) {
   return { x: 48, y: 640, w: STAGE_W - 96, h: 430 }; // full: lower stage over video
 }
 
-/** CutMaster head crop: ring defines head position/size in source;
- *  render shows that crop in a small rounded box / circle. No ring
- *  stroke in edit/render — ring is framing-step only. */
-function drawHeadCrop(ctx: CanvasRenderingContext2D, src: FrameSource, framing: Framing, x: number, y: number, w: number, h: number) {
-  const vw = srcW(src), vh = srcH(src);
-  const cover = Math.max(STAGE_W / vw, STAGE_H / vh);
-  const dw = vw * cover, dh = vh * cover;
-  const dx0 = (STAGE_W - dw) / 2, dy0 = (STAGE_H - dh) / 2;
-  const g = ringGeometry(framing.ringSize, framing.ringX, framing.ringY);
-  const cx = (g.cx - dx0) / cover, cy = (g.cy - dy0) / cover;
-  let cw = Math.min(vw, (g.d / cover) * 1.18);
-  let ch = cw * (h / w);
-  if (ch > vh) { ch = vh; cw = ch * (w / h); }
-  const sx = Math.min(Math.max(0, cx - cw / 2), Math.max(0, vw - cw));
-  const sy = Math.min(Math.max(0, cy - ch * 0.58), Math.max(0, vh - ch)); // forehead shoho, ring centre track
-  ctx.drawImage(src, sx, sy, cw, ch, x, y, w, h);
+/** Exact marking crop: framing guide contain-fit-e video dekhay,
+ *  tai ring/box-er stage coord eki contain transform diye source-e
+ *  map hoy. Crop = ring bbox hubhu (fudge/shift nai), prottek
+ *  scene-e eki crop. Exported for tests. */
+export function guideTransform(vw:number,vh:number){const sc=Math.min(STAGE_W/vw,STAGE_H/vh);return{sc,dx:(STAGE_W-vw*sc)/2,dy:(STAGE_H-vh*sc)/2};}
+export function markingCrop(framing:Framing,vw:number,vh:number){
+  const {sc,dx,dy}=guideTransform(vw,vh);
+  const g=ringGeometry(framing.ringSize,framing.ringX,framing.ringY);
+  let cw=(g.rx*2)/sc, ch=(g.ry*2)/sc;
+  if(cw>vw){ch*=vw/cw;cw=vw;} if(ch>vh){cw*=vh/ch;ch=vh;}
+  const cx=(g.cx-dx)/sc, cy=(g.cy-dy)/sc;
+  return{sx:Math.min(Math.max(0,cx-cw/2),Math.max(0,vw-cw)),sy:Math.min(Math.max(0,cy-ch/2),Math.max(0,vh-ch)),cw,ch,cx,cy};
+}
+function drawHeadCrop(ctx:CanvasRenderingContext2D,src:FrameSource,framing:Framing,x:number,y:number,w:number,h:number){
+  const vw=srcW(src),vh=srcH(src);
+  const c=markingCrop(framing,vw,vh);
+  // destination aspect marking aspect-er sathe miliye centre-e boshao, stretch na
+  const scale=Math.max(w/c.cw,h/c.ch), dw=c.cw*scale, dh=c.ch*scale;
+  ctx.drawImage(src,c.sx,c.sy,c.cw,c.ch,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
 
 export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): void {
@@ -244,7 +247,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2);
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
       } else {
-        const bw = 408, bh = 452, bx = (STAGE_W - bw) / 2, by = 40;
+        const bw = 380, bh = 475, bx = (STAGE_W - bw) / 2, by = 28;
         ctx.save(); rr(ctx, bx, by, bw, bh, 28); ctx.clip();
         drawHeadCrop(ctx, frameSrc, s.framing, bx, by, bw, bh);
         ctx.restore();
@@ -289,9 +292,12 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const subT = s.time + (s.subtitleOffset || 0);
     let idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
     if (idx < 0) { for (let i = s.words.length - 1; i >= 0; i--) { if (s.words[i].start <= subT + 0.3) { idx = i; break; } } if (idx < 0 && s.words.length) idx = 0; }
+    // Double kotha na: scene lines-e thaka word subtitle-e abar na
+    const lineWords = new Set((s.scene?.lines || []).flatMap((l) => l.words.map((w) => w.t)));
+    if (idx >= 0 && lineWords.has(s.words[idx].word)) idx = -1;
     if (idx >= 0) {
       const from = Math.max(0, idx - 3);
-      const slice = s.words.slice(from, Math.min(s.words.length, idx + 4));
+      const slice = s.words.slice(from, Math.min(s.words.length, idx + 4)).filter((w) => !lineWords.has(w.word));
       const scrimH = 300;
       const scrim = ctx.createLinearGradient(0, STAGE_H - scrimH, 0, STAGE_H);
       scrim.addColorStop(0, 'rgba(0,0,0,0)');

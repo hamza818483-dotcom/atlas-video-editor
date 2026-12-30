@@ -7,7 +7,7 @@ export interface SfxEvent { at: number; kind: SfxKind; gain: number }
 export function sfxForScene(scene: ResolvedScene, isFirst: boolean): SfxEvent[] {
   const ev: SfxEvent[] = [];
   const span = Math.max(0.3, scene.end - scene.start);
-  if (!isFirst) ev.push({ at: scene.start, kind: 'whoosh', gain: 0.5 });
+  ev.push({ at: scene.start, kind: 'whoosh', gain: isFirst ? 0.35 : 0.85 }); // prottek screen change-e whoosh
   const p = scene.payload || {};
   switch (scene.type) {
     case 'counter': ev.push({ at: scene.start + span * 0.7, kind: 'ding', gain: 0.9 }); break;

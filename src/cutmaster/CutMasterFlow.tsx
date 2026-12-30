@@ -112,7 +112,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [wordPop, setWordPop] = useState(style.animation.wordPop);
   const [fontFamily, setFontFamily] = useState(FONTS[0][1]);
   const [textScale, setTextScale] = useState(1);
-  const [showSubtitle, setShowSubtitle] = useState(true);
+  const [showSubtitle] = useState(false); // oder system: lines ekbar, niche subtitle double na
   const [bgOverride, setBgOverride] = useState('');
   const [sfxVol, setSfxVol] = useState(style.sound.sfxVol);
   const [musicVol, setMusicVol] = useState(style.sound.musicVol);
@@ -152,7 +152,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const mediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
   const voiceGainRef = useRef<GainNode | null>(null);
   const lastSceneRef = useRef<string | null>(null);
-  const firedSfxRef = useRef<Set<string>>(new Set());
+  const firedSfxRef = useRef<Set<string>>(new Set()); const prevTimeRef = useRef(0);
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
   stateRef.current = { step, poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
@@ -460,7 +460,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       audioCtxRef.current ??= new AudioContext();
       const ctx = audioCtxRef.current; const t0 = ctx.currentTime;
       const master = ctx.createGain();
-      master.gain.value = (st.sfxVol / 100) * 0.22 * gainMul;
+      master.gain.value = (st.sfxVol / 100) * 0.5 * gainMul; void ctx.resume().catch(()=>{});
       master.connect(ctx.destination);
       const dest = (window as any).__atlasRenderDest as MediaStreamAudioDestinationNode | undefined;
       if (dest) master.connect(dest);
@@ -516,9 +516,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       if (scene && scene.id !== lastSceneRef.current) lastSceneRef.current = scene.id;
       if (!v.paused && st.scenes?.length) {
         const sched = sfxSchedule(st.scenes);
+        const prev = prevTimeRef.current;
         for (const e of sched) {
           const key = e.at.toFixed(2) + e.kind;
-          if (t >= e.at && t < e.at + 0.12 && !firedSfxRef.current.has(key)) { firedSfxRef.current.add(key); playSfx(e.kind, e.gain); }
+          // crossing: silence jump/frame drop-eo scene change SFX miss hobe na
+          if (e.at > prev - 0.02 && e.at <= t && t - e.at < 1.5 && !firedSfxRef.current.has(key)) { firedSfxRef.current.add(key); playSfx(e.kind, e.gain); }
         }
         if (firedSfxRef.current.size > 400) firedSfxRef.current.clear();
       }
@@ -543,6 +545,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         subtitleOffset: (st.voiceSync || 0) / 100,
         framingGuide: st.step === 0 && !!st.poster,
       });
+      prevTimeRef.current = t;
       setTime((prev) => (Math.abs(prev - t) > 0.08 ? t : prev));
       if (rendering && outDur > 0) {
         const pct = Math.min(100, Math.round((outT / outDur) * 100));
@@ -565,7 +568,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   const seek = useCallback((t: number) => {
     const v = videoRef.current;
-    if (v) v.currentTime = Math.max(0, Math.min(duration || v.duration || 0, t));
+    if (v) v.currentTime = Math.max(0, Math.min(duration || v.duration || 0, t)); firedSfxRef.current.clear(); prevTimeRef.current = t;
     setTime(t);
   }, [duration]);
 
