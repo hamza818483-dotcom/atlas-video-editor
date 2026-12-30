@@ -196,3 +196,42 @@ test('ring/box resize: centre fixed, diameter changes, image fixed window', asyn
     assert.ok(ui.includes(label), label);
   }
 });
+
+test('mismatch fixes: parts 2.33s, Message naming, CutMaster JSON schema', async () => {
+  assert.equal(splitParts(25.03, []).length, 11);
+  assert.equal(splitParts(79.32, []).length, 34);
+  const gappy = splitParts(25.03, Array.from({length:20},(_,i)=>({start:i*1.2,end:i*1.2+0.8})));
+  assert.equal(gappy.length, 11, 'gap snap count barabe na');
+  const { CUT_SCENE_LABEL } = await import('../src/cutmaster/cutJson.ts');
+  assert.equal(CUT_SCENE_LABEL.chat, 'Message');
+  const cm = JSON.stringify({style:'reel',lang:'bn',title:'t',
+    words:[[0,'ক',1],[1,'খ',1],[2,'গ',1],[3,'ঘ',1],[4,'ঙ',1],[5,'চ',1]],
+    remove:[],scenes:[
+      {type:'chat',at:0,messages:[{t:'তোমাকে দিয়ে হবে না',at:'w0',typing:0.5}]},
+      {type:'full',at:'w3',lines:[{t:'একটা জিনিস',k:'b'},{t:'খুব কাছ থেকে',k:'x'}]},
+      {type:'checks',at:'w4',rows:[{t:'কেউ ভয়ে শিখে না',ok:false},{t:'কেউ আজই শুরু করে',ok:true}]},
+      {type:'chart',at:'w5',dir:'up',lines:[{t:'বাড়ছে'}]},
+      {type:'crowd',at:'w5',mode:'wave',wave:'w5',lines:[{t:'সবাই'}]},
+    ]});
+  const parsed = parseCutJson(cm);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.script.scenes[0].messages[0].text, 'তোমাকে দিয়ে হবে না');
+  assert.equal(parsed.script.scenes[1].lines[1].words.at(-1).x, true);
+  assert.equal(parsed.script.scenes[2].rows[0].text, 'কেউ ভয়ে শিখে না');
+  assert.equal(parsed.script.scenes[3].direction, 'up');
+  assert.equal(parsed.script.scenes[4].crowd, 'wave');
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  const ph = ui.match(/placeholder='(\{[^']+\})'/)[1];
+  assert.equal(parseCutJson(ph).ok, true, 'placeholder exact valid example');
+  assert.ok(ui.includes('setWarnings([])'), 'warning persist na');
+  assert.ok(ui.includes('outputDuration') && ui.includes('outputTime'), 'seek label mile');
+  assert.ok(ui.includes('no pauses cut — whole video kept'), 'pauses summary mile');
+  assert.ok(ui.includes('Add cut hobe na'), 'add cut disabled reason');
+  assert.ok(ui.includes('poster'), 'first frame poster');
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('Day') && app.includes('Night'), 'day/night toggle');
+  assert.ok(app.includes('max-w-[1240px]'), 'desktop wide');
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('cm-edit-grid') && !css.includes('overflow-x: auto'), 'tab overflow na');
+});

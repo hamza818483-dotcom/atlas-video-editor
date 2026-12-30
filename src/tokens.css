@@ -147,3 +147,14 @@
   --scroll-thumb: #3b404a;
   --scroll-hover: #555c69;
 }
+
+/* Day mode (user order day/night toggle) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --app-bg: #f4f4f6; --preview-bg: #ffffff; --timeline-bg: #ffffff;
+  --panel-bg: #ffffff; --toolbar-bg: #f7f7f9; --surface-raised: #f2f2f5;
+  --surface-hover: #e9e9ee; --surface-active: #dedee6; --surface-disabled: #eeeeF1;
+  --border-subtle: #e3e3e9; --border-default: #d4d4dd; --border-strong: #b9b9c6;
+  --text-primary: #15151a; --text-secondary: #55565f; --text-muted: #7a7b85;
+  --text-disabled: #a3a4ad; --scroll-thumb: #c6c6d0; --scroll-hover: #a9a9b6;
+}

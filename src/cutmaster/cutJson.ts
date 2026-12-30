@@ -21,7 +21,7 @@ export const CUT_SCENE_TYPES: readonly CutSceneType[] = [
 ] as const;
 
 export const CUT_SCENE_LABEL: Record<CutSceneType, string> = {
-  full: 'Full', chat: 'Chat', counter: 'Number', chart: 'Chart',
+  full: 'Full', chat: 'Message', counter: 'Number', chart: 'Chart',
   toggle: 'Toggle', steps: 'Steps', network: 'Network', checks: 'Checks',
   crowd: 'Crowd', compose: 'Write & Send',
 };
@@ -99,7 +99,7 @@ export interface AudioPart { index: number; start: number; end: number }
 export function splitParts(
   duration: number,
   speech: { start: number; end: number }[] = [],
-  targetSec = 2.3,
+  targetSec = 2.33,
 ): AudioPart[] {
   if (!(duration > 0)) return [];
   const gaps: number[] = [];
@@ -108,15 +108,18 @@ export function splitParts(
     const mid = (sorted[i].end + sorted[i + 1].start) / 2;
     if (mid > 0.4 && mid < duration - 0.4) gaps.push(mid);
   }
+  // CutMaster part length ~2.33s: 79.32s -> 34 part, 25s -> 11 part.
+  // Count fixed age, gap snap shudhu kachakachi — short part diye count bare na.
+  const count = Math.max(1, Math.round(duration / targetSec));
   const parts: AudioPart[] = [];
   let start = 0;
-  while (duration - start > targetSec * 1.45) {
-    const ideal = start + targetSec;
+  for (let i = 1; i < count; i++) {
+    const ideal = (duration * i) / count;
     let cut = ideal;
     let best = Infinity;
     for (const g of gaps) {
       const d = Math.abs(g - ideal);
-      if (g > start + 0.9 && d < best && d < 0.9) { best = d; cut = g; }
+      if (g > start + 1.5 && g < duration - (count - i) * 1.5 && d < best && d < 0.45) { best = d; cut = g; }
     }
     parts.push({ index: parts.length + 1, start, end: cut });
     start = cut;
@@ -201,18 +204,18 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '',
     'Scene types:',
     '- full: big words in lines. lines = 1–3 lines, 1–4 words per line.',
-    '  Each word: {"t":"word"} normal, {"t":"word","k":true} big,',
-    '  {"t":"word","x":true} big + coloured (max once per scene).',
-    '- chat: messages [{text,side,at}] appearing like a chat, typing feel.',
+    '  Each line: {"t":"key words"} normal, {"t":"key words","k":"b"} big,',
+    '  {"t":"key words","k":"x"} big + coloured (max once per scene).',
+    '- chat: messages [{"t":"...","at":"w22","typing":0.5}] chat bubbles.',
     '- counter: {from,to,hit,suffix} a number counting to the spoken value.',
-    '- chart: {direction:"up"|"down",bars:[{label,value}]}.',
-    '- toggle: {off,on,flip,tone} a switch flipping at the flip word mark.',
+    '- chart: {"dir":"up"|"down",lines:[...]} going up or down.',
+    '- toggle: {off,on,flip,tone:"blue"|"red"} switch flipping at flip mark.',
     '- steps: {count,marks:[word marks]} numbered steps revealing in order.',
-    '- network: {nodes:[{icon,label,at}]} connected nodes; icon from:',
-    '  book, flask, brain, heart, clock, check, star, phone, money, exam,',
-    '  chart, fire, target, users, globe, bolt.',
-    '- checks: {rows:[{text,ok}]} right/wrong checklist rows.',
-    '- crowd: {crowd:"wave"|"vanish"} many people reacting / disappearing.',
+    '- network: {nodes:[{icon,label,at}]} 2-5 nodes; icon from:',
+    '  facebook instagram linkedin whatsapp tiktok youtube google pen code',
+    '  camera ai chart book bulb chat money globe phone star gear heart search box.',
+    '- checks: {rows:[{"t":"...","ok":true}]} 2-3 right/wrong rows.',
+    '- crowd: {mode:"wave"|"vanish",wave:"w49",lines:[...]} people reacting.',
     '- compose: {text,send} text being typed then sent.',
     '',
     'Rules:',
@@ -223,7 +226,7 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '- Every scene except chat/compose/checks also has lines.',
     '',
     'Output ONLY valid JSON, no markdown, no explanation:',
-    `{"style":"${opts.styleId || 'reel'}","lang":"${lang}","title":"...","words":[[0,"...",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"words":[{"t":"...","x":true}]}]}]}`,
+    `{"style":"reel","lang":"${lang}","title":"...","words":[[0,"...",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"...","k":"x"}]}]}`,
   ].join('\n');
 }
 
@@ -247,18 +250,37 @@ function parseLines(raw: unknown): CutLine[] {
   if (!Array.isArray(raw)) return [];
   const lines: CutLine[] = [];
   for (const line of raw) {
+    // CutMaster shape: {"t":"একটা জিনিস","k":"x"} ek line = ek object.
+    if (line && typeof line === 'object' && !Array.isArray(line) && typeof (line as any).t === 'string') {
+      const k = (line as any).k;
+      const words = String((line as any).t).trim().split(/\s+/).filter(Boolean)
+        .map((t, i, arr) => ({ t, k: k === 'b' || k === true, x: k === 'x' && i === arr.length - 1 }));
+      if (words.length) lines.push({ words });
+      continue;
+    }
     const wordsRaw = Array.isArray(line) ? line : (line as any)?.words;
     if (!Array.isArray(wordsRaw)) continue;
     const words: LineWord[] = [];
     for (const w of wordsRaw) {
       if (typeof w === 'string' && w.trim()) words.push({ t: w.trim() });
       else if (w && typeof w === 'object' && typeof (w as any).t === 'string' && (w as any).t.trim()) {
-        words.push({ t: (w as any).t.trim(), k: !!(w as any).k, x: !!(w as any).x });
+        words.push({ t: (w as any).t.trim(), k: (w as any).k === 'b' || (w as any).k === true, x: (w as any).k === 'x' || !!(w as any).x });
       }
     }
     if (words.length) lines.push({ words });
   }
   return lines.slice(0, 3);
+}
+
+function normalizeScene(s: any): any {
+  const out = { ...s };
+  if (Array.isArray(s.messages)) out.messages = s.messages.map((m: any) => ({
+    text: String(m?.text ?? m?.t ?? ''), side: m?.side, at: m?.at, typing: m?.typing,
+  })).filter((m: any) => m.text);
+  if (Array.isArray(s.rows)) out.rows = s.rows.map((r: any) => ({ text: String(r?.text ?? r?.t ?? ''), ok: !!r?.ok })).filter((r: any) => r.text);
+  if (!out.direction && (s.dir === 'up' || s.dir === 'down')) out.direction = s.dir;
+  if (!out.crowd && (s.mode === 'wave' || s.mode === 'vanish')) out.crowd = s.mode;
+  return out;
 }
 
 export function parseCutJson(raw: string): CutParseResult {
@@ -297,7 +319,7 @@ export function parseCutJson(raw: string): CutParseResult {
       if (!s || typeof s !== 'object') { warnings.push(`scenes[${i}] ভুল shape, বাদ`); return; }
       const type = CUT_SCENE_TYPES.includes(s.type) ? s.type as CutSceneType : null;
       if (!type) { warnings.push(`scenes[${i}] type "${s.type}" অজানা — full করা হলো`); }
-      scenes.push({ ...s, type: type || 'full', at: s.at ?? (i === 0 ? 0 : 'w0'), lines: parseLines(s.lines) });
+      scenes.push({ ...normalizeScene(s), type: type || 'full', at: s.at ?? (i === 0 ? 0 : 'w0'), lines: parseLines(s.lines) });
     });
   }
   if (errors.length) return { ok: false, errors, warnings };

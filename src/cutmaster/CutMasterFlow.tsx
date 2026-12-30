@@ -69,6 +69,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [accent, setAccent] = useState(style.colors.accent);
   const [framing, setFraming] = useState<Framing>({ mode: 'ring', ringSize: 59, zoom: 1, offsetX: 0, offsetY: 0 });
   const [playing, setPlaying] = useState(false);
+  const [poster, setPoster] = useState<HTMLImageElement | null>(null);
   const [time, setTime] = useState(0);
   // auto analysis
   const [busy, setBusy] = useState('');
@@ -132,7 +133,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const lastSceneRef = useRef<string | null>(null);
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
-  stateRef.current = { scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -213,6 +214,70 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     try { localStorage.setItem('atlas-cutmaster-autosave', JSON.stringify({ styleId, framing, accent, scenes: scenes.length })); } catch { /* ignore */ }
   }, [styleId, framing, accent, scenes.length]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+
+  /* First-frame poster + face auto-centre: Play charai preview dekhabe,
+     framing default-e face ring-er centre-e (clip na). */
+  useEffect(() => {
+    if (!url) { setPoster(null); return; }
+    let dead = false;
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    const grab = async () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = v.videoWidth || 720; c.height = v.videoHeight || 1280;
+        const cx = c.getContext('2d'); if (!cx) return;
+        cx.drawImage(v, 0, 0, c.width, c.height);
+        const img = new Image();
+        img.onload = () => { if (!dead) setPoster(img); };
+        img.src = c.toDataURL('image/jpeg', 0.82);
+        // Face centre: FaceDetector thakle tai, na hole skin-tone centroid (upper 2/3).
+        let fx = 0.5, fy = 0.38, found = false;
+        const FD = (window as any).FaceDetector;
+        if (FD) {
+          try {
+            const faces = await new FD({ fastMode: true }).detect(c);
+            if (faces?.[0]?.boundingBox) {
+              const b = faces[0].boundingBox;
+              fx = (b.x + b.width / 2) / c.width; fy = (b.y + b.height / 2) / c.height; found = true;
+            }
+          } catch { /* heuristic below */ }
+        }
+        if (!found) {
+          const sw = 160, sh = Math.max(1, Math.round(160 * c.height / c.width));
+          const sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+          const sctx = sc.getContext('2d');
+          if (sctx) {
+            sctx.drawImage(v, 0, 0, sw, sh);
+            const data = sctx.getImageData(0, 0, sw, sh).data;
+            let sx = 0, sy = 0, n = 0;
+            for (let y = 0; y < sh * 0.72; y++) for (let x = 0; x < sw; x++) {
+              const i = (y * sw + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+              if (r > 95 && g > 40 && b > 20 && r > g && r > b && r - Math.min(g, b) > 15 && Math.abs(r - g) > 15) {
+                sx += x; sy += y; n++;
+              }
+            }
+            if (n > sw * sh * 0.004) { fx = sx / n / sw; fy = sy / n / sh; found = true; }
+          }
+        }
+        if (found && !dead) {
+          const vw = c.width, vh = c.height;
+          const scale = Math.max(720 / vw, 1280 / vh);
+          const dw = vw * scale, dh = vh * scale;
+          const clampOff = (n: number) => Math.min(0.4, Math.max(-0.4, n));
+          setFraming((f) => ({
+            ...f,
+            offsetX: clampOff((360 - ((720 - dw) / 2 + fx * dw)) / 720),
+            offsetY: clampOff((302 - ((1280 - dh) / 2 + fy * dh)) / 1280),
+          }));
+        }
+      } catch { /* poster optional */ }
+    };
+    v.onloadeddata = () => { v.currentTime = Math.min(0.12, (v.duration || 1) / 4); };
+    v.onseeked = () => void grab();
+    return () => { dead = true; v.removeAttribute('src'); };
+  }, [url]);
 
   /* ---------- auto audio analysis ---------- */
   const analyze = useCallback(async (f: File) => {
@@ -370,7 +435,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         showSubtitle: st.showSubtitle, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
-        overlays: st.overlays,
+        overlays: st.overlays, poster: st.poster,
         subtitleOffset: (st.voiceSync || 0) / 100,
       });
       setTime((prev) => (Math.abs(prev - t) > 0.08 ? t : prev));
@@ -567,7 +632,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     }));
 
   const preview = (
-    <div className="mx-auto w-full max-w-[330px]">
+    <div className="mx-auto w-full max-w-[330px] lg:max-w-[380px]">
       <canvas ref={canvasRef} width={STAGE_W} height={STAGE_H}
         className="aspect-[9/16] w-full touch-none rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
         onDragOver={(e) => e.preventDefault()}
@@ -607,8 +672,19 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <button className="btn min-h-[44px] px-4" onClick={togglePlay} disabled={!url}>
           {playing ? 'Pause' : 'Play'}
         </button>
-        <input className="flex-1" type="range" min={0} max={Math.max(0.1, duration)} step={0.05}
-          value={Math.min(time, duration || 0)} onChange={(e) => seek(Number(e.target.value))}
+        <input className="flex-1" type="range" min={0} max={Math.max(0.1, outputDuration)} step={0.05}
+          value={Math.min(outputTime, outputDuration || 0)}
+          onChange={(e) => {
+            const out = Number(e.target.value);
+            if (!keepSegments.length) { seek(out); return; }
+            let acc = 0;
+            for (const seg of keepSegments) {
+              const len = seg.sourceEnd - seg.sourceStart;
+              if (out <= acc + len) { seek(seg.sourceStart + (out - acc)); return; }
+              acc += len;
+            }
+            seek(keepSegments[keepSegments.length - 1].sourceEnd);
+          }}
           aria-label="Seek" />
         <span className="text-[11px] muted whitespace-nowrap">{fmt(outputTime)} / {fmt(outputDuration)}</span>
       </div>
@@ -724,8 +800,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           {file && (
             <>
               <h4 className="font-bold">Ring / framing ঠিক করুন</h4><p className="muted text-[12px]">Preview-te drag korle ring/box boro-choto hobe, video screen-e fixed thakbe।</p>
-              {preview}
-              {framingControls}
+              <div className="cm-frame-grid">
+                <div>{preview}</div>
+                <div className="space-y-3">{framingControls}</div>
+              </div>
               <button className="btn min-h-[56px] w-full text-base" disabled={!!busy} onClick={() => setStep(1)}>
                 Looks right
               </button>
@@ -780,8 +858,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <label className="block">
             <span className="label">The AI's answer</span>
             <textarea className="field mt-1 w-full font-mono text-[11px]" rows={8} value={jsonText}
-              onChange={(e) => setJsonText(e.target.value)}
-              placeholder='{"style":"reel","lang":"bn","title":"...","words":[...],"remove":[],"scenes":[...]}'
+              onChange={(e) => { setJsonText(e.target.value); setWarnings([]); }}
+              placeholder='{"style":"reel","lang":"bn","title":"২৫টা ফ্রি মডেল টেস্ট","words":[[0,"এটলাসে",1],[1,"২৫টা",1],[2,"ফ্রি",1],[3,"মডেল",1],[4,"টেস্ট",1],[5,"আছে",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"২৫টা ফ্রি","k":"x"},{"t":"মডেল টেস্ট","k":"b"}]}]}'
               aria-label="The AI's answer" />
           </label>
           <button className="btn min-h-[56px] w-full text-base" disabled={!jsonText.trim()}
@@ -848,7 +926,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
       {step === 2 && (
         <section className="space-y-3">
-          <div className="card space-y-3 p-4">
+         <div className="cm-edit-grid">
+          <div className="card space-y-3 p-4 cm-preview-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xl font-extrabold">3. Make it yours — {scenes.length}টি scene</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
@@ -863,7 +942,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             </div>
             {silence && (
               <p className="text-[13px]">
-                Silence cut: {fmt(silence.duration)} → {fmt(keepWhole ? silence.duration : silence.outputDuration)}
+                {keepWhole || pauseMode === 'none' ? `No pauses cut · ${fmt(silence.duration)} whole video` : `Silence cut: ${fmt(silence.duration)} → ${fmt(silence.outputDuration)}`}
                 {' '}
                 <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
                   {keepWhole ? 'Silence cut আবার লাগান' : 'Keep whole video'}
@@ -1032,7 +1111,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     );
                   })}
                 </div>
-                {silence && <p className="text-sm">{formatDurationReadout(silence)}</p>}
+                {silence && <p className="text-sm">{keepWhole || pauseMode === 'none'
+                  ? `${fmt(silence.duration)} · no pauses cut — whole video kept`
+                  : formatDurationReadout(silence)}</p>}
+                {silence && silence.cuts.length === 0 && pauseMode !== 'none' && (
+                  <p className="muted text-[12px]">Add cut hobe na: ei video-te cut korar moto pause pawa jayni.</p>
+                )}
                 <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
                   {keepWhole ? 'Silence cut আবার লাগান' : 'Keep the whole video'}
                 </button>
@@ -1040,6 +1124,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             )}
           </div>
 
+         </div>
           <div className="space-y-2" aria-label="Scene list">
             {scenes.map((s) => (
               <article key={s.id} draggable

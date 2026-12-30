@@ -25,6 +25,8 @@ export interface SceneOverlay {
 }
 export interface DrawState {
   video: HTMLVideoElement | null;
+  /** First-frame poster — Play charai preview black thakbe na. */
+  poster?: HTMLImageElement | null;
   /** Source-timeline seconds. */
   time: number;
   duration: number;
@@ -78,8 +80,11 @@ export function boxGeometry(mode: VideoMode, ringSize: number) {
 /** Video at FIXED stage position: cover 720x1280, zoom/offset only.
  *  Ring/box is just a window over it — resize reveals more/less,
  *  picture does not jump, move or scale. */
-function drawVideoFixed(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, framing: Framing) {
-  const vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+type FrameSource = HTMLVideoElement | HTMLImageElement;
+const srcW = (v: FrameSource) => (v as HTMLVideoElement).videoWidth || (v as HTMLImageElement).naturalWidth || 720;
+const srcH = (v: FrameSource) => (v as HTMLVideoElement).videoHeight || (v as HTMLImageElement).naturalHeight || 1280;
+function drawVideoFixed(ctx: CanvasRenderingContext2D, video: FrameSource, framing: Framing) {
+  const vw = srcW(video), vh = srcH(video);
   const scale = Math.max(STAGE_W / vw, STAGE_H / vh) * framing.zoom;
   const dw = vw * scale, dh = vh * scale;
   const dx = (STAGE_W - dw) / 2 + framing.offsetX * STAGE_W;
@@ -87,10 +92,10 @@ function drawVideoFixed(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, 
   ctx.drawImage(video, dx, dy, dw, dh);
 }
 function drawVideoCover(
-  ctx: CanvasRenderingContext2D, video: HTMLVideoElement,
+  ctx: CanvasRenderingContext2D, video: FrameSource,
   x: number, y: number, w: number, h: number, framing: Framing,
 ) {
-  const vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+  const vw = srcW(video), vh = srcH(video);
   const scale = Math.max(w / vw, h / vh) * framing.zoom;
   const dw = vw * scale, dh = vh * scale;
   const dx = x + (w - dw) / 2 + framing.offsetX * w;
@@ -145,9 +150,10 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     : s.framing;
   const ringSize = s.framing.ringSize;
   // Video layer per framing.
-  if (s.video && s.video.readyState >= 2) {
+  const frameSrc: FrameSource | null = s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null);
+  if (frameSrc) {
     if (mode === 'full') {
-      drawVideoCover(ctx, s.video, 0, 0, STAGE_W, STAGE_H, effFraming);
+      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, effFraming);
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
@@ -156,7 +162,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const { d, cx, cy } = ringGeometry(ringSize);
       ctx.save();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
-      drawVideoFixed(ctx, s.video, effFraming);
+      drawVideoFixed(ctx, frameSrc, effFraming);
       ctx.restore();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 3, 0, Math.PI * 2);
       ctx.strokeStyle = accent; ctx.lineWidth = style.variant === 'premium' ? 7 : 5; ctx.stroke();
@@ -167,14 +173,14 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     } else if (mode === 'square-left') {
       const b = boxGeometry('square-left', ringSize);
       ctx.save(); rr(ctx, b.x, b.y, b.w, b.h, style.layout.radius); ctx.clip();
-      drawVideoFixed(ctx, s.video, effFraming); ctx.restore();
+      drawVideoFixed(ctx, frameSrc, effFraming); ctx.restore();
       rr(ctx, b.x, b.y, b.w, b.h, style.layout.radius);
       ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
     } else { // mobile frame
       const mb = boxGeometry('mobile', ringSize); const mw = mb.w, mh = mb.h, mx = mb.x, my = mb.y;
       ctx.fillStyle = '#0A0A0C'; rr(ctx, mx - 10, my - 10, mw + 20, mh + 20, 44); ctx.fill();
       ctx.save(); rr(ctx, mx, my, mw, mh, 36); ctx.clip();
-      drawVideoFixed(ctx, s.video, effFraming); ctx.restore();
+      drawVideoFixed(ctx, frameSrc, effFraming); ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       rr(ctx, STAGE_W / 2 - 52, my + 14, 104, 8, 4); ctx.fill();
     }
@@ -340,7 +346,7 @@ function drawSceneContent(
         : [{ text: scene.transcript || '...', side: 'left' as const }]).slice(0, 4);
       let y = area.y + 10;
       msgs.forEach((m, i) => {
-        const appear = easeOut((p * msgs.length - i) * 1.6);
+        const appear = i === 0 ? 1 : easeOut((p * msgs.length - i) * 1.6 + 0.2);
         if (appear <= 0) return;
         ctx.font = `600 ${30 * s.textScale}px ${font}`;
         const lines = wrapLines(ctx, m.text, area.w * 0.68);
