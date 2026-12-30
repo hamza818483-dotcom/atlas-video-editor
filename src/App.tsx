@@ -17,6 +17,8 @@ import {getMediaBlob,loadTimelineProject,putMediaFile,relinkMediaFile,saveTimeli
 import {useTimelineAutosave,useTimelineEngine} from './timeline/useTimelineEngine';
 import {loadVideoFile,saveVideoFile} from './lib/mediaStore';
 import {cleanupOldCaches,clearAllStorage,storageUsageMB} from './lib/storageCleanup';
+import {readCompositionView,type Composition,type CompositionView} from './lib/timelineRenderer';
+import {restoreAsset,storeAsset,type MediaAsset} from './lib/mediaAssets';
 
 declare global{interface Window{ATLAS_EDITOR?:any}}
 const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':l==='speaker-stock-split'?'speaker-stock-split':l==='closing-lower-third'?'closing-lower-third':'full';
@@ -64,11 +66,20 @@ export default function App(){
  const timelineEngine=useTimelineEngine(initialTimeline);const {state:timeline,command:timelineCommand,setClips,undo,redo,reset:resetTimeline,canUndo,canRedo}=timelineEngine;const clips=timeline.clips;fpsRef.current=timeline.fps;
  const [projectId]=useState(()=>typeof savedSession.projectId==='string'?savedSession.projectId:makeTimelineId('project'));const [timelineHydrated,setTimelineHydrated]=useState(false);
  const project:Project=useMemo(()=>({schemaVersion:2,timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume}),[timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume]);
+ const [compositionView,setCompositionView]=useState<CompositionView>(()=>readCompositionView());
+ const [mediaItems,setMediaItems]=useState<MediaAsset[]>([]);const mediaItemsRef=useRef(mediaItems);mediaItemsRef.current=mediaItems;const restoringMedia=useRef(new Set<string>());const [previewAsset,setPreviewAsset]=useState<MediaAsset|null>(null);
+ const [mediaUrls,setMediaUrls]=useState<Record<string,string>>({});const mediaUrlsRef=useRef(mediaUrls);mediaUrlsRef.current=mediaUrls;const loadingBlobs=useRef(new Set<string>());
+ useEffect(()=>{for(const c of clips){const id=c.mediaId;if(!id||c.src||mediaUrlsRef.current[id]||loadingBlobs.current.has(id))continue;loadingBlobs.current.add(id);void getMediaBlob(id).then(blob=>{if(blob){const url=URL.createObjectURL(blob);setMediaUrls(old=>old[id]?(URL.revokeObjectURL(url),old):{...old,[id]:url})}}).catch(()=>{}).finally(()=>loadingBlobs.current.delete(id))}},[clips]);
+ useEffect(()=>()=>{Object.values(mediaUrlsRef.current).forEach(url=>URL.revokeObjectURL(url))},[]);
+ useEffect(()=>{for(const c of clips){const id=c.mediaKey;if(!id||mediaItemsRef.current.some(a=>a.id===id)||restoringMedia.current.has(id))continue;restoringMedia.current.add(id);void restoreAsset(id).then(asset=>{if(asset)setMediaItems(old=>old.some(a=>a.id===asset.id)?old:[...old,asset])}).catch(()=>{}).finally(()=>restoringMedia.current.delete(id))}},[clips]);
+ useEffect(()=>()=>{for(const asset of mediaItemsRef.current)if(asset.url.startsWith('blob:'))URL.revokeObjectURL(asset.url)},[]);
+ const resolvedClips=useMemo(()=>clips.map(c=>c.src?c:{...c,src:(c.mediaId&&mediaUrls[c.mediaId])||(c.mediaKey&&mediaItems.find(a=>a.id===c.mediaKey)?.url)||undefined}),[clips,mediaUrls,mediaItems]);
+ const composition:Composition=useMemo(()=>({clips:resolvedClips,subtitle,layout:layoutForPreview(layout),cues,duration,view:compositionView}),[resolvedClips,subtitle,layout,cues,duration,compositionView]);
  const stateRef=useRef({project,tab,time,playing});stateRef.current={project,tab,time,playing};const videoSrcRef=useRef(videoSrc);videoSrcRef.current=videoSrc;
  useEffect(()=>{timelineCommand({type:'seek',frame:secondsToFrame(time,timeline.fps)})},[time,timeline.fps,timelineCommand]);
  useEffect(()=>{let alive=true;void loadTimelineProject(projectId).then(stored=>{if(alive&&stored&&stored.updatedAt>Number(savedSession.savedAt||0)){resetTimeline(stored.state);fpsRef.current=stored.state.fps;setTime(frameToSeconds(stored.state.playheadFrame,stored.state.fps))}}).catch(()=>{}).finally(()=>{if(alive)setTimelineHydrated(true)});return()=>{alive=false}},[projectId,resetTimeline,setTime]);
  useTimelineAutosave(projectId,timeline,timelineHydrated,()=>setApiStatus('Timeline autosave unavailable'));
- const primaryMediaId=clips.find(c=>c.track==='video'&&c.mediaId)?.mediaId;useEffect(()=>{if(!primaryMediaId||videoFile||videoSrcRef.current)return;let alive=true;let url='';void getMediaBlob(primaryMediaId).then(blob=>{if(alive&&blob&&!videoSrcRef.current){url=URL.createObjectURL(blob);setVideoSrc(url)}}).catch(()=>{});return()=>{alive=false;if(url)URL.revokeObjectURL(url)}},[primaryMediaId,videoFile]);
+
  // Persist session (debounced + pagehide) so refresh restores same view/tab/step/project.
  useEffect(()=>{const write=()=>{try{const cleanClips=project.clips.map(c=>c.src&&c.src.startsWith('blob:')?{...c,src:undefined}:c);const cleanProject={...project,clips:cleanClips,timeline:project.timeline?{...project.timeline,clips:cleanClips}:undefined};
    let cueJson='[]';try{cueJson=JSON.stringify(cues)}catch{}
@@ -95,7 +106,7 @@ export default function App(){
    const tracks=existing?base.tracks:[...base.tracks,target];const normalized=normalizeTimelineClip({...clip,trackId:target.id,startFrame:clip.startFrame??secondsToFrame(clip.start,base.fps)},base.fps,tracks);
    timelineCommand(existing?{type:'addClip',clip:normalized,atFrame:normalized.startFrame}:{type:'batch',commands:[{type:'addTrack',track:target},{type:'addClip',clip:normalized,atFrame:normalized.startFrame}]});setSelectedId(normalized.id);return normalized;
  },[timelineCommand]);
- const lastVideoSrc=useRef('');useEffect(()=>{if(!videoSrc||lastVideoSrc.current===videoSrc)return;lastVideoSrc.current=videoSrc;if(!clips.some(c=>c.src===videoSrc))addClip({title:'Video source',track:'video',src:videoSrc,mediaKind:'video',start:0,duration:Math.max(1,duration)});},[videoSrc,clips,addClip,duration]);
+ const lastVideoSrc=useRef('');useEffect(()=>{if(!videoSrc||lastVideoSrc.current===videoSrc)return;lastVideoSrc.current=videoSrc;if(!clips.some(c=>c.src===videoSrc)&&!clips.some(c=>c.mediaId))addClip({title:'Video source',track:'video',src:videoSrc,mediaKind:'video',start:0,duration:Math.max(1,duration)});},[videoSrc,clips,addClip,duration]);
  const add=(title:string,track:TrackKind='stock')=>{const clip=addClip({title,track,start:time,duration:4});setSelectedId(clip.id);
   window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return clip};
 
@@ -185,7 +196,7 @@ export default function App(){
    <section id="editor-panel" className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[52px] lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto" aria-label={tab+' panel'}>
     <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-[17px] font-bold leading-tight">{TAB_LABELS[tab]?.[0]||tab}</h2><p className="text-xs muted">{GROUP_OF[tab]?GROUP_OF[tab]+' › ':''}{TAB_LABELS[tab]?.[1]||tab}</p></div>
      {apiStatus&&<span className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
-    {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
+    {tab==='Media'&&<MediaPanel items={mediaItems} onImport={items=>{setMediaItems(old=>[...items.filter(a=>!old.some(b=>b.id===a.id)),...old]);for(const item of items){void storeAsset(item).catch(()=>setApiStatus('Media library save failed'));if(item.file)void putMediaFile(item.file,item.id).then(media=>timelineCommand({type:'registerMedia',media})).catch(()=>setApiStatus('Media persistence failed'))}}} onAdd={item=>{const track=item.kind==='audio'?'audio':item.kind==='image'?'graphic':'video';addClip({title:item.name,track,src:item.url,mediaKind:item.kind,mediaKey:item.id,mediaId:item.id,start:time,duration:item.kind==='image'?4:item.duration,sourceDuration:item.duration});if(item.kind==='video'){setVideoSrc(item.url);if(item.file)setVideoFile(item.file)}}} onRemove={item=>{setMediaItems(old=>old.filter(a=>a.id!==item.id));if(!clips.some(c=>c.mediaKey===item.id)&&item.url.startsWith('blob:'))URL.revokeObjectURL(item.url)}} onPreview={setPreviewAsset} onAddText={()=>add('Text','text')}/>}
     {tab==='Subtitle'&&<SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Text'&&<TextPanel onAdd={(t)=>add(t,'text')}/>}
     {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,start:time,duration:4});setSelectedId(c.id);window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title:t.title,glyph:'▶',anim:'pop',sfx:'whoosh',start:time,end:time+4,videoUrl:t.url}}))})()}/>}
@@ -201,15 +212,15 @@ export default function App(){
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Pro'&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
     {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
-    {tab==='CutMaster'&&<CutMasterPanel onAdd={(t:string)=>add(t,'graphic')} onVideo={(u:string)=>setVideoSrc(u)} onCues={setCues} onDuration={setDuration} initialFile={videoFile}/>}
+    {tab==='CutMaster'&&<CutMasterPanel onAdd={(t:string)=>add(t,'graphic')} onVideo={(u:string)=>{setVideoSrc(u);if(u&&!clips.some(c=>c.src===u))addClip({title:'CutMaster source',track:'video',src:u,mediaKind:'video',start:0,duration:Math.max(1,duration)})}} onCues={setCues} onDuration={setDuration} initialFile={videoFile}/>}
     {tab==='StudioPro'&&<StudioProPanel onAdd={(t:string)=>add(t,'graphic')}/>}
     {tab==='Canvas'&&<CanvasStage time={time} clips={clips} onAdd={add}/>}
     {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}
-    {tab==='Export'&&<ExportPanel projectName={name}/>}
+    {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>
    <main className="editor-main order-1 min-w-0 lg:order-none">
-    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} videoSrc={videoSrc} cues={cues} onDuration={setDuration} onSubtitleChange={setSubtitle} onCuesChange={setCues}/>
+    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={composition} onViewChange={setCompositionView} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues}/>
    </main>
    <div className="editor-timeline card overflow-hidden p-0" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
     <Timeline clips={clips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={selectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={splitTargets(clips,time,selectedId).length>0} onDelete={deleteSelected} onRippleDelete={rippleDeleteSelected} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></div>
@@ -220,4 +231,5 @@ export default function App(){
   </div>
   <BottomNav tab={tab} onTab={openTab} onAction={(a)=>{if(a==='home')setView('home');else if(a==='save')save();else if(a==='load')load();else if(a==='copy')copyJson();else if(a==='downloadJson')downloadJson();else if(a==='import'){const i=document.createElement('input');i.type='file';i.accept='application/json,.json';i.onchange=()=>{const f=i.files?.[0];if(f)importJson(f)};i.click()}}}/></>}
  </div>
+ {previewAsset&&<div role="dialog" aria-modal="true" aria-label="Media preview" className="fixed inset-0 z-[100] grid place-items-center bg-black/75 p-4" onClick={()=>setPreviewAsset(null)}><div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded bg-black p-3" onClick={e=>e.stopPropagation()}><button type="button" className="absolute right-2 top-2 z-10 rounded bg-black/70 px-3 py-1 text-white" onClick={()=>setPreviewAsset(null)}>Close</button>{previewAsset.kind==='image'?<img src={previewAsset.url} alt={previewAsset.name} className="max-h-[80vh] w-full object-contain"/>:previewAsset.kind==='audio'?<audio controls autoPlay src={previewAsset.url} className="mt-8 w-full"/>:<video controls autoPlay src={previewAsset.url} className="max-h-[80vh] w-full"/>}</div></div>}
 }
