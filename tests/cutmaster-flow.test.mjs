@@ -175,7 +175,7 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
     assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
   }
   assert.ok(ui.includes('listUiStyles()'), 'picker-e shudhu CutMaster 5 card');
-  assert.ok(ui.includes('cm-steps') && ui.includes('cm-tabs') && ui.includes('cm-style-card'),
+  assert.ok(ui.includes('cm-steps') && ui.includes('cm-sidebar') && ui.includes('cm-style-card'),
     'CutMaster-pray-same design: pill step bar, tab bar, style card');
 });
 
@@ -312,4 +312,17 @@ test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async (
   assert.ok(draw.includes('transP')&&draw.includes('0.3'));
   const flow=readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.ok(flow.includes('sfxSchedule')&&flow.includes('whoosh'));
+});
+
+test('Send buttons audio+prompt share, Open label nai', () => {
+  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /Send \{pr\.name\}/);
+  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /navigator\.share|nav\.share/);
+  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /files: \[audioFile\], text: prompt/);
+  assert.doesNotMatch(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /Open \{provider\.name\}/);
+});
+
+test('Editor sidebar menu panel', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(f, /cm-sidebar/); assert.match(f, /cm-side-panel/);
+  assert.match(readFileSync('src/index.css','utf8'), /cm-panel-in/);
 });

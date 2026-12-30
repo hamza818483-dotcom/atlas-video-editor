@@ -396,6 +396,35 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }, [samples, parts]);
 
+  /** Send audio+prompt ekshathe AI app-e (user order 2026-12-31).
+   * Phone-e Web Share: file+prompt share sheet diye Gemini/Claude/
+   * ChatGPT app-e jay. Desktop-e prompt clipboard + audio download +
+   * provider chat open (ChatGPT/Claude-e prompt URL-e boshe).
+   * Auto-send browser theke sombhob na — app-e send button user chapbe. */
+  const sendToProvider = useCallback(async (pr: typeof PROVIDERS[number]) => {
+    setProvider(pr);
+    if (!samples || !parts.length) { setNote('Audio ekhono toiri hoyni — ektu wait korun'); return; }
+    const bytes = buildBeepWav(samples, parts);
+    const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
+    try { await navigator.clipboard.writeText(prompt); } catch { /* share text-e prompt jabe */ }
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare?.({ files: [audioFile] })) {
+      try {
+        await nav.share({ files: [audioFile], text: prompt, title: 'ATLAS reel audio + prompt' });
+        setNote(`${pr.name} select korun share sheet theke — audio + prompt ekshathe jabe, tarpor send chapben`);
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
+    downloadAudio();
+    const q = encodeURIComponent(prompt);
+    const url = pr.id === 'chatgpt' ? `https://chatgpt.com/?q=${q}`
+      : pr.id === 'claude' ? `https://claude.ai/new?q=${q}` : pr.url;
+    window.open(url, '_blank', 'noreferrer');
+    setNote(`Audio download holo, prompt copy holo — ${pr.name}-e audio attach kore paste kore send korun`);
+  }, [samples, parts, prompt, downloadAudio]);
+
   /* ---------- preview draw loop + silence-cut playback ---------- */
   const ensureAudio = useCallback((): { ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null => {
     const v = videoRef.current;
@@ -910,37 +939,34 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 1 && (
         <section className="card space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
-          <p className="muted text-sm">Download the audio, copy the prompt, give both to the AI, then paste its answer here.</p>
-          <p className="label">AI provider</p>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="AI provider">
+          <p className="muted text-sm">Send chaple audio + prompt ekshathe AI app-e jabe. Answer copy kore ekhane paste korun.</p>
+          <p className="label">Send audio + prompt</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Send to AI">
             {PROVIDERS.map((pr) => (
-              <button key={pr.id} className={provider.id === pr.id ? 'btn' : 'btn2'}
-                aria-pressed={provider.id === pr.id} onClick={() => setProvider(pr)}>
-                {pr.name}
+              <button key={pr.id} className={provider.id === pr.id ? 'btn min-h-[56px] text-base' : 'btn2 min-h-[56px] text-base'}
+                aria-pressed={provider.id === pr.id} disabled={!samples || !!busy}
+                onClick={() => void sendToProvider(pr)}>
+                Send {pr.name}
               </button>
             ))}
           </div>
-          <p className="muted text-sm">{provider.hint}</p>
+          <p className="muted text-sm">{provider.hint} Send chaple audio file + prompt ekshathe jabe.</p>
           <div className="flex flex-wrap gap-2">
-            <button className="btn min-h-[52px] flex-1 text-base" disabled={!samples || !!busy} onClick={downloadAudio}>
+            <button className="btn2 min-h-[44px] flex-1" disabled={!samples || !!busy} onClick={downloadAudio}>
               Download audio
             </button>
-            <button className="btn min-h-[52px] flex-1 text-base" disabled={!parts.length} onClick={async () => {
+            <button className="btn2 min-h-[44px] flex-1" disabled={!parts.length} onClick={async () => {
               try {
                 await navigator.clipboard.writeText(prompt);
                 setPromptFallback(false);
-                setNote(`Prompt copy হলো — ${provider.name}-এ audio-র সাথে paste করুন`);
+                setNote(`Prompt copy holo — ${provider.name}-e audio-r sathe paste korun`);
               } catch {
                 setPromptFallback(true);
-                setNote('Clipboard হয়নি — নিচের prompt select করে copy করুন');
+                setNote('Clipboard hoyni — nicher prompt select kore copy korun');
               }
             }}>
               Copy prompt
             </button>
-            <a className="btn2 flex min-h-[52px] flex-1 items-center justify-center text-base"
-              href={provider.url} target="_blank" rel="noreferrer">
-              Open {provider.name}
-            </a>
           </div>
           {busy && <p className="muted text-sm">{busy}</p>}
           {!busy && parts.length > 0 && (
@@ -1059,13 +1085,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {sceneStrip}
           </div>
 
-          <div className="card space-y-3 p-3">
-            <div className="cm-tabs" role="tablist" aria-label="Scene edit tabs">
+          <div className="card cm-side-wrap">
+            <nav className="cm-sidebar" role="tablist" aria-label="Scene edit menu">
               {TABS.map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t}
-                  className="cm-tab" onClick={() => setTab(t)}>{t}</button>
+                <button key={t} role="tab" aria-selected={tab === t} aria-expanded={tab === t}
+                  className="cm-side-item" onClick={() => setTab(t)}>
+                  <span>{t}</span><span aria-hidden className="cm-side-chev">›</span>
+                </button>
               ))}
-            </div>
+            </nav>
+            <div className="cm-side-panel" key={tab} role="tabpanel" aria-label={tab}>
             {tab === 'Style' && (<div className="space-y-2"><p className="label">One press changes the look of the whole video.</p>{stylePicker(true)}</div>)}
             {tab === 'Animation' && (
               <div className="space-y-3">
@@ -1219,6 +1248,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </button>
               </div>
             )}
+            </div>
           </div>
 
          </div>
