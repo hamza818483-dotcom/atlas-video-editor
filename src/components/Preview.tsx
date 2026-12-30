@@ -268,37 +268,6 @@ export default function Preview({
             }}
           />
 
-          {/* Icon pop chips: right edge, re-pop on every punch-in segment. */}
-          <div
-            key={punchSegment}
-            aria-hidden="true"
-            className="pointer-events-none absolute right-[5%] top-[34%] z-30 flex flex-col gap-2.5"
-          >
-            {[
-              'M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z',
-              'm5 12.5 4.5 4.5L19 7.5',
-              'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z M5 17a3 3 0 0 1 3-3h11',
-            ].map((path, index) => (
-              <span
-                key={path}
-                className="animate-sabbir-pop flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-lg ring-1 ring-black/10"
-                style={{ animationDelay: `${index * 130}ms` }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-5 w-5 text-[#F97316]"
-                  fill={index === 0 ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  strokeWidth={index === 0 ? 0 : 2.4}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={path} />
-                </svg>
-              </span>
-            ))}
-          </div>
-
           {/* Always in the bottom band: below the face, above platform UI. */}
           <div
             className={`pointer-events-none absolute bottom-[16%] left-1/2 z-30 -translate-x-1/2 text-center ${subtitleWidth}`}
