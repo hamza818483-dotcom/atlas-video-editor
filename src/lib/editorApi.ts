@@ -1,19 +1,25 @@
 import type {Clip,Project,SubtitleStyle,TrackKind} from '../types';
+import {migrateTimeline} from '../timeline/schema.ts';
 export const EDITOR_API_VERSION='1.0.0';
-const tracks:TrackKind[]=['video','audio','text','stock','graphic'];
+const tracks:TrackKind[]=['video','audio','text','stock','graphic','effect','adjustment'];
 let seq=1000; export const newClipId=()=>'c'+(++seq)+Date.now().toString(36);
 export function normalizeClip(raw:any,fallbackStart=0):Clip{
  const track=tracks.includes(raw?.track)?raw.track:'stock';
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
   start:Math.max(0,Number(raw?.start??fallbackStart)||0),duration:Math.max(.1,Number(raw?.duration??4)||4),
   color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
-  ...(raw?.src?{src:String(raw.src)}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
+  ...(raw?.src?{src:String(raw.src)}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{}),
+  ...(typeof raw?.trackId==='string'?{trackId:raw.trackId}:{}),...(Number.isInteger(raw?.startFrame)?{startFrame:raw.startFrame}:{}),
+  ...(Number.isInteger(raw?.durationFrames)?{durationFrames:raw.durationFrames}:{}),...(Number.isInteger(raw?.sourceInFrame)?{sourceInFrame:raw.sourceInFrame}:{}),
+  ...(Number.isInteger(raw?.sourceOutFrame)?{sourceOutFrame:raw.sourceOutFrame}:{}),...(Number.isInteger(raw?.sourceDurationFrames)?{sourceDurationFrames:raw.sourceDurationFrames}:{}),
+  ...(typeof raw?.mediaId==='string'?{mediaId:raw.mediaId}:{}),...(typeof raw?.groupId==='string'?{groupId:raw.groupId}:{})};
 }
 export function normalizeProject(raw:any,current:Project):Project{
  if(!raw||typeof raw!=='object')throw new Error('Project JSON object lagbe');
  const sub={...current.subtitle,...(raw.subtitle||{})} as SubtitleStyle;
- return {name:String(raw.name||current.name),
-  clips:Array.isArray(raw.clips)?raw.clips.map((c:any)=>normalizeClip(c)):current.clips,
+ const timeline=migrateTimeline(raw.timeline??(Array.isArray(raw.clips)?{...(current.timeline??{}),clips:raw.clips}:current.timeline??current.clips));
+ return {schemaVersion:2,timeline,name:String(raw.name||current.name),
+  clips:timeline.clips,
   subtitle:{small:String(sub.small||''),hero:String(sub.hero||''),heroColor:String(sub.heroColor||'#F05623'),
    gradient:!!sub.gradient,scrimOpacity:Math.min(.85,Math.max(0,Number(sub.scrimOpacity??.42))),
    size:Number(sub.size||1),entrance:String(sub.entrance||'fade-blur-drift'),sfx:sub.sfx!==false},

@@ -9,7 +9,7 @@ let opening: Promise<IDBDatabase> | undefined;
 function openDB(): Promise<IDBDatabase> {
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
   if (opening) return opening;
-  opening = new Promise((resolve, reject) => {
+  opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -20,7 +20,7 @@ function openDB(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
     request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab'));
   }).catch(error => { opening = undefined; throw error; });
-  return opening;
+  return opening!;
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
