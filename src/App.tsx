@@ -1,6 +1,6 @@
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import TopBar from './components/TopBar';import Preview from './components/Preview';import Timeline from './components/Timeline';
+import TopBar from './components/TopBar';import Home from './components/Home';import Preview from './components/Preview';import Timeline from './components/Timeline';
 import Sidebar,{type EditorTab} from './components/Sidebar';
 import SubtitlePanel from './components/SubtitlePanel';import TextPanel from './components/TextPanel';import StockPanel from './components/StockPanel';
 import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel from './components/TransitionsPanel';import LayoutsPanel from './components/LayoutsPanel';
@@ -14,8 +14,9 @@ import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,pr
 declare global{interface Window{ATLAS_EDITOR?:any}}
 const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':'full';
 
+const TAB_LABELS:Record<string,[string,string]>={Media:['ভিডিও যোগ করুন','Add video'],Subtitle:['সাবটাইটেল','Subtitle'],Text:['লেখা','Text'],Stock:['স্টক ভিডিও','Stock'],Graphics:['কার্ড ও আইকন','Graphics'],Layouts:['লেআউট','Layouts'],Transitions:['ট্রানজিশন','Transitions'],Effects:['ইফেক্ট','Effects'],Audio:['সাউন্ড','Audio'],Progress:['প্রগ্রেস','Progress'],Presets:['স্টাইল','Presets'],Skills:['স্কিল','Skills'],Systems:['সিস্টেম','Systems'],Fine:['নিখুঁত সেটিং','Fine controls'],Pro:['প্রো টুল','Pro'],MotionPilot:['মোশন টুল','MotionPilot'],CutMaster:['অটো এডিট','CutMaster'],StudioPro:['স্টুডিও প্রো','Studio Pro'],Canvas:['ক্যানভাস','Canvas'],Thumbnail:['থাম্বনেইল','Thumbnail'],Tools:['সব টুল','Tools'],Export:['ডাউনলোড','Export']};
 export default function App(){
- const [name,setName]=useState('ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>('Subtitle');const [sidebarOpen,setSidebarOpen]=useState(false);
+ const [name,setName]=useState('ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>('Subtitle');const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(()=>new URLSearchParams(location.search).get('tab')||location.hash.includes('project=')?'editor':'home');const openTab=(t:EditorTab)=>{setTab(t);setView('editor')};
  const [playing,setPlaying]=useState(false);const [time,setTime]=useState(0);const duration=30;
  const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState('full');const [transition,setTransition]=useState('light-leak');
  const [preset,setPreset]=useState('teaching');const [musicVolume,setMusicVolume]=useState(20);const [sfxVolume,setSfxVolume]=useState(60);
@@ -65,7 +66,7 @@ export default function App(){
    addSubtitle:(o:any={})=>{setSubtitle(s=>({...s,...o}));const clip=addClip({track:'text',title:o.title||'Subtitle bottom',start:o.start??stateRef.current.time,duration:o.duration??4,text:o.small,hero:o.hero});setTab('Subtitle');return clip},
    addStock:(o:any={})=>{const clip=addClip({track:'stock',title:o.title||o.query||'Stock',src:o.src,start:o.start,duration:o.duration});setTab('Stock');return clip},
    setLayout:(l:string)=>{setLayout(l);return l},setPreset:(p:string)=>{setPreset(p);return p},
-   setTransition:(t:string)=>{setTransition(t);return t},setTab:(t:EditorTab)=>{setTab(t);return t},
+   setTransition:(t:string)=>{setTransition(t);return t},setTab:(t:EditorTab)=>{setTab(t);setView('editor');return t},
    seek:(t:number)=>{setTime(Math.max(0,Math.min(duration,Number(t)||0)));return stateRef.current.time},
    play:()=>{setPlaying(true);return true},pause:()=>{setPlaying(false);return false},
    exportProject:()=>({project:structuredClone(stateRef.current.project),url:editorUrlForProject(stateRef.current.project)}),
@@ -122,11 +123,17 @@ export default function App(){
  const selected=clips.find(c=>c.id===selectedId)||null;
 
  return <div className={"min-h-screen mode-"+effectiveMode} data-mode={effectiveMode}>
-  <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} sidebarOpen={sidebarOpen} onToggleSidebar={()=>setSidebarOpen(o=>!o)}/>
-  <Sidebar open={sidebarOpen} onClose={()=>setSidebarOpen(false)} tab={tab} setTab={setTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
+  <TopBar name={name} setName={setName} onSave={save} onLoad={load} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} sidebarOpen={sidebarOpen} onToggleSidebar={()=>setSidebarOpen(o=>!o)} onHome={()=>setView('home')} onExport={()=>openTab('Export')}/>
+  <Sidebar open={sidebarOpen} onClose={()=>setSidebarOpen(false)} tab={tab} setTab={openTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
+  {view==='home'?<Home onOpen={openTab} onAllTools={()=>setSidebarOpen(true)}/>:<>
+  <nav className="step-bar" aria-label="Steps">
+   {([['1','ভিডিও','Media'],['2','স্টাইল','Presets'],['3','লেখা','Subtitle'],['4','ডাউনলোড','Export']] as [string,string,EditorTab][]).map(([n,bn,t])=>
+    <button key={n} type="button" onClick={()=>openTab(t)} aria-current={tab===t?'step':undefined} className={tab===t?'step-active':''}><span>{n}</span>{bn}</button>)}
+   <button type="button" className="step-all" onClick={()=>setSidebarOpen(true)}>সব টুল</button>
+  </nav>
   <div className="editor-grid mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-3 pb-4 pt-3 sm:gap-4 sm:p-4 lg:pb-4 lg:grid-cols-[260px_minmax(0,1fr)_304px] lg:gap-0 lg:p-0">
    <section className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[52px] lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto" aria-label={tab+' panel'}>
-    <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-[15px] font-bold">{tab}</h2>
+    <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-[17px] font-bold leading-tight">{TAB_LABELS[tab]?.[0]||tab}</h2><p className="text-xs muted">{TAB_LABELS[tab]?.[1]||tab}</p></div>
      {apiStatus&&<span className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
     {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
     {tab==='Subtitle'&&<SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/>}
@@ -160,5 +167,10 @@ export default function App(){
     <Inspector selected={selected} onDelete={()=>setClips(c=>c.filter(x=>x.id!==selectedId))} onDuplicate={()=>selected&&setClips(c=>[...c,{...selected,id:'c'+Date.now(),start:selected.start+selected.duration}])}/>
     <div className="card flex items-center justify-between p-3 text-xs font-semibold muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
-  </div></div>
+  </div>
+  <nav className="mobile-nav" aria-label="Quick tools">
+   {([['হোম','Home',null],['ভিডিও','Media','Media'],['লেখা','Subtitle','Subtitle'],['স্টাইল','Presets','Presets'],['ডাউনলোড','Export','Export']] as [string,string,EditorTab|null][]).map(([bn,en,t])=>
+    <button key={en} type="button" className={t&&tab===t?'mobile-active':''} onClick={()=>t?openTab(t):setView('home')}><strong>{bn}</strong><span>{en}</span></button>)}
+  </nav></>}
+ </div>
 }

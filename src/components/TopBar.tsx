@@ -8,6 +8,7 @@ interface TopBarProps {
   onToggleTheme?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
+  onHome?: () => void;
 }
 
 const secondaryButtonClass =
@@ -89,6 +90,7 @@ export default function TopBar({
   onToggleTheme,
   sidebarOpen = false,
   onToggleSidebar,
+  onHome,
 }: TopBarProps) {
   const isDark = theme === "dark";
 
@@ -110,6 +112,7 @@ export default function TopBar({
             </svg>
           </button>
         )}
+        {onHome && <button type="button" onClick={onHome} aria-label="Home হোম" title="হোম · Home" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-100 dark:hover:bg-white/[0.08]">হোম <span className="hidden font-semibold text-gray-500 dark:text-gray-400 min-[560px]:inline">Home</span></button>}
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"
@@ -159,9 +162,9 @@ export default function TopBar({
             <LoadIcon />
             <span className="hidden sm:inline">Load</span>
           </button>
-          <button aria-label="Export" className={primaryButtonClass} onClick={onExport} type="button">
+          <button aria-label="ডাউনলোড Export" className={primaryButtonClass} onClick={onExport} type="button">
             <ExportIcon />
-            <span className="hidden min-[400px]:inline">Export</span>
+            <span className="hidden min-[400px]:inline">ডাউনলোড</span>
           </button>
         </div>
       </div>
