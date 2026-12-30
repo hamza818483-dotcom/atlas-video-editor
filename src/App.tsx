@@ -8,6 +8,7 @@ import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel f
 import AudioPanel from './components/AudioPanel';import PresetsPanel from './components/PresetsPanel';import ToolsPanel from './components/ToolsPanel';
 import ExportPanel from './components/ExportPanel';import MediaPanel from './components/MediaPanel';import EffectsPanel from './components/EffectsPanel';
 import TimelineSubtitles from './components/TimelineSubtitles';
+import LiveCursor from './components/LiveCursor';
 import ProgressPanel from './components/ProgressPanel';import Inspector from './components/Inspector';
 import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';import CutMasterPanel from './components/CutMasterPanel';import StudioProPanel from './components/StudioProPanel';
 import type {Clip,ClipTransition,Project,SubtitleStyle,TrackKind} from './types';
@@ -276,7 +277,7 @@ export default function App(){
   <Sidebar open={sidebarOpen} onClose={()=>setSidebarOpen(false)} tab={tab} setTab={openTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
   {view==='home'?<Home onOpen={openTab} onAllTools={()=>setSidebarOpen(true)} onSample={()=>openTab('Presets')} onVideo={homeUpload}/>:<>
   <div className="editor-grid">
-   <section id="editor-panel" className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
+   <section data-live-target="panel" id="editor-panel" className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
     <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-[17px] font-bold leading-tight">{TAB_LABELS[tab]?.[0]||tab}</h2><p className="text-xs muted">{GROUP_OF[tab]?GROUP_OF[tab]+' › ':''}{TAB_LABELS[tab]?.[1]||tab}</p></div>
      {apiStatus&&<span role="status" className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
     {tab==='Media'&&<MediaPanel items={assets.filter(a=>!hiddenAssets.includes(a.id))} onImport={importAssets} onAdd={addAsset} onPreview={openAsset} onRemove={a=>setHiddenAssets(prev=>[...prev,a.id])} onAddText={()=>openTab('Text')}/>}
@@ -332,16 +333,17 @@ export default function App(){
     </Suspense>
     {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>
-   <main className="editor-main min-h-0 min-w-0">
+   <main data-live-target="preview" className="editor-main min-h-0 min-w-0">
     <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={realMode?composition:undefined} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues} onViewChange={setCompositionView}/>
    </main>
-   <section aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
+   <section data-live-target="timeline" aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
      <Timeline clips={resolvedClips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={activeSelectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={canSplit} onDelete={deleteSelected} onRippleDelete={ripple} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></section>
-   <aside className="editor-inspector min-h-0 min-w-0">
+   <aside data-live-target="inspector" className="editor-inspector min-h-0 min-w-0">
     <Inspector selected={selected} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!selected?.mediaKey&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const id=newClipId();const startFrame=(selected.startFrame??secondsToFrame(selected.start,timeline.fps))+(selected.durationFrames??secondsToFrame(selected.duration,timeline.fps));timelineCommand({type:'addClip',clip:{...selected,id,startFrame},atFrame:startFrame});setSelectedId(id)}}}/>
     <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-3 text-[11px] font-medium muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
   </div>
+  <LiveCursor onTab={(t)=>openTab(t)} onAddClip={(c)=>addClip(c)} onSubtitle={(t)=>setSubtitle(s=>({...s,hero:t}))} onSeek={(t)=>setTime(t)}/>
   <BottomNav tab={tab} onTab={openTab} onAction={(a)=>{if(a==='home')setView('home');else if(a==='save')save();else if(a==='load')load();else if(a==='copy')copyJson();else if(a==='downloadJson')downloadJson();else if(a==='import'){const i=document.createElement('input');i.type='file';i.accept='application/json,.json';i.onchange=()=>{const f=i.files?.[0];if(f)importJson(f)};i.click()}}}/></>}
  </div>
 }
