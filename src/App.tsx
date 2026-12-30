@@ -11,6 +11,7 @@ import ProgressPanel from './components/ProgressPanel';import Inspector from './
 import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';import CutMasterPanel from './components/CutMasterPanel';import StudioProPanel from './components/StudioProPanel';
 import type {Clip,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl} from './lib/editorApi';
+import {loadVideoFile,saveVideoFile} from './lib/mediaStore';
 
 declare global{interface Window{ATLAS_EDITOR?:any}}
 const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':l==='speaker-stock-split'?'speaker-stock-split':l==='closing-lower-third'?'closing-lower-third':'full';
@@ -42,7 +43,16 @@ export default function App(){
  // Layout is automatic only: desktop at >=1024px viewport, mobile below. No mode buttons.
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
  useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
- const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
+ const effectiveMode=wide?'desktop':'mobile';
+ // Reload persistence: uploaded video IndexedDB theke auto-restore.
+ useEffect(()=>{let dead=false;loadVideoFile().then(f=>{if(dead||!f)return;
+   setVideoFile(prev=>prev||f);setVideoSrc(prev=>prev||URL.createObjectURL(f));
+   setApiStatus('আগের ভিডিও ও এডিট ফিরে এসেছে');}).catch(()=>{});
+  const onFile=(e:any)=>{const f=e.detail?.file;if(f)setVideoFile(f)};
+  window.addEventListener('atlas-video-file',onFile);
+  return()=>{dead=true;window.removeEventListener('atlas-video-file',onFile)}},[]);
+ useEffect(()=>{if(!videoFile)return;saveVideoFile(videoFile).catch(()=>{
+   setApiStatus('ভিডিওটা বড়, browser-e save হয়নি — reload করলে আবার বেছে নিতে হবে');})},[videoFile]);const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
  const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
  const [clips,setClips]=useState<Clip[]>(()=>savedClips.length?savedClips:[
   {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},
@@ -165,12 +175,12 @@ export default function App(){
     {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
     {tab==='Subtitle'&&<SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Text'&&<TextPanel onAdd={(t)=>add(t,'text')}/>}
-    {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,start:time,duration:4});setSelectedId(c.id)})()}/>}
+    {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,start:time,duration:4});setSelectedId(c.id);window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title:t.title,glyph:'▶',anim:'pop',sfx:'whoosh',start:time,end:time+4,videoUrl:t.url}}))})()}/>}
     {tab==='Graphics'&&<GraphicsPanel onAdd={(t)=>add(t,'graphic')} setLayout={setLayout}/>}
     {tab==='Layouts'&&<LayoutsPanel layout={layout} setLayout={setLayout}/>}
     {tab==='Transitions'&&<TransitionsPanel transition={transition} setTransition={setTransition}/>}
     {tab==='Effects'&&<EffectsPanel onAdd={(t)=>add(t,'graphic')}/>}
-    {tab==='Audio'&&<AudioPanel musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?add(t,'audio'):addClip({title:t.title,track:'audio',src:t.url,start:0,duration:Math.max(4,duration)})}/>}
+    {tab==='Audio'&&<AudioPanel musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?add(t,'audio'):(()=>{const c=addClip({title:t.title,track:'audio',src:t.url,start:time,duration:Math.max(4,duration-time)});window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title:'♪ '+t.title,glyph:'♪',anim:'pop',sfx:'pop',start:time,end:time+4}}));return c})()}/>}
     {tab==='Progress'&&<ProgressPanel onAdd={(t)=>add(t,'graphic')}/>}
     {tab==='Presets'&&<PresetsPanel preset={preset} setPreset={setPreset} onApply={(p:any)=>{setPreset(p.id);setLayout(p.layout);setTransition(p.transition);setSubtitle((s:any)=>({...s,...p.subtitle,small:s.small,hero:s.hero}));setMusicVolume(Math.round(p.musicVolume*100));setSfxVolume(Math.round(p.sfxVolume*100));setApiStatus(p.name+' applied')}}/>}
     {tab==='Skills'&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(x as EditorTab)}/>}

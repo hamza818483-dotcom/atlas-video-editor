@@ -176,7 +176,7 @@ export async function whisperWords(
   }
   if (!mod) throw new Error('Whisper engine load hoy ni (network) — ' + (lastErr?.message || lastErr));
   mod.env.allowLocalModels = false;
-  const transcriber = await mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {
+  const transcriber = await mod.pipeline('automatic-speech-recognition', lang==='bn'?'Xenova/whisper-small':'Xenova/whisper-base', {
     progress_callback: (p: any) => onProgress?.({ status: p.status, file: p.file, progress: p.progress }),
   });
   const out = await transcriber(samples, {
@@ -204,6 +204,19 @@ export async function whisperWords(
     });
   }
   if (!words.length) throw new Error('Whisper kono kotha payni — audio clear kina dekho');
+  // Anti-hallucination gate: Whisper loop ('aag aag aag...') ba garbage
+  // subtitle kokhono bosbe na — honest error, transcript/SRT route.
+  const norm=words.map(w=>w.word.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')).filter(Boolean);
+  const counts=new Map<string,number>();norm.forEach(w=>counts.set(w,(counts.get(w)||0)+1));
+  const top=Math.max(0,...counts.values());
+  let run=1,maxRun=1;for(let i=1;i<norm.length;i++){run=norm[i]===norm[i-1]?run+1:1;maxRun=Math.max(maxRun,run)}
+  const joined=words.map(w=>w.word).join(' ');
+  const letters=(joined.match(/\p{L}/gu)||[]).length;
+  const bnLetters=(joined.match(/[\u0980-\u09FF]/g)||[]).length;
+  if(norm.length>=6&&(top/norm.length>0.35||maxRun>=5||counts.size<=2))
+    throw new Error('Subtitle bujhte parini (AI ek-i shobdo repeat korche) — niche ashol kotha likhe din ba SRT paste korun, timing bosiye debo');
+  if(lang==='bn'&&letters>=10&&bnLetters/letters<0.3)
+    throw new Error('Bangla subtitle clear bujha jayni — niche ashol kotha likhe din ba SRT paste korun, timing bosiye debo');
   return words;
 }
 

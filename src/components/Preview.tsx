@@ -103,6 +103,8 @@ export default function Preview({
       const raw=rawRef.current; if(raw){ if(Math.abs(raw.currentTime-video.currentTime)>0.25) raw.currentTime=video.currentTime; void raw.play().catch(()=>undefined); }
     } else {
       video.pause(); rawRef.current?.pause();
+      document.querySelectorAll('audio,video').forEach(el=>{if(el!==video)(el as HTMLMediaElement).pause()});
+      window.dispatchEvent(new CustomEvent('atlas-pause-all'));
     }
   }, [playing, videoSrc, compare]);
 
@@ -329,7 +331,7 @@ export default function Preview({
           <figure className="min-w-0 flex-1">
             <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">বামে মূল ভিডিও</figcaption>
             <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
-              {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted={false} /> :
+              {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted /> :
               <div className="flex h-full items-center justify-center bg-gray-800 px-3 text-center text-xs font-bold text-gray-300">ভিডিও আপলোড করলে মূল ভিডিও এখানে</div>}
             </div>
           </figure>

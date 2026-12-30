@@ -18,6 +18,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  const [exporting,setExporting]=useState(false);
  const vid=useRef<HTMLVideoElement>(null);const ranFor=useRef<File|null>(null);
  const addLog=(s:string)=>setLog(l=>[...l,s]);
+ useEffect(()=>{const stop=()=>{try{music.stop()}catch{};vid.current?.pause()};window.addEventListener('atlas-pause-all',stop);return()=>window.removeEventListener('atlas-pause-all',stop)},[]);
  const setCues=(c:CaptionCue[])=>{setCuesState(c);onCues?.(c)};
 
  async function run(f?:File){
@@ -48,7 +49,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
       cueList=cuesFromWords(words);
       addLog(`Subtitle: ${cueList.length} cue — ভিডিওর কথা থেকেই তৈরি, word timing সহ`);
      }catch(e:any){
-      addLog('Whisper হয়নি: '+(e?.message||e)+' — নিচে কথা লিখে আবার অটো এডিট চাপুন, কথার সময়ে বসিয়ে দেব');
+      cueList=[];addLog('Subtitle হয়নি: '+(e?.message||e));
      }
     }
    }else{
@@ -61,9 +62,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
    const sc=planScenes(spoken||SAMPLE,{totalDuration:d} as any);setScenes(sc);
    addLog('Scene: '+summarizeScenes(sc as any));
    const kinds:SfxKind[]=['pop','whoosh','ding','tick'];
-   scheduleSfx(sc.map((s:any,i:number)=>({kind:kinds[i%4],at:s.start??i*3})) as any);
-   addLog('SFX scheduled (70), music duck 25');
-   music.setVolume(25);try{music.play()}catch{}
+   addLog('SFX (70) + music duck 25 ready — play chaplei bajbe, pause-e sob bondho');
    await autosaveProject({title:f?.name||'Auto Reel',data:{script:spoken,style,mode,scenes:sc,cues:cueList}} as any);
    addLog('Autosave done · Style: '+getAutoStyle(style as any).name+' · Preview-te play kore dekho, subtitle kothar sathe milbe');
    onAdd('Auto edit: '+sc.length+' scenes');
@@ -74,7 +73,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  // Home theke video ele ekhane auto run.
  useEffect(()=>{
   if(initialFile&&ranFor.current!==initialFile){
-   ranFor.current=initialFile;setFile(initialFile);
+   ranFor.current=initialFile;setFile(initialFile);window.dispatchEvent(new CustomEvent('atlas-video-file',{detail:{file:initialFile}}));
    const u=URL.createObjectURL(initialFile);setUrl(u);onVideo(u);
    const key='atlas-auto-ran:'+initialFile.name+':'+initialFile.size;
    if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');run(initialFile)}
@@ -146,7 +145,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
    <label className="block border-2 border-dashed rounded-xl p-6 text-center cursor-pointer">
     <span className="font-semibold">{file?file.name:'ভিডিও আপলোড / গ্যালারি থেকে বেছে নিন'}</span>
     <span className="block text-xs muted mt-1">ভিডিও দিলেই কথা শুনে subtitle নিজে বসবে</span>
-    <input type="file" accept="video/*,audio/*" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f){ranFor.current=f;setFile(f);const u=URL.createObjectURL(f);setUrl(u);onVideo(u);run(f)}}}/>
+    <input type="file" accept="video/*,audio/*" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f){ranFor.current=f;setFile(f);const u=URL.createObjectURL(f);setUrl(u);onVideo(u);window.dispatchEvent(new CustomEvent('atlas-video-file',{detail:{file:f}}));run(f)}}}/>
    </label>
    <div className="flex gap-2">
     <button onClick={()=>setLang('bn')} className={lang==='bn'?'btn':'btn2'}>বাংলা কথা</button>
