@@ -74,14 +74,14 @@ const BASE_PRESETS: Omit<Preset,'font'|'gradientCss'|'screenChange'|'animation'|
     id: "hero-stock",
     name: "Hero + Stock",
     description:
-      "Speaker hero shot paired with speech-matched stock footage and a purple spoken-word highlight.",
-    layout: "hero-stock-split",
+      "Speaker hero shot paired with speech-matched stock footage and a orange hero #F05623, speech-matched stock.",
+    layout: "speaker-stock-split",
     transition: "slide",
     subtitle: {
       small: "প্রতিদিনের অনুশীলন",
       hero: "ধারাবাহিকতা",
-      heroColor: "#793CD5",
-      gradient: true,
+      heroColor: "#F05623",
+      gradient: false,
       scrimOpacity: 0.5,
       size: 50,
       entrance: "word-pop",
@@ -94,13 +94,13 @@ const BASE_PRESETS: Omit<Preset,'font'|'gradientCss'|'screenChange'|'animation'|
     id: "cutmaster",
     name: "Cutmaster",
     description:
-      "Fast full-bleed cuts with hard transitions and oversized deep-red hero text for punchy reels.",
+      "Fast full-bleed cuts with hard transitions and gradient #FFE873→#F5A623 hero text for punchy reels.",
     layout: "full-bleed-cuts",
     transition: "hard-cut",
     subtitle: {
       small: "মাত্র ২ মার্ক",
       hero: "নিশ্চিত",
-      heroColor: "#C81E1E",
+      heroColor: "#F5A623",
       gradient: false,
       scrimOpacity: 0.55,
       size: 64,
@@ -179,7 +179,7 @@ const MORE: Preset[] = [
  {id:'motocop-beat',name:'MotoCOP Beat',description:'2.5-4s beat-e micro-pause: keyword-e 100-167ms hold, resume scale pop, music dip. Freeze na, speaker/board vanish na.',layout:'full',transition:'hard-cut',subtitle:{small:'কথার ছন্দে কাট',hero:'বিট',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.42,size:64,entrance:'pop',sfx:true},musicVolume:0.25,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'jump-cut 2-4s + breath gap',animation:'overlay hold 140ms + pop 1.03',sfx:'halka pop beat resume-e, music -3dB dip',beat:{enabled:true,interval:3.2,holdMs:140}},
  {id:'mobile-layer-frame',name:'Mobile Layer Frame',description:'Phone layer frame, zoom-out reveal, corner guides.',layout:'mobile-tab-zoom-out',transition:'zoom-out',subtitle:{small:'মোবাইলে দেখো',hero:'অ্যাপে শেখো',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.42,size:56,entrance:'fade-blur-drift',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'zoom-out frame reveal',animation:'blur-zoom',sfx:'whoosh reveal-e'},
  {id:'prangon',name:'Prangon Type-Card',description:'Deep plum #1B0418, pink #FF5FA2, yellow #FFC400 payoff, HUD ০১/০৭, type-card stack.',layout:'full',transition:'slide',subtitle:{small:'আগেরটা শেষ, এবার',hero:'কেমিস্ট্রি',heroColor:'#FFC400',gradient:false,scrimOpacity:0.5,size:72,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.55,font:'Anek Bangla ExtraBold / Hind Siliguri Bold',gradientCss:'plum #1B0418 + pink #FF5FA2 + yellow #FFC400 + green #2EE66B',screenChange:'type-card slide-left 0.35s, HUD fixed',animation:'spring pop 0.85→1.03→1, giant number punch, count-up',sfx:'pop/whoosh/ding entrance+correct, 16-18dB below voice'},
- {id:'prangon-hud',name:'Prangon HUD Motion',description:'Deep navy #0A1440, RUN badge+timer+counter HUD, glass 3D cards, no dead screen.',layout:'full',transition:'zoom-blur',subtitle:{small:'দাগানো ০/১০০',hero:'100',heroColor:'#FFC400',gradient:true,scrimOpacity:0.5,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.6,font:'Hind Siliguri Bold',gradientCss:'navy #0A1440 cyan→blue gradient, yellow accent',screenChange:'scene cut zoom-blur, card stagger',animation:'spring pop, Ken Burns tilt, counter increment',sfx:'whoosh/pop/impact/riser beat'},
+ {id:'prangon-hud',name:'Prangon HUD Motion',description:'Gemini Prangon HUD: navy #0D0A22, gold #F5B301, mint #2DD4BF, coral #F43F5E, HUD y86-144, bottom 380px safe, right reserve 115px, hollow numbers, dashed diagram, trap strip, progressive reveal 1-2s, 3-layer CTA.',layout:'full',transition:'zoom-blur',subtitle:{small:'দাগানো ০/১০০',hero:'100',heroColor:'#F5B301',gradient:true,scrimOpacity:0.5,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.6,font:'Hind Siliguri Bold',gradientCss:'navy #0D0A22 gold #F5B301 mint #2DD4BF coral #F43F5E',screenChange:'scene cut zoom-blur, card stagger',animation:'spring pop, Ken Burns tilt, counter increment',sfx:'whoosh/pop/impact/riser beat'},
  {id:'medtok',name:'MedTok Banner',description:'White top banner 20-24%, red payoff line, yellow-glow phrase caption.',layout:'full',transition:'hard-cut',subtitle:{small:'গাইডলাইন',hero:'সফলতা',heroColor:'#FFD400',gradient:false,scrimOpacity:0.3,size:64,entrance:'pop',sfx:false},musicVolume:0.25,sfxVolume:0,font:'Hind Siliguri Bold',gradientCss:'white banner, red payoff, yellow glow caption',screenChange:'continuous take, no cut',animation:'caption phrase pop 88-92% height',sfx:'none, emotional bed 8-10dB below'},
  {id:'beyond-comfort',name:'Beyond Your Comfort',description:'Square banner / 9:16 black inset, purple-yellow highlight, motivational bed.',layout:'full',transition:'hard-cut',subtitle:{small:'আজই শুরু',hero:'কমফোর্ট জোন',heroColor:'#FFD400',gradient:false,scrimOpacity:0.4,size:64,entrance:'pop',sfx:false},musicVolume:0.25,sfxVolume:0,font:'Hind Siliguri Bold',gradientCss:'white banner purple/yellow highlight',screenChange:'inset clip + big text top/bottom',animation:'phrase caption + B-roll',sfx:'none, music 10-12dB below'},
  {id:'breaking-reals',name:'Breaking Reals',description:'Top 2-line white banner bold black, question hook, soft pad.',layout:'full',transition:'hard-cut',subtitle:{small:'প্রশ্ন',hero:'উত্তর',heroColor:'#FFD400',gradient:false,scrimOpacity:0.3,size:56,entrance:'fade',sfx:false},musicVolume:0.25,sfxVolume:0,font:'Hind Siliguri Bold',gradientCss:'white/black banner yellow variant',screenChange:'continuous lecture',animation:'none',sfx:'none, soft pad 8dB below'},
@@ -187,6 +187,7 @@ const MORE: Preset[] = [
  {id:'ratul',name:'Ratul Stat-Hook',description:'Dark navy, yellow keyword, red pill, tilted PDF card, comment funnel.',layout:'full',transition:'zoom-blur',subtitle:{small:'সাজেশন',hero:'রক্ত ও সঞ্চালন',heroColor:'#FFD400',gradient:false,scrimOpacity:0.45,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'dark navy, yellow + red pill',screenChange:'tilted PDF card pop',animation:'stat pop',sfx:'pop card ding stat'},
  {id:'battles',name:'Battles Info',description:'Yellow topic pill, white+yellow title, red hook number, info cards.',layout:'full',transition:'slide',subtitle:{small:'মাস্ট-নো লাইন',hero:'Idioms',heroColor:'#FFD400',gradient:false,scrimOpacity:0.45,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'rich gradient, yellow pill red hook',screenChange:'info card stack, timer MCQ',animation:'card stagger',sfx:'tick list ding answer'},
  {id:'udvash-vs',name:'Udvash VS Table',description:'Smartboard vs-table live fill, tick/cross, board never vanishes.',layout:'smartboard',transition:'hard-cut',subtitle:{small:'ডেঙ্গু',hero:'ম্যালেরিয়া',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.35,size:56,entrance:'fade',sfx:true},musicVolume:0,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'clean classroom',screenChange:'table row fill',animation:'tick/cross annotation',sfx:'tick row ding verdict'},
+ {id:'product-demo',name:'Product Demo Explainer',description:'Studio talking head → hands closeup proof → screen recording → comparison table → warning → CTA. Digitonics 9eSIM ref 2026-12-30.',layout:'full',transition:'slide',subtitle:{small:'নিজে দেখে নাও',hero:'প্রমাণসহ',heroColor:'#00AAFF',gradient:true,scrimOpacity:0.42,size:56,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'white→sky #BAE6FD, blue accent, logo corner',screenChange:'talking→closeup→screen→table→warning→CTA hard/slide cut',animation:'product hold-up, screen zoom, table row tick',sfx:'click tap, swipe scene, ding number/result'},
 ];
 export const PRESETS: Preset[] = [...BASE_PRESETS.map(p=>({...p,...(META[p.id]||{font:'Hind Siliguri Bold',gradientCss:'',screenChange:'',animation:p.subtitle.entrance,sfx:p.subtitle.sfx?'pop':'none'})})),...MORE];
 

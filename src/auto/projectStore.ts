@@ -61,7 +61,7 @@ export const MY_VIDEOS_KEY = 'atlas-auto:my-videos:v1';
 export const AUTOSAVE_DRAFT_KEY = 'atlas-auto:autosave-draft:v1';
 const LEGACY_MY_VIDEOS_KEY = 'atlas-cutmaster:my-videos:v1';
 const CHANGE_EVENT = 'atlas-auto:my-videos-changed';
-const MAX_PROJECTS = 100;
+const MAX_PROJECTS = 5;
 const DEFAULT_AUTOSAVE_DELAY_MS = 800;
 
 /* ------------------------------------------------------------------ utils */

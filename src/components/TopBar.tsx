@@ -160,7 +160,7 @@ export default function TopBar({
             <LoadIcon />
             <span className="hidden sm:inline">Load</span>
           </button>
-          {onClearStorage&&<button aria-label="Storage clear" title="Clear model and legacy video cache" className={secondaryButtonClass+" hidden min-[480px]:inline-flex"} onClick={onClearStorage} type="button">Clear cache</button>}
+          {onClearStorage&&<button aria-label="Storage clear" title="Clear model and legacy video cache" className={secondaryButtonClass} onClick={onClearStorage} type="button">Clear cache</button>}
           <button aria-label="ডাউনলোড Export" className={primaryButtonClass} onClick={onExport} type="button">
             <ExportIcon />
             <span className="hidden min-[400px]:inline">ডাউনলোড</span>

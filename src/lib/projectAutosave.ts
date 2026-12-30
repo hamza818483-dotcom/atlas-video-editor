@@ -68,9 +68,9 @@ export interface AutosavedProjectSummary {
 }
 
 const PREFIX = "atlas:project-autosave:v1:";
-const DEFAULT_MAX_SNAPSHOTS = 20;
-const DEFAULT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const DEFAULT_MAX_TOTAL_BYTES = 3_500_000;
+const DEFAULT_MAX_SNAPSHOTS = 3;
+const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_MAX_TOTAL_BYTES = 512_000;
 
 // ---------------------------------------------------------------- storage
 
