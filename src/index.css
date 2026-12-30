@@ -335,3 +335,8 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 @media(max-width:1023px){html{scroll-padding-block:100px 100px}}
 
 .preview-panel .raw-compare-stage{width:min(100%,var(--preview-frame-width));flex:0 0 auto}
+
+/* Keep sticky asset/inspector panels inside their grid row; timeline controls must remain clickable. */
+.mode-desktop.view-editor .editor-panel,
+.mode-desktop.view-editor .editor-inspector { position: relative !important; top: auto !important; height: 100% !important; max-height: 100% !important; min-height: 0; }
+.mode-desktop.view-editor .editor-timeline { position: relative; z-index: 1; }
