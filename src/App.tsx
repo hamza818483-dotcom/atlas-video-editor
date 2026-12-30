@@ -31,7 +31,7 @@ export default function App() {
           {theme === 'dark' ? 'Day' : 'Night'}
         </button>
       </header>
-      <main className="mx-auto w-full max-w-[1240px] p-3 sm:p-4 lg:max-w-none lg:px-8">
+      <main className="mx-auto w-full max-w-[1600px] p-3 sm:p-4 lg:px-8">
         <CutMasterFlow
           onAdd={() => {}}
           onVideo={() => {}}

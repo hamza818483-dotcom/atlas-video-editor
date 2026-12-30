@@ -237,7 +237,7 @@ test('mismatch fixes: parts 2.33s, Message naming, CutMaster JSON schema', async
   assert.ok(ui.includes('poster'), 'first frame poster');
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.ok(app.includes('Day') && app.includes('Night'), 'day/night toggle');
-  assert.ok(app.includes('max-w-[1240px]'), 'desktop wide');
+  assert.ok(app.includes('max-w-[1600px]'), 'desktop wide');
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.ok(css.includes('cm-edit-grid') && !css.includes('overflow-x: auto'), 'tab overflow na');
 });
@@ -325,4 +325,17 @@ test('Editor sidebar menu panel', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(f, /cm-sidebar/); assert.match(f, /cm-side-panel/);
   assert.match(readFileSync('src/index.css','utf8'), /cm-panel-in/);
+});
+
+test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
+  const css = readFileSync('src/index.css','utf8');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  const app = readFileSync('src/App.tsx','utf8');
+  assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
+  assert.doesNotMatch(flow, /max-w-\[330px\]/);
+  assert.match(css, /@media \(min-width: 768px\)/);
+  assert.match(css, /\.cm-preview-canvas \{[^}]*height: min\(calc\(100dvh/);
+  assert.match(css, /margin-inline: auto/);
+  assert.match(css, /overflow-x: clip/);
+  assert.doesNotMatch(app, /lg:max-w-none/);
 });

@@ -737,9 +737,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     }));
 
   const preview = (
-    <div className="mx-auto w-full max-w-[330px] lg:max-w-[380px]">
+    <div className="cm-preview-wrap">
       <canvas ref={canvasRef} width={STAGE_W} height={STAGE_H}
-        className="aspect-[9/16] w-full touch-none rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
+        className="cm-preview-canvas touch-none rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); addPicture(e.dataTransfer.files?.[0], 'picture'); }}
         onPointerDown={(e) => {
