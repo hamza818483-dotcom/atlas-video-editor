@@ -37,3 +37,5 @@ jobs:
         run: python tests/workspace.browser.py
       - name: Motion, synchronized comparison and synthesized SFX
         run: python tests/motion-compare-sfx.browser.py
+      - name: Crop, masks, chroma, blend and colour export parity
+        run: python tests/layer-style.browser.py

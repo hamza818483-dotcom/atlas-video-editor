@@ -1,3 +1,4 @@
+import {normalizeLayerStyle,hasLayerProcessing,processLayerPixels} from './layerStyle';
 import type {Clip,SubtitleStyle} from '../types';
 import type {CaptionCue} from '../auto/captions';
 import type {TimelineTrack} from '../timeline/schema';
@@ -49,6 +50,7 @@ export class TimelineRenderer {
   private destination?:MediaStreamAudioDestinationNode;
   private disposed=false;
   private regions:HitRegion[]=[];
+  private layerCanvas?:HTMLCanvasElement;
   regionFor(id:string){return this.regions.find(r=>r.clipId===id)}
   hitTest(x:number,y:number){
     for(const r of [...this.regions].reverse()){
@@ -137,7 +139,20 @@ export class TimelineRenderer {
       const el=this.entry(c)?.el;
       if(!el||!(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))continue;
       const [x,,rw]=rect,y=comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rh=comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],t=transformAt(c,time);
-      drawClip(ctx,el,c,time,x,y,rw,rh,(comp.view?.zoom??1)*beatScale,comp.view?.pan);
+      const style=c.layerStyle?normalizeLayerStyle(c.layerStyle):undefined;
+      if(style&&hasLayerProcessing(style)){
+        const layer=this.layerCanvas??(this.layerCanvas=document.createElement('canvas'));
+        if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
+        const lc=layer.getContext('2d',{willReadFrequently:true});
+        if(lc){
+          lc.clearRect(0,0,w,h);drawClip(lc,el,c,time,x,y,rw,rh,(comp.view?.zoom??1)*beatScale,comp.view?.pan);
+          if(style.mask||style.chroma||Object.values(style.crop).some(Boolean)||Object.values(style.grade).some(Boolean)){
+            const left=Math.max(0,Math.floor(x)),top=Math.max(0,Math.floor(y)),ww=Math.min(w-left,Math.ceil(rw)),hh=Math.min(h-top,Math.ceil(rh));
+            if(ww>0&&hh>0){const pixels=lc.getImageData(left,top,ww,hh);processLayerPixels(pixels.data,ww,hh,style);lc.putImageData(pixels,left,top)}
+          }
+          ctx.save();ctx.globalCompositeOperation=style.blend;ctx.drawImage(layer,0,0);ctx.restore();
+        }
+      }else drawClip(ctx,el,c,time,x,y,rw,rh,(comp.view?.zoom??1)*beatScale,comp.view?.pan);
       if(t.opacity>0)this.regions.push({clipId:c.id,kind:'media',x:x+rw/2+t.x*rw/100,y:y+rh/2+t.y*rh/100,width:rw*t.scale/100,height:rh*t.scale/100,rotation:t.rotation});
     }
     const s=comp.subtitle;

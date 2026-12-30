@@ -1,3 +1,4 @@
+import {normalizeLayerStyle} from './layerStyle.ts';
 import type {Clip,Project,SubtitleStyle,TrackKind} from '../types';
 import {normalizeTransform,normalizeKeyframes,normalizeEffects,bounded} from './clipVisuals.ts';
 import {migrateTimeline} from '../timeline/schema.ts';
@@ -12,6 +13,7 @@ export function normalizeClip(raw:any,fallbackStart=0,depth=0):Clip{
   color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
   ...(['hard-cut','light-leak','white-flash','blur-whip','punch-zoom','fade'].includes(raw?.transitionIn?.id)?{transitionIn:{id:raw.transitionIn.id,duration:bounded(raw.transitionIn.duration,0,2,.5)}}:{}),
   ...(raw?.transform?{transform:normalizeTransform(raw.transform)}:{}),
+  ...(raw?.layerStyle?{layerStyle:normalizeLayerStyle(raw.layerStyle)}:{}),
   ...(Array.isArray(raw?.keyframes)?{keyframes:normalizeKeyframes(raw.keyframes)}:{}),
   ...(Array.isArray(raw?.effects)?{effects:normalizeEffects(raw.effects)}:{}),
   ...(raw?.fadeIn!==undefined?{fadeIn:bounded(raw.fadeIn,0,60,0)}:{}),

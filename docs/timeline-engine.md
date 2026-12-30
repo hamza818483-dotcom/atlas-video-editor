@@ -52,3 +52,20 @@ Run `npm test`, `npm run build`, then all browser scripts listed in
 `.github/workflows/batch-1a.yml`. The new motion/compare/SFX browser test checks
 persistent easing and history, seek during playback, split persistence and an
 actual decoded non-silent audio stream from the exported video.
+
+### Frame-space compositing and SDR colour
+
+Media clip inspector sections now expose independent crop edges, rectangle or
+ellipse masks (position, size, expansion, feather, inversion), eight Canvas
+blend modes, RGB colour-key transparency with softness and spill suppression,
+and exposure/contrast/highlights/shadows/whites/blacks/temperature/tint/
+saturation/vibrance. The normalized optional `layerStyle` is persisted with
+the clip, copied/split non-destructively and included in command history.
+Old project files need no extra migration and keep their original appearance.
+Crop and mask coordinates are output-layer frame-relative, not source tracking.
+The processing is CPU-based on a reusable transparent canvas; 1080p and high
+frame rates may be slower, especially on mobile. These are SDR corrections,
+not an HDR/log colour-management system, and not a full Lumetri replacement.
+Pen masks, tracked masks, track mattes, adjustment-layer stacking, curves,
+HSL secondary, LUTs, wheels and scopes are not provided by this batch.
+The layer test checks actual decoded export pixels after undo/redo and reload.

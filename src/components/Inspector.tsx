@@ -1,3 +1,4 @@
+import {LayerControls} from './LayerControls';
 import {TransformGraph} from './TransformGraph';
 import type { Clip,ClipTransform } from '../types';
 import {transformAt,writeKeyframe,DEFAULT_TRANSFORM} from '../lib/clipVisuals';
@@ -223,6 +224,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           {!!selected.effects?.length&&<div className="space-y-2"><h3 className="label">Applied effects</h3>{selected.effects.map(effect=><div className="flex justify-between items-center" key={effect.id}><span className="text-xs">{effect.id} · {effect.value}</span><button type="button" className="atlas-ghost text-xs" aria-label={'Remove '+effect.id} onClick={()=>onUpdate?.({effects:selected.effects?.filter(v=>v.id!==effect.id)})}>Remove</button></div>)}</div>}
         </section>}
 
+        {visual&&selected.track!=='text'&&onUpdate&&<LayerControls clip={selected} locked={locked} onUpdate={onUpdate}/>}
         <section className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
           <button type="button" onClick={onDuplicate} className="btn2">
             Duplicate
