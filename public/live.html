@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ATLAS Live Edit — Muse এখন কী করছে</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#101114;color:#f2f2f2;font-family:"Hind Siliguri",system-ui,sans-serif}
+header{position:sticky;top:0;background:#14161a;padding:12px 16px;border-bottom:1px solid #2a2d33;z-index:5}
+h1{font-size:19px;margin:0}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff8a50;margin-right:8px;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.25}}
+#now{font-size:22px;font-weight:700;color:#ff8a50;margin:14px 16px 2px}
+#detail{margin:0 16px 10px;color:#c9ccd3}
+.frames{display:flex;gap:10px;padding:6px 16px}
+figure{flex:1;margin:0;text-align:center}figure img{width:100%;border-radius:10px;background:#000;aspect-ratio:9/16;object-fit:cover}
+figcaption{color:#9aa0aa;font-size:13px;margin-top:4px}
+#list{padding:10px 16px 40px}
+.ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #23262c;align-items:flex-start}
+.ev img{width:54px;height:96px;object-fit:cover;border-radius:6px;background:#000}
+.t{color:#ff8a50;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d{color:#9aa0aa;font-size:14px}
+</style></head><body>
+<header><h1><span class="dot"></span>ATLAS Live Edit</h1><div class="d" id="meta">Muse এখন কী করছে, live দেখো</div></header>
+<div id="now">অপেক্ষা করছি…</div><p id="detail"></p>
+<div class="frames">
+<figure><img id="raw" alt=""><figcaption>মূল ভিডিও</figcaption></figure>
+<figure><img id="edited" alt=""><figcaption>এডিট করা ফ্রেম</figcaption></figure>
+</div>
+<div id="list"></div>
+<script>
+const R2="https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev";
+let s=new URLSearchParams(location.search).get("s");
+async function tick(){
+ try{
+  if(!s){const l=await(await fetch(R2+"/live/latest.json?t="+Date.now())).json();s=l.session;}
+  const d=await(await fetch(R2+"/live/"+s+"/events.json?t="+Date.now())).json();
+  const evs=d.events||[],last=evs[evs.length-1];
+  if(last){now.textContent=last.step;detail.textContent=last.detail||"";
+   meta.textContent="Session: "+s+" · আপডেট "+d.updated+" · "+evs.length+"টা step";}
+  const fr=[...evs].reverse().find(e=>e.frame),rw=[...evs].reverse().find(e=>e.raw_frame);
+  if(fr)edited.src=fr.frame+"?t="+Date.now();
+  if(rw)raw.src=rw.raw_frame+"?t="+Date.now();
+  list.innerHTML=[...evs].reverse().map(e=>
+   `<div class="ev">${e.frame?`<img src="${e.frame}">`:""}<div><span class="t">${e.ts}</span> <b>${e.step}</b><div class="d">${e.detail||""}</div></div></div>`).join("");
+ }catch(e){detail.textContent="Live data এখনো আসেনি…";}
+}
+tick();setInterval(tick,2000);
+</script></body></html>
