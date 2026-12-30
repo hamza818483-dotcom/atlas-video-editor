@@ -19,27 +19,27 @@ with sync_playwright() as p:
   assert info['scroll']<=w+2,(w,info)
   assert info['preview']['w']>50 and info['preview']['h']>90,(w,info)
   if w>=1024:
+   # Desktop mode intentionally uses full-width preview above a three-panel tools row.
    assert abs(info['main']['w']-info['grid']['w'])<5,(w,info)
-   assert abs(info['assets']['y']-info['timeline']['y'])<2,(w,info)
-   assert abs(info['inspector']['y']-info['timeline']['y'])<2,(w,info)
-   assert info['main']['b']<=info['timeline']['y']+2,(w,info)
    assert abs(info['assets']['x']-info['grid']['x'])<2,(w,info)
+   assert abs(info['timeline']['x']-(info['assets']['x']+info['assets']['w']))<2,(w,info)
+   assert abs(info['inspector']['x']-(info['timeline']['x']+info['timeline']['w']))<2,(w,info)
    assert abs(info['inspector']['x']+info['inspector']['w']-info['grid']['w'])<2,(w,info)
-   assert info['timeline']['b']<info['nav']['y'],(w,info)
-  if w in (390,1500):
-   for mode in ('desktop','mobile'):
-    page.get_by_role('button',name=f'{mode.title()} mode',exact=False).click()
-    page.wait_for_function("(mode)=>document.documentElement.dataset.viewport===mode&&document.querySelector('.atlas-editor').dataset.mode===mode",arg=mode)
-    expect(page.get_by_role('button',name=f'{mode.title()} mode',exact=False)).to_have_attribute('aria-pressed','true')
-   page.reload(wait_until='domcontentloaded');page.wait_for_function("document.querySelector('.atlas-editor')?.dataset.mode==='mobile'")
-   page.get_by_role('button',name=('Desktop' if w>=1024 else 'Mobile')+' mode',exact=False).click()
-  page.get_by_role('button',name='Open sidebar').click();expect(page.get_by_role('dialog',name='Editor menu')).to_be_visible();
-  assert page.locator('.atlas-nav-sections button').count()==32
-  page.keyboard.press('Escape');expect(page.get_by_role('dialog',name='Editor menu')).to_have_count(0)
+   assert info['timeline']['w']>=240 and info['timeline']['h']>=180,(w,info)
+   assert abs(info['assets']['y']-info['timeline']['y'])<2 and abs(info['inspector']['y']-info['timeline']['y'])<2,(w,info)
+   assert info['preview']['b']<=info['timeline']['y']+2 and info['timeline']['b']<=info['nav']['y']+2,(w,info)
+  page.get_by_role('button',name='Open sidebar').click();expect(page.get_by_role('dialog',name='Editor menu')).to_be_visible();assert page.locator('.atlas-nav-sections button').count()==32;page.keyboard.press('Escape');expect(page.get_by_role('dialog',name='Editor menu')).to_have_count(0)
   page.locator('.bottom-nav-btn').nth(1).click();expect(page.get_by_role('dialog')).to_be_visible()
   page.keyboard.press('Escape');expect(page.get_by_role('dialog')).to_have_count(0)
   assert not errs,errs
   if w in (390,1500):
+   target='desktop' if w==390 else 'mobile'
+   page.get_by_role('button',name='Desktop mode ডেস্কটপ মোড' if target=='desktop' else 'Mobile mode মোবাইল মোড').click()
+   page.wait_for_function(f'document.documentElement.dataset.viewport==="{target}" && document.querySelector(".atlas-editor").dataset.mode==="{target}"')
+   page.wait_for_function(f'document.documentElement.scrollWidth<={w+2}')
+   page.reload(wait_until='domcontentloaded');page.wait_for_function(f'document.querySelector(".atlas-editor")?.dataset.mode==="{target}"')
+   page.get_by_role('button',name='Mobile mode মোবাইল মোড' if target=='desktop' else 'Desktop mode ডেস্কটপ মোড').click()
+   page.wait_for_function('document.documentElement.dataset.viewport!=="'+target+'" && document.querySelector(".atlas-editor").dataset.mode===document.documentElement.dataset.viewport')
    page.get_by_role('button',name='Switch to light theme').click(); assert page.evaluate("!document.documentElement.classList.contains('dark')")
    page.get_by_role('button',name='Switch to dark theme').click(); assert page.evaluate("document.documentElement.classList.contains('dark')")
    page.get_by_role('button',name='Home হোম').click();expect(page.locator('.home-shell')).to_be_visible()

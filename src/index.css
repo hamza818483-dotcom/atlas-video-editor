@@ -479,3 +479,7 @@ html[data-viewport="mobile"] .home-shell{max-width:1180px;margin:0 auto}
 html[data-viewport="mobile"] .home-hero{grid-template-columns:1fr}
 html[data-viewport="mobile"] .home-steps{grid-template-columns:1fr 1fr}
 html[data-viewport="mobile"] .home-groups{grid-template-columns:1fr}
+
+/* New toolbar actions wrap inside phone width; forced desktop remains horizontally scrollable. */
+html[data-viewport="mobile"] .atlas-topbar-actions { flex: 1 1 auto; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) { html[data-viewport="mobile"] .atlas-topbar-actions { flex-basis: 100%; } }
