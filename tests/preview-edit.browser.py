@@ -53,8 +53,13 @@ with sync_playwright() as p:
  # The exported composition uses the identical text transform.
  page.evaluate('ATLAS_EDITOR.setTab("Export")')
  page.get_by_label('Format',exact=True).select_option('WebM')
- with page.expect_download(timeout=30000) as download:
-  page.get_by_role('button',name='Export video').click()
+ try:
+  with page.expect_download(timeout=30000) as download:
+   page.get_by_role('button',name='Export video').click()
+ except Exception:
+  print('Export panel:',page.get_by_role('region',name='Export',exact=True).inner_text(),flush=True)
+  print('Page errors:',errors,flush=True)
+  raise
  with tempfile.TemporaryDirectory() as folder:
   path=Path(folder)/'title.webm';download.value.save_as(path)
   rgb=subprocess.check_output(['ffmpeg','-v','error','-ss','0.5','-i',str(path),'-frames:v','1','-vf','scale=540:960','-f','rawvideo','-pix_fmt','rgb24','-'])

@@ -27,11 +27,12 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
     const renderer=new TimelineRenderer(canvas);let stream:MediaStream|undefined;let recorder:MediaRecorder|undefined;let raf=0;
     try{
       // Start AudioContext from the user's export gesture, before asynchronous preparation.
-      const audio=await renderer.enableAudio();await renderer.prepare(snapshot,signal);
+      const needsAudio=snapshot.clips.some(c=>!!c.src&&compositionHasSource(c,snapshot.tracks)&&kindOf(c)!=='image'&&c.track!=='text');
+      const audio=needsAudio?await renderer.enableAudio():undefined;await renderer.prepare(snapshot,signal);
       if(signal.aborted)throw new Error('Cancelled');
       await document.fonts?.ready;renderer.render(snapshot,0,false);
       const capture=canvas.captureStream(fps);
-      stream=new MediaStream([...capture.getVideoTracks(),...audio.getAudioTracks()]);
+      stream=new MediaStream([...capture.getVideoTracks(),...(audio?.getAudioTracks()??[])]);
       recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(Math.max(1_000_000,Math.min(24_000_000,(resolution===1080?12_000_000:6_000_000)*Math.pow(2,(17-quality)/6)))),audioBitsPerSecond:128000});
       const chunks:Blob[]=[];
       const blob=await new Promise<Blob>((resolve,reject)=>{
