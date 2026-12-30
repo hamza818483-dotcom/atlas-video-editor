@@ -4,6 +4,7 @@ import type { Clip, TrackKind } from '../types';
 import {maxDuration,offsetOf,rateOf} from '../lib/composition';
 import { MIN_SPLIT_DURATION } from '../lib/clipHistory';
 import {snapFrame,type TimelineCommand} from '../timeline/engine';
+import {nestedTrackIds} from '../timeline/compound';
 import {frameToSeconds,makeTimelineId,secondsToFrame,type TimelineState} from '../timeline/schema';
 
 interface TimelineProps {
@@ -80,7 +81,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
   const width = Math.ceil(total * pxPerSec);
   const selected = clips.find((c) => c.id === selectedId) ?? null;
   const selection=multi?picked.filter(id=>clips.some(c=>c.id===id)):selected?clips.filter(c=>c.id===selected.id||(selected.groupId&&c.groupId===selected.groupId)).map(c=>c.id):[];
-  const canEditSelection=selection.length>0&&selection.every(id=>!timeline?.tracks.find(t=>t.id===clips.find(c=>c.id===id)?.trackId)?.locked);
+  const canEditSelection=selection.length>0&&selection.every(id=>nestedTrackIds(clips.find(c=>c.id===id)!).every(tid=>!timeline?.tracks.find(t=>t.id===tid)?.locked));
   const pick=(clip:Clip)=>{
     if(!multi){onSelect(clip.id);return}
     const group=clips.filter(c=>c.id===clip.id||(clip.groupId&&c.groupId===clip.groupId)).map(c=>c.id);
@@ -191,6 +192,8 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
         )}
         {timeline&&onCommand&&<><button type="button" className="atlas-ghost h-8 text-xs" aria-pressed={multi} onClick={()=>{setMulti(x=>!x);setPicked(multi?[]:selection)}}>Multi select</button>
         {multi&&<button type="button" className="atlas-ghost h-8 text-xs" disabled={selection.length<2||!canEditSelection} onClick={()=>{onCommand({type:'groupClips',clipIds:selection,groupId:makeTimelineId('group')});setMulti(false);setPicked([])}}>Group ({selection.length})</button>}
+        {(multi||!!selected?.groupId)&&<button type="button" className="atlas-ghost h-8 text-xs" disabled={selection.length<2||!canEditSelection} onClick={()=>{const id=makeTimelineId('compound');onCommand({type:'nestClips',clipIds:selection,clipId:id,title:'Compound clip'});onSelect(id);setMulti(false);setPicked([])}}>Nest ({selection.length})</button>}
+        {!multi&&selected?.compound&&!selected.groupId&&<button type="button" className="atlas-ghost h-8 text-xs" disabled={!canEditSelection} onClick={()=>onCommand({type:'unnestClip',clipId:selected.id})}>Unnest</button>}
         {!multi&&selected?.groupId&&<button type="button" className="atlas-ghost h-8 text-xs" disabled={!canEditSelection} onClick={()=>onCommand({type:'ungroupClips',clipId:selected.id})}>Ungroup</button>}</>}
         {timeline&&onCommand&&<><select aria-label="New track type" value={newTrackKind} onChange={e=>setNewTrackKind(e.target.value as TrackKind)} className="h-8 rounded bg-surface-raised px-1 text-xs">{TRACKS.map(t=><option key={t.kind} value={t.kind}>{t.label}</option>)}</select><button type="button" className="atlas-ghost h-8 text-xs" onClick={()=>onCommand({type:'addTrack',track:{id:makeTimelineId('track'),kind:newTrackKind,name:newTrackKind.charAt(0).toUpperCase()+newTrackKind.slice(1),locked:false,muted:false,hidden:false}})}>Add track</button><button type="button" className="atlas-ghost h-8 text-xs" onClick={()=>{const f=secondsToFrame(time,fps);const marker=timeline.markers.find(m=>m.frame===f);marker?onCommand({type:'deleteMarker',markerId:marker.id}):onCommand({type:'addMarker',marker:{id:makeTimelineId('marker'),frame:f,label:'Marker'}})}}>Marker</button></>}
         <label className="ml-auto flex items-center gap-2 text-xs text-ink-secondary">
@@ -290,7 +293,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                       <div
                         key={clip.id}
                         data-clip-id={clip.id}
-                        data-kind={clip.track} data-group-id={clip.groupId||undefined}
+                        data-kind={clip.track} data-group-id={clip.groupId||undefined} data-compound={!!clip.compound||undefined}
                         data-track-hidden={hidden||undefined} data-track-muted={muted||undefined} data-track-solo={solo||undefined}
                         onPointerDown={(e) => startDrag(e, clip, 'move')}
                         role="button"
@@ -317,7 +320,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                         {clip.keyframes?.filter(k=>k.at>=(clip.sourceOffset??0)&&k.at<=(clip.sourceOffset??0)+clip.duration*rateOf(clip)).map(k=><span key={k.at} title="Transform keyframe" className="pointer-events-none absolute bottom-0 z-[1] h-2 w-2 rotate-45 bg-amber-300" style={{left:((k.at-(clip.sourceOffset??0))/rateOf(clip))*pxPerSec}}/>)}
                         <span aria-hidden="true" className="relative pointer-events-none h-2 w-2 shrink-0 rounded-[2px] ring-1 ring-white/35" style={{ backgroundColor: clip.color }} />
                         <span className="relative pointer-events-none min-w-0 truncate text-[11px] font-medium text-[#F1F3F7]">
-                          {clip.title}
+                          {clip.compound?'▣ ':''}{clip.title}{clip.compound?' · '+clip.compound.children.length+' clips':''}
                         </span>
                         <span className="relative pointer-events-none shrink-0 pr-2 font-time text-[10px] text-white/85">
                           {shown.duration.toFixed(1)}s

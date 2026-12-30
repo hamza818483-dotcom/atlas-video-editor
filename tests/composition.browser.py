@@ -72,6 +72,29 @@ with TemporaryDirectory() as tmp:
   page.evaluate('ATLAS_EDITOR.seek(.4)')
   page.wait_for_function(f'() => {{const p=({pixel})();return p[0]>180&&p[2]<80}}')
   print('PASS track hide/solo export parity, undo and audible audio')
+  # Collapse actual split video and audio into a compound, then reload and export.
+  page.evaluate('ATLAS_EDITOR.timelineCommand({type:"nestClips",clipIds:ATLAS_EDITOR.getTimeline().clips.map(c=>c.id),clipId:"nested",title:"Nested A/V"})')
+  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===1 && ATLAS_EDITOR.getTimeline().clips[0].compound.children.length===3')
+  page.evaluate('ATLAS_EDITOR.seek(2.2)')
+  page.wait_for_function(f'() => {{const p=({pixel})();return p[2]>180&&p[0]<80}}')
+  page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
+  page.evaluate('ATLAS_EDITOR.seek(2.2)')
+  page.wait_for_function(f'() => {{const p=({pixel})();return p[2]>180&&p[0]<80}}')
+  page.evaluate('ATLAS_EDITOR.setTab("Export")')
+  page.get_by_label('Format',exact=True).select_option('WebM')
+  with page.expect_download(timeout=30000) as nested_dl:
+   page.get_by_role('button',name='Export video').click()
+  nested=tmp/'nested.webm';nested_dl.value.save_as(nested)
+  nested_rgb=subprocess.check_output(['ffmpeg','-v','error','-ss','2.2','-i',str(nested),'-frames:v','1','-vf','scale=1:1','-f','rawvideo','-pix_fmt','rgb24','-'])
+  assert len(nested_rgb)==3 and nested_rgb[2]>nested_rgb[0]+70,nested_rgb
+  nested_audio=subprocess.check_output(['ffmpeg','-v','error','-i',str(nested),'-map','0:a','-f','s16le','-ac','1','-'])
+  assert any(nested_audio),'Compound omitted audio'
+  page.locator('[data-clip-id="nested"]').click(position={'x':20,'y':18})
+  page.get_by_role('button',name='Unnest',exact=True).click()
+  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===3')
+  page.get_by_role('button',name='Undo',exact=True).click()
+  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===1')
+  print('PASS compound preview, reload, real audio/video export, unnest and undo')
   assert not errors,errors
   print('PASS source-accurate split, real preview, persisted media, audio/video WebM export, decoded red/blue output',flush=True)
   # Mobile image/video preview uses the same renderer.

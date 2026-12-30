@@ -86,7 +86,7 @@ function normalizeTrack(raw: unknown, index: number): TimelineTrack | null {
   };
 }
 
-export function normalizeTimelineClip(raw: unknown, fps: number, tracks: TimelineTrack[], previous?: TimelineClip): TimelineClip {
+export function normalizeTimelineClip(raw: unknown, fps: number, tracks: TimelineTrack[], previous?: TimelineClip, depth=0): TimelineClip {
   const r = isRecord(raw) ? raw : {};
   const track = KINDS.includes(r.track) ? r.track as TrackKind : previous?.track ?? 'stock';
   const fallbackTrack = tracks.find(t => t.kind === track)?.id ?? defaultTrackId(track);
@@ -103,10 +103,11 @@ export function normalizeTimelineClip(raw: unknown, fps: number, tracks: Timelin
   let sourceDurationFrames = Math.max(sourceOutFrame, integer(r.sourceDurationFrames, secondsToFrame(r.sourceDuration ?? previous?.sourceDuration ?? frameToSeconds(sourceOutFrame, fps), fps)));
   if (sourceOutFrame > sourceDurationFrames) { sourceOutFrame = sourceDurationFrames; durationFrames = Math.max(1, Math.floor((sourceOutFrame - sourceInFrame) / rate)); }
   return {
-    ...(r as Partial<Clip>),
+    ...(r as Partial<Clip>), renderTrackIds:undefined,
     id: string(r.id, 'clip-' + Math.random().toString(36).slice(2)),
     track, trackId, title: string(r.title, 'Clip'),
     startFrame, durationFrames, sourceInFrame, sourceOutFrame, sourceDurationFrames, rate,
+    ...(r.compound&&depth<8&&Array.isArray(r.compound.children)?{compound:{children:r.compound.children.map((child:unknown)=>normalizeTimelineClip(child,fps,tracks,undefined,depth+1))}}:{compound:undefined}),
     start: frameToSeconds(startFrame, fps), duration: frameToSeconds(durationFrames, fps),
     sourceOffset: frameToSeconds(sourceInFrame, fps), sourceDuration: frameToSeconds(sourceDurationFrames, fps),
     color: string(r.color, track === 'audio' ? '#3A4A66' : track === 'text' ? '#7A4E38' : track === 'video' ? '#3E4A5A' : track === 'graphic' ? '#5A4A3A' : '#3F5A4C'),

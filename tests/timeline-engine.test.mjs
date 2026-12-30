@@ -127,3 +127,22 @@ test('grouped clips move together across tracks, respect locks, delete and undo 
  const ungrouped=cmd(h.present,{type:'ungroupClips',clipId:'b'});
  assert.deepEqual(ungrouped.clips.map(c=>c.groupId),[undefined,undefined]);
 });
+
+test('nested clips keep source ranges, render leaves after moving and trimming, and unnest undoably',async()=>{
+ const {flattenCompoundClips,stripBlobUrls}=await import('../src/timeline/compound.ts');
+ let s=migrateTimeline([{id:'video',title:'V',track:'video',start:2,duration:4,sourceOffset:1,sourceDuration:8,src:'blob:test',mediaKey:'v'},{id:'audio',title:'A',track:'audio',start:3,duration:2,src:'a.wav'}]);
+ s=cmd(s,{type:'nestClips',clipIds:['video','audio'],clipId:'nest',title:'Nested'});
+ assert.equal(s.clips.length,1);assert.equal(s.clips[0].compound.children.length,2);
+ let flat=flattenCompoundClips(s.clips,s.fps);
+ assert.deepEqual(flat.map(c=>[c.start,c.duration,c.sourceOffset]),[[2,4,1],[3,2,0]]);
+ s=cmd(s,{type:'moveClip',clipId:'nest',toFrame:120,snap:false});
+ s=cmd(s,{type:'trimClip',clipId:'nest',edge:'start',toFrame:150,snap:false});
+ flat=flattenCompoundClips(s.clips,s.fps);
+ assert.deepEqual(flat.map(c=>[c.start,c.duration,c.sourceOffset]),[[5,3,2],[5,2,0]]);
+ const saved=migrateTimeline(JSON.parse(JSON.stringify({...s,clips:stripBlobUrls(s.clips)})));
+ assert.equal(saved.clips[0].compound.children[0].src,undefined);
+ assert.equal(saved.clips[0].compound.children[0].mediaKey,'v');
+ let h=createTimelineHistory(s);h=timelineHistoryReducer(h,{type:'command',command:{type:'unnestClip',clipId:'nest'}});
+ assert.deepEqual(h.present.clips.map(c=>[c.start,c.duration,c.sourceOffset]),flat.map(c=>[c.start,c.duration,c.sourceOffset]));
+ h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.clips[0].compound.children.length,2);
+});

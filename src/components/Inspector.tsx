@@ -145,9 +145,10 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
 
   return (
     <aside className="flex w-full min-w-0 flex-col bg-panel text-ink-primary">
-      <Header subtitle={`${selected.track} clip`} />
+      <Header subtitle={selected.compound?'Compound clip':`${selected.track} clip`} />
 
       <div className="space-y-3 px-3 py-3">
+        {selected.compound&&<p className="rounded border border-border-subtle p-2 text-xs">{selected.compound.children.length} nested clips. Edit individually with Unnest on the timeline.</p>}
         {missingMedia&&<label className="block rounded border border-amber-500 p-2 text-xs">Media missing — relink original file<input aria-label="Relink media" type="file" className="mt-2 w-full" accept={selected.mediaKind==='image'?'image/*':selected.mediaKind==='audio'?'audio/*':'video/*'} onChange={e=>{const f=e.target.files?.[0];if(f)onRelink?.(f);e.target.value=''}}/></label>}
 
         <section>
@@ -196,7 +197,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           <PropertyRow label="Audio bus"><select aria-label="Audio bus" className="field" value={selected.audioRole??''} onChange={e=>onUpdate?.({audioRole:e.target.value as Clip['audioRole']||undefined})}><option value="">Original</option><option value="music">Music</option><option value="sfx">SFX</option></select></PropertyRow>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.muted} onChange={e=>onUpdate?.({muted:e.target.checked})}/>Mute clip</label>
         </section>}
-        {selected.track==='text'&&<section className="space-y-2 border-t border-border-subtle pt-3">
+        {selected.track==='text'&&!selected.compound&&<section className="space-y-2 border-t border-border-subtle pt-3">
           <label className="label block">Text<textarea aria-label="Edit clip text" className="field" rows={3} value={selected.text??''} onChange={e=>onUpdate?.({text:e.target.value,title:e.target.value||'Text'})}/></label>
           <PropertyRow label="Text size"><input className="field" aria-label="Text clip size" type="number" min={12} max={160} value={selected.textSize??64} onChange={e=>onUpdate?.({textSize:Math.max(12,Math.min(160,+e.target.value))})}/></PropertyRow>
           <PropertyRow label="Font"><select className="field" aria-label="Text clip font" value={selected.textFont??'Hind Siliguri'} onChange={e=>onUpdate?.({textFont:e.target.value as Clip['textFont']})}><option>Hind Siliguri</option><option>Inter</option></select></PropertyRow>

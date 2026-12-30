@@ -1,3 +1,4 @@
+import {expandCompound,nestedTrackIds} from './compound.ts';
 import type { Clip, TrackKind } from '../types.ts';
 import { secondsToFrame, frameToSeconds, normalizeTimelineClip, type TimelineClip, type TimelineMarker, type TimelineMedia, type TimelineState, type TimelineTrack } from './schema.ts';
 
@@ -12,6 +13,8 @@ export type TimelineCommand =
   | { type: 'deleteClip'; clipId: string }
   | { type: 'groupClips'; clipIds: string[]; groupId: string }
   | { type: 'ungroupClips'; clipId: string }
+  | { type: 'nestClips'; clipIds: string[]; clipId: string; title: string }
+  | { type: 'unnestClip'; clipId: string }
   | { type: 'rippleDelete'; clipId: string; scope?: 'track' | 'all' }
   | { type: 'addMarker'; marker: TimelineMarker }
   | { type: 'deleteMarker'; markerId: string }
@@ -25,7 +28,7 @@ const frame = (n: number) => Math.max(0, Math.round(Number.isFinite(n) ? n : 0))
 const end = (c: TimelineClip) => c.startFrame + c.durationFrames;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const trackFor = (s: TimelineState, id: string) => s.tracks.find(t => t.id === id);
-const unlocked = (s: TimelineState, c: TimelineClip) => trackFor(s, c.trackId)?.locked === false;
+const unlocked = (s: TimelineState, c: TimelineClip) => nestedTrackIds(c).every(id=>trackFor(s,id)?.locked===false);
 const groupMembers = (s:TimelineState,c:TimelineClip) => c.groupId ? s.clips.filter(x=>x.groupId===c.groupId) : [c];
 const withClip = (c: TimelineClip, patch: Partial<TimelineClip>, fps: number): TimelineClip => {
   const n = { ...c, ...patch };
@@ -59,8 +62,8 @@ function replaceClips(state: TimelineState, clips: Clip[]): TimelineState {
   }, state.fps, state.tracks, old.get(c.id)));
   // The legacy bridge may not edit, move, add or remove clips on a locked track.
   const locked = new Set(state.tracks.filter(t => t.locked).map(t => t.id));
-  const before = state.clips.filter(c => locked.has(c.trackId));
-  const after = next.filter(c => locked.has(c.trackId));
+  const before = state.clips.filter(c => nestedTrackIds(c).some(id=>locked.has(id)));
+  const after = next.filter(c => nestedTrackIds(c).some(id=>locked.has(id)));
   if (!same(before, after)) return state;
   if (next.some(c => !state.tracks.some(t => t.id === c.trackId))) return state;
   return same(state.clips, next) ? state : { ...state, clips: next };
@@ -88,7 +91,7 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
       return same(old, next) ? state : { ...state, tracks: state.tracks.map(t => t.id === old.id ? next : t) };
     }
     case 'removeTrack': {
-      if (!trackFor(state, command.trackId) || trackFor(state, command.trackId)?.locked || state.tracks.filter(t=>t.kind===trackFor(state,command.trackId)?.kind).length<=1 || state.clips.some(c => c.trackId === command.trackId)) return state;
+      if (!trackFor(state, command.trackId) || trackFor(state, command.trackId)?.locked || state.tracks.filter(t=>t.kind===trackFor(state,command.trackId)?.kind).length<=1 || state.clips.some(c => nestedTrackIds(c).includes(command.trackId))) return state;
       return { ...state, tracks: state.tracks.filter(t => t.id !== command.trackId) };
     }
     case 'addClip': {
@@ -160,6 +163,26 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
       const members=groupMembers(state,c);
       if(members.some(x=>!unlocked(state,x)))return state;
       return {...state,clips:state.clips.map(x=>x.groupId===c.groupId?{...x,groupId:undefined}:x)};
+    }
+    case 'nestClips': {
+      const ids=new Set(command.clipIds);
+      const children=state.clips.filter(c=>ids.has(c.id));
+      if(children.length!==ids.size||children.length<2||state.clips.some(c=>c.id===command.clipId)||children.some(c=>!unlocked(state,c)))return state;
+      // Keep grouping atomic: never pull only part of a group into a compound.
+      if(children.some(c=>groupMembers(state,c).some(x=>!ids.has(x.id))))return state;
+      const first=Math.min(...children.map(c=>c.startFrame)),duration=Math.max(...children.map(end))-first;
+      const target=children.find(c=>c.track==='video')??children[0];
+      const compound=normalizeTimelineClip({id:command.clipId,title:command.title||'Compound clip',track:target.track,trackId:target.trackId,color:'#68558d',
+        startFrame:first,durationFrames:duration,sourceDurationFrames:duration,sourceInFrame:0,rate:1,compound:{children:children.map(c=>withClip(c,{startFrame:c.startFrame-first,groupId:undefined},state.fps))}},state.fps,state.tracks);
+      const insert=state.clips.findIndex(c=>ids.has(c.id));
+      return {...state,clips:state.clips.flatMap((c,i)=>i===insert?[compound]:ids.has(c.id)?[]:[c])};
+    }
+    case 'unnestClip': {
+      const clip=state.clips.find(c=>c.id===command.clipId);
+      if(!clip?.compound||!unlocked(state,clip)||clip.groupId)return state;
+      const expanded=expandCompound(clip,state.fps);
+      if(expanded.some(c=>state.clips.some(x=>x.id===c.id&&x.id!==clip.id)))return state;
+      return {...state,clips:state.clips.flatMap(c=>c.id===clip.id?expanded:[c])};
     }
     case 'rippleDelete': {
       const c = state.clips.find(x => x.id === command.clipId);

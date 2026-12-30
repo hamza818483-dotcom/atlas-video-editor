@@ -14,11 +14,12 @@ export function maxDuration(clip:Clip) {
 }
 // Track state is evaluated once per composition frame and shared by preview/export.
 export function trackChannels(clip:Clip,tracks?:readonly TimelineTrack[]){
-  const track=tracks?.find(t=>t.id===clip.trackId);
+  const ids=clip.renderTrackIds??(clip.trackId?[clip.trackId]:[]);
+  const matching=tracks?.filter(t=>ids.includes(t.id))??[];
   const solo=!!tracks?.some(t=>t.solo);
-  const allowed=!solo||!!track?.solo;
+  const allowed=!solo||matching.some(t=>t.solo);
   const kind=kindOf(clip);
-  return {visual:allowed&&!track?.hidden&&kind!=='audio',audio:allowed&&!track?.muted&&!clip.muted&&kind!=='image'&&clip.track!=='text'&&(clip.volume??1)>0};
+  return {visual:allowed&&!matching.some(t=>t.hidden)&&kind!=='audio',audio:allowed&&!matching.some(t=>t.muted)&&!clip.muted&&kind!=='image'&&clip.track!=='text'&&(clip.volume??1)>0};
 }
 export function compositionHasSource(clip:Clip,tracks?:readonly TimelineTrack[]){
   const channels=trackChannels(clip,tracks);return channels.visual||channels.audio;

@@ -12,3 +12,13 @@ This change reconnects the existing editor UI to real imported media. It also re
 ## Checks
 
 Run `npm run build`, `node --test tests/*.test.mjs`, and Python Playwright tests `tests/timeline.browser.py`, `tests/workspace.browser.py`, `tests/composition.browser.py` (CHROMIUM_PATH optional; last test also requires ffmpeg/ffprobe). The composition test generates its own colored video and test tone, verifies timeline source mapping and recovery, downloads actual muxed output and decodes it to verify color and audio.
+
+## Integrated frame-based timeline (schema v2)
+
+The editor merges the previous timeline branch with the more recent main renderer and inspector. Existing seconds-based clip API calls remain supported; timeline commands use integer frames (default 30 fps). The seconds-based bridge re-derives frame fields when legacy clients copy or cut clips. Undo/redo retains the current playhead/zoom. Media is still stored locally in the existing asset database; the timeline project's frame data is also checkpointed in IndexedDB.
+
+Track controls: L = lock edits, M = mute audio, H = hide visual/text, S = solo. Multiple solo tracks can be active. Hide does not mute audio; mute does not hide video. The shared composition evaluator honors the flags in preview and export, including on children of compounds.
+
+Choose **Multi select**, click clips, then **Group** or **Nest**. Groups move together horizontally and delete together (all members must be unlocked); individual trims and splits remain available. Ungroup before ripple deletion if its affected range includes a group. Compound clips contain child tracks and relative clip positions; moving/trimming/splitting the parent changes the visible window non-destructively. **Unnest** expands the visible child intervals back to timeline rows, and can itself be undone. Child clips and media references persist on reload. Compound editing currently uses unnest/re-nest, not a dedicated nested-sequence editor. Compound parents are 1x speed, and track flags affect their descendants. Nesting can change layer ordering relative to unrelated overlapping clips; use Undo if the composition differs. Container transforms, time remapping, effects and independent track layouts are not implemented on compound parents.
+
+Run `npm test` (Node 22+) and `npm run build`. CI also runs real generated-media export and responsive desktop/mobile browser tests. No change to MP4 hardware availability or MediaRecorder realtime timing guarantees.

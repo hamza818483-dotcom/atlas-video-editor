@@ -13,7 +13,7 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
   const canvasRef=useRef<HTMLCanvasElement>(null),abortRef=useRef<AbortController|null>(null),resultRef=useRef(''),mounted=useRef(true);
   const width=ratio==='16:9'?Math.round(resolution*16/9/2)*2:resolution;
   const height=ratio==='9:16'?Math.round(resolution*16/9/2)*2:resolution;
-  const duration=timelineEnd(composition.clips),mime=mimeFor(format);
+  const duration=Math.max(composition.duration,timelineEnd(composition.clips)),mime=mimeFor(format);
   const enabled=composition.clips.filter(c=>compositionHasSource(c,composition.tracks));
   const missing=enabled.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
   const hasContent=enabled.some(c=>c.src||c.text||c.hero);

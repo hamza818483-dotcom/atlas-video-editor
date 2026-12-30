@@ -23,6 +23,7 @@ import {makeAsset,probeMedia,storeAsset,restoreAsset,type MediaAsset} from './li
 import {readCompositionView,type CompositionView,type Composition} from './lib/timelineRenderer';
 import {splitTargets} from './lib/clipHistory';
 import {frameToSeconds,makeTimelineId,migrateTimeline,secondsToFrame} from './timeline/schema';
+import {flattenCompoundClips,walkLeafClips,stripBlobUrls,nestedTrackIds} from './timeline/compound';
 import {getMediaBlob,loadTimelineProject,saveTimelineProject} from './timeline/persistence';
 import {useTimelineAutosave,useTimelineEngine} from './timeline/useTimelineEngine';
 
@@ -73,13 +74,15 @@ export default function App(){
  useEffect(()=>{let active=true;const epoch=projectLoadEpoch.current;void loadTimelineProject(projectId).then(record=>{if(active&&epoch===projectLoadEpoch.current&&!projectFromUrl()&&record&&record.updatedAt>Number(savedSession.savedAt||0)){resetTimeline(record.state);fpsRef.current=record.state.fps;setTime(frameToSeconds(record.state.playheadFrame,record.state.fps))}}).catch(()=>{}).finally(()=>{if(active)setHydrated(true)});return()=>{active=false}},[projectId,resetTimeline,setTime]);
  useTimelineAutosave(projectId,timeline,hydrated,()=>setApiStatus('Timeline autosave unavailable'));
  useEffect(()=>timelineCommand({type:'seek',frame:secondsToFrame(time,timeline.fps)}),[time,timeline.fps,timelineCommand]);
- const realMode=clips.length===0||clips.some(c=>c.src||c.mediaKey||c.mediaId||c.text||c.hero)||!clips.some(c=>c.id==='c1'&&c.title==='Speaker main');
+ const realMode=clips.length===0||clips.some(c=>c.src||c.mediaKey||c.mediaId||c.compound||c.text||c.hero)||!clips.some(c=>c.id==='c1'&&c.title==='Speaker main');
  const duration=realMode?Math.max(.1,timelineEnd(clips)):Math.max(demoDuration,timelineEnd(clips));
- const resolvedClips=useMemo(()=>clips.map(c=>c.mediaKey||c.mediaId?{...c,src:assets.find(a=>a.id===(c.mediaKey||c.mediaId))?.url||(c.src&&ownedUrls.current.has(c.src)?c.src:undefined)}:c),[clips,assets]);
- const composition:Composition=useMemo(()=>({clips:resolvedClips,tracks:timeline.tracks,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[resolvedClips,timeline.tracks,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
+ const resolveMedia=useCallback((c:Clip)=>c.mediaKey||c.mediaId?{...c,src:assets.find(a=>a.id===(c.mediaKey||c.mediaId))?.url||(c.src&&ownedUrls.current.has(c.src)?c.src:undefined)}:c,[assets]);
+ const resolvedClips=useMemo(()=>clips.map(resolveMedia),[clips,resolveMedia]);
+ const renderedClips=useMemo(()=>flattenCompoundClips(clips,timeline.fps).map(resolveMedia),[clips,timeline.fps,resolveMedia]);
+ const composition:Composition=useMemo(()=>({clips:renderedClips,tracks:timeline.tracks,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[renderedClips,timeline.tracks,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
  useEffect(()=>{setTime(t=>Math.min(t,duration))},[duration]);
  // Media URLs are owned by the app rather than a transient panel. Undo and tab navigation stay valid.
- useEffect(()=>{const needed=clips.map(c=>c.mediaKey||c.mediaId).filter((id):id is string=>!!id);
+ useEffect(()=>{const needed=walkLeafClips(clips).map(c=>c.mediaKey||c.mediaId).filter((id):id is string=>!!id);
    for(const id of needed){if(assets.some(a=>a.id===id)||pendingAssets.current.has(id))continue;pendingAssets.current.add(id);
     void restoreAsset(id).then(async a=>{if(a)return a;const blob=await getMediaBlob(id);if(!blob)return null;const file=blob instanceof File?blob:new File([blob],id,{type:blob.type});const asset=await makeAsset(file);return {...asset,id}}).then(a=>{if(a){ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===id)?prev:[...prev,a]);if(id===cueSource&&a.file)setVideoFile(a.file)}}).catch(()=>{});}
  },[clips,assets]);
@@ -95,7 +98,7 @@ export default function App(){
  const project:Project=useMemo(()=>({schemaVersion:2,timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume,duckMusic}),[timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume,duckMusic]);
  const stateRef=useRef({project,tab,time,playing,duration});stateRef.current={project,tab,time,playing,duration};
  // Persist session (debounced + pagehide) so refresh restores same view/tab/step/project.
- useEffect(()=>{const write=()=>{try{const cleanClips=project.clips.map(c=>c.src&&c.src.startsWith('blob:')?{...c,src:undefined}:c);const cleanProject={...project,clips:cleanClips,timeline:{...timeline,clips:cleanClips}};
+ useEffect(()=>{const write=()=>{try{const cleanClips=stripBlobUrls(project.clips);const cleanProject={...project,clips:cleanClips,timeline:{...timeline,clips:cleanClips}};
    let cueJson='[]';try{cueJson=JSON.stringify(cues)}catch{}
    localStorage.setItem(SESSION_KEY,JSON.stringify({view,tab,projectId,project:cleanProject,time,duration,selectedId,cueSource,cues:cueJson.length<400000?cues:[],appliedSkills,savedAt:Date.now()}))}catch{}};
   const t=setTimeout(write,250);window.addEventListener('pagehide',write);
@@ -155,9 +158,10 @@ export default function App(){
   if(related.some(c=>a.kind!=='image'&&((c.sourceOffset??0)+c.duration*(c.rate??1)>a.duration+.01))){URL.revokeObjectURL(a.url);throw new Error('Source is too short for existing edits')}
   registerAssets([a]);setClips(prev=>prev.map(c=>(c.mediaKey||c.mediaId)===oldKey?{...c,src:a.url,mediaKey:a.id,mediaId:undefined,sourceDurationFrames:undefined,sourceDuration:a.kind==='image'?undefined:a.duration}:c));if(cueSource===oldKey)setCueSource(a.id);setApiStatus('Media relinked')
  }catch(e){setApiStatus(String(e))}};
- const updateSelected=(patch:Partial<Clip>)=>{if(!selected)return;setClips(prev=>prev.map(c=>{if(c.id!==selected.id)return c;const updated={...c,...patch};if(patch.rate!==undefined){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
+ const updateSelected=(patch:Partial<Clip>)=>{if(!selected)return;setClips(prev=>prev.map(c=>{if(c.id!==selected.id)return c;const updated={...c,...patch};if(patch.rate!==undefined&&!c.compound){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
  const addSoundEffect=async(id:string)=>{try{const a=await makeAsset(createSfxFile(id));registerAssets([a]);addClip({title:id,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',duration:a.duration,sourceDuration:a.duration,start:time,audioRole:'sfx',volume:1});setApiStatus('Sound effect added')}catch(e){setApiStatus(String(e))}};
  const applyCuts=(segments:KeepSegment[],file:File)=>{if(file!==videoFile||!cueSource)return false;
+   if(clips.some(c=>c.compound&&walkLeafClips([c]).some(x=>x.mediaKey===cueSource))){setApiStatus('Unnest the source before silence cutting');return false}
    if(clips.some(c=>c.mediaKey===cueSource&&timeline.tracks.find(t=>t.id===c.trackId)?.locked)){setApiStatus('Unlock source track before cutting');return false}
    const next=applySilenceCuts(clips,cueSource,segments,newClipId);if(!next){setApiStatus('Use one intact source clip before applying silence cuts');return false}
    setPlaying(false);setClips(next);setTime(0);setApiStatus('Silence cuts applied — Undo to restore');return true};

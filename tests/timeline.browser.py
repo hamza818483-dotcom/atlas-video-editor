@@ -51,6 +51,14 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Ungroup',exact=True).click()
  page.wait_for_function('ATLAS_EDITOR.getProject().clips.every(c=>!c.groupId)')
  print('PASS cross-track group move, lock, undo, reload and ungroup')
+ page.get_by_role('button',name='Multi select',exact=True).click()
+ # The active selection is preselected. Select the other clip.
+ page.locator('[data-clip-id="ga"]').click(position={'x':20,'y':18})
+ page.get_by_role('button',name='Nest (2)',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===1 && ATLAS_EDITOR.getTimeline().clips[0].compound.children.length===2')
+ page.get_by_role('button',name='Unnest',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===2')
+ print('PASS compound creation UI and unnest')
  assert not errors,errors
  print('PASS desktop selection, split, undo/redo, drag, trim, duplicate/delete, project reset, empty reload')
  mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
