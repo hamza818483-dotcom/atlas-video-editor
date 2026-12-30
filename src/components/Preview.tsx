@@ -306,7 +306,7 @@ export default function Preview({
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Frame size and zoom ফ্রেম ও জুম">
+      <div className="preview-controls mb-2 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Frame size and zoom ফ্রেম ও জুম">
         <span className="text-[11px] font-extrabold text-gray-500">ফ্রেম</span>
         {([['small','ছোট'],['medium','মাঝারি'],['large','বড়'],['full','Full']] as const).map(([id,label])=>(
           <button key={id} type="button" onClick={()=>setFrame(id)} aria-pressed={frame===id}

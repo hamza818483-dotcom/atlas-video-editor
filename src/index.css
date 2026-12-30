@@ -227,3 +227,17 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
 
 /* Frame resize/zoom (2026-12-30): inline width wins, fullscreen still full. */
 .preview-stage{transition:width .25s ease}
+
+/* Preview always visible (2026-12-30 phone bug): sticky top, height-capped stage,
+   compact controls, transport inside panel. Tools scroll below, video never off-screen. */
+.preview-controls{scrollbar-width:none}.preview-controls::-webkit-scrollbar{display:none}
+.preview-controls>*{flex:0 0 auto}
+.mode-mobile .editor-main{position:sticky!important;top:52px;z-index:40;background:var(--bg)}
+.mode-mobile .preview-panel{max-height:calc(100dvh - 52px);overflow:hidden;display:flex;flex-direction:column}
+.mode-mobile .preview-stage{width:min(100%,calc(54dvh*.5625))!important}
+.mode-mobile .preview-panel figure{min-width:0}
+.mode-mobile .preview-transport{flex:0 0 auto}
+@media(min-width:1024px){
+ .mode-desktop .preview-stage{width:min(100%,calc((100dvh - 560px)*.5625))!important;min-width:min(100%,200px)}
+ .mode-desktop .editor-main{overflow:hidden}
+}
