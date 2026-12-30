@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Clip, TrackKind } from '../types';
+import { MIN_SPLIT_DURATION } from '../lib/clipHistory';
 
 interface TimelineProps {
   clips: Clip[];
@@ -7,6 +8,15 @@ interface TimelineProps {
   time: number;
   setTime: React.Dispatch<React.SetStateAction<number>>;
   duration: number;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onSplit: () => void;
+  canSplit: boolean;
+  onDelete: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 const TRACKS: { kind: TrackKind; label: string }[] = [
@@ -19,7 +29,7 @@ const TRACKS: { kind: TrackKind; label: string }[] = [
 
 const LABEL_W = 88;
 const TRACK_COLORS: Record<TrackKind,string> = {video:'#3E4A5A',stock:'#3F5A4C',graphic:'#5A4A3A',text:'#7A4E38',audio:'#3A4A66'};
-const MIN_CLIP = 0.2;
+const MIN_CLIP = MIN_SPLIT_DURATION;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (v: number) => Math.round(v * 10) / 10;
@@ -32,15 +42,16 @@ function fmt(t: number): string {
 
 interface DragState {
   id: string;
+  pointerId: number;
   mode: 'move' | 'trim';
   startX: number;
   origStart: number;
   origDuration: number;
 }
 
-export default function Timeline({ clips, setClips, time, setTime, duration }: TimelineProps) {
+export default function Timeline({ clips, setClips, time, setTime, duration, selectedId, onSelect, onSplit, canSplit, onDelete, onUndo, onRedo, canUndo, canRedo }: TimelineProps) {
   const [pxPerSec, setPxPerSec] = useState(56);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{id: string; start: number; duration: number} | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -51,9 +62,6 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
 
   const width = Math.ceil(total * pxPerSec);
   const selected = clips.find((c) => c.id === selectedId) ?? null;
-  const canSplit = clips.some(
-    (c) => time > c.start + 0.05 && time < c.start + c.duration - 0.05,
-  );
 
   const tickStep = pxPerSec >= 90 ? 1 : pxPerSec >= 45 ? 2 : 5;
   const ticks = useMemo(() => {
@@ -63,70 +71,51 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
   }, [total, tickStep]);
 
   function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim') {
+    if (!e.isPrimary || e.button !== 0 || dragRef.current) return;
     e.preventDefault();
     e.stopPropagation();
-    setSelectedId(clip.id);
+    onSelect(clip.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
-      id: clip.id,
-      mode,
-      startX: e.clientX,
-      origStart: clip.start,
-      origDuration: clip.duration,
+      id: clip.id, pointerId: e.pointerId, mode, startX: e.clientX,
+      origStart: clip.start, origDuration: clip.duration,
     };
+  }
 
-    const onMove = (ev: PointerEvent) => {
-      const d = dragRef.current;
-      if (!d) return;
-      const dt = (ev.clientX - d.startX) / pxPerSec;
-      setClips((prev) =>
-        prev.map((c) => {
-          if (c.id !== d.id) return c;
-          if (d.mode === 'move') {
-            return { ...c, start: snap(clamp(d.origStart + dt, 0, Math.max(0, total - c.duration))) };
-          }
-          return { ...c, duration: snap(clamp(d.origDuration + dt, MIN_CLIP, total - c.start)) };
-        }),
-      );
-    };
-    const onUp = () => {
-      dragRef.current = null;
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+  function dragPosition(e: React.PointerEvent) {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return null;
+    const dx = e.clientX - d.startX;
+    const dt = dx / pxPerSec;
+    if (Math.abs(dx) < 2) return {id: d.id, start: d.origStart, duration: d.origDuration};
+    return d.mode === 'move'
+      ? {id: d.id, start: clamp(snap(d.origStart + dt), 0, Math.max(0, total - d.origDuration)), duration: d.origDuration}
+      : {id: d.id, start: d.origStart, duration: clamp(snap(d.origDuration + dt), Math.min(MIN_CLIP, d.origDuration), total - d.origStart)};
+  }
+
+  function updateDrag(e: React.PointerEvent) {
+    const next = dragPosition(e);
+    if (next) setDraft(next);
+  }
+
+  function finishDrag(e: React.PointerEvent) {
+    const next = dragPosition(e);
+    if (!next) return;
+    dragRef.current = null;
+    setDraft(null);
+    // One undoable change per completed gesture, regardless of pointermove count.
+    setClips(prev => prev.map(clip => clip.id !== next.id ? clip : {...clip, start: next.start, duration: next.duration}));
+  }
+
+  function cancelDrag(e: React.PointerEvent) {
+    if (dragRef.current?.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDraft(null);
   }
 
   function seekFromEvent(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     setTime(snap(clamp((e.clientX - rect.left) / pxPerSec, 0, total)));
-  }
-
-  function splitAtPlayhead() {
-    const crossing = (c: Clip) => time > c.start + 0.05 && time < c.start + c.duration - 0.05;
-    const targetIds = new Set(
-      (selected && crossing(selected) ? [selected] : clips.filter(crossing)).map((c) => c.id),
-    );
-    if (targetIds.size === 0) return;
-    setClips((prev) =>
-      prev.flatMap((c) => {
-        if (!targetIds.has(c.id)) return [c];
-        const left: Clip = { ...c, duration: snap(time - c.start) };
-        const right: Clip = {
-          ...c,
-          id: `${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          start: snap(time),
-          duration: snap(c.start + c.duration - time),
-        };
-        return [left, right];
-      }),
-    );
-  }
-
-  function deleteSelected() {
-    if (!selectedId) return;
-    setClips((prev) => prev.filter((c) => c.id !== selectedId));
-    setSelectedId(null);
   }
 
   return (
@@ -137,9 +126,11 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
         <span className="rounded bg-neutral-100 px-2 py-0.5 font-mono text-xs text-neutral-700">
           {fmt(time)} / {fmt(total)}
         </span>
+        <button type="button" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/Cmd+Z)" className="btn2 disabled:opacity-40 disabled:cursor-not-allowed">Undo</button>
+        <button type="button" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" className="btn2 disabled:opacity-40 disabled:cursor-not-allowed">Redo</button>
         <button
           type="button"
-          onClick={splitAtPlayhead}
+          onClick={onSplit}
           disabled={!canSplit}
           className="h-8 rounded-md border border-neutral-300 bg-white px-2.5 text-xs dark:border-[#26282E] dark:bg-[#181A1F] dark:text-neutral-200 dark:hover:bg-[#20222A] font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
           title="Split clip(s) at the playhead"
@@ -148,7 +139,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
         </button>
         <button
           type="button"
-          onClick={deleteSelected}
+          onClick={onDelete}
           disabled={!selected}
           className="h-8 rounded-md border border-neutral-300 bg-white px-2.5 text-xs dark:border-[#26282E] dark:bg-[#181A1F] dark:text-neutral-200 dark:hover:bg-[#20222A] font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -221,7 +212,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
                 style={{ width }}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) {
-                    setSelectedId(null);
+                    onSelect(null);
                     seekFromEvent(e);
                   }
                 }}
@@ -238,19 +229,29 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
                   .filter((c) => c.track === kind)
                   .map((clip) => {
                     const isSelected = clip.id === selectedId;
+                    const shown = draft?.id === clip.id ? draft : clip;
                     return (
                       <div
                         key={clip.id}
                         onPointerDown={(e) => startDrag(e, clip, 'move')}
-                        onClick={() => setSelectedId(clip.id)}
+                        data-clip-id={clip.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={clip.title}
+                        aria-pressed={isSelected}
+                        onKeyDown={e => {if(e.key === 'Enter' || e.code === 'Space'){e.preventDefault();e.stopPropagation();onSelect(clip.id)}}}
+                        onPointerMove={updateDrag}
+                        onPointerUp={finishDrag}
+                        onPointerCancel={cancelDrag}
+                        onLostPointerCapture={cancelDrag}
                         className={`absolute top-1 flex h-10 cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 select-none active:cursor-grabbing ${
                           isSelected
                             ? 'border-[#FF8A50] ring-1 ring-[#FF8A50]'
                             : 'border-black/25 hover:border-white/40'
                         }`}
                         style={{
-                          left: clip.start * pxPerSec,
-                          width: Math.max(14, clip.duration * pxPerSec),
+                          left: shown.start * pxPerSec,
+                          width: Math.max(14, shown.duration * pxPerSec),
                           backgroundColor: TRACK_COLORS[clip.track] || clip.color || '#3E4A5A',
                         }}
                         title={`${clip.title} — drag to move, drag right edge to trim`}
@@ -259,7 +260,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
                           {clip.title}
                         </span>
                         <span className="pointer-events-none ml-1 shrink-0 text-[10px] text-white/55">
-                          {clip.duration.toFixed(1)}s
+                          {shown.duration.toFixed(1)}s
                         </span>
                         {/* Trim handle (right edge) */}
                         <div
