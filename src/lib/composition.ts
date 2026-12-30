@@ -19,7 +19,7 @@ export function trackChannels(clip:Clip,tracks?:readonly TimelineTrack[]){
   const solo=!!tracks?.some(t=>t.solo);
   const allowed=!solo||matching.some(t=>t.solo);
   const kind=kindOf(clip);
-  return {visual:allowed&&!matching.some(t=>t.hidden)&&kind!=='audio',audio:allowed&&!matching.some(t=>t.muted)&&!clip.muted&&kind!=='image'&&clip.track!=='text'&&(clip.volume??1)>0};
+  return {visual:allowed&&!matching.some(t=>t.hidden)&&kind!=='audio',audio:allowed&&!matching.some(t=>t.muted)&&!clip.muted&&kind!=='image'&&clip.track!=='text'&&((clip.volume??1)>0||!!clip.audioStyle?.keyframes?.some(k=>k.volume>0))};
 }
 export function compositionHasSource(clip:Clip,tracks?:readonly TimelineTrack[]){
   const channels=trackChannels(clip,tracks);return channels.visual||channels.audio;

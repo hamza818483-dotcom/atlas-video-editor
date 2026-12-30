@@ -1,3 +1,4 @@
+import {normalizeAudioStyle} from '../lib/audioStyle.ts';
 import type { Clip, TrackKind } from '../types.ts';
 
 export const TIMELINE_SCHEMA_VERSION = 2 as const;
@@ -104,6 +105,7 @@ export function normalizeTimelineClip(raw: unknown, fps: number, tracks: Timelin
   if (sourceOutFrame > sourceDurationFrames) { sourceOutFrame = sourceDurationFrames; durationFrames = Math.max(1, Math.floor((sourceOutFrame - sourceInFrame) / rate)); }
   return {
     ...(r as Partial<Clip>), renderTrackIds:undefined,
+    ...(r.audioStyle?{audioStyle:normalizeAudioStyle(r.audioStyle)}:{}),
     id: string(r.id, 'clip-' + Math.random().toString(36).slice(2)),
     track, trackId, title: string(r.title, 'Clip'),
     startFrame, durationFrames, sourceInFrame, sourceOutFrame, sourceDurationFrames, rate,

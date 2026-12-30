@@ -1,3 +1,4 @@
+import {audioAt} from './audioStyle.ts';
 import type {Clip,ClipTransform,TransformKeyframe,VisualEffect,KeyframeEasing} from '../types';
 import {sourceTime} from './composition.ts';
 
@@ -52,5 +53,5 @@ export function writeKeyframe(clip:Clip,time:number,patch:Partial<ClipTransform>
 }
 export function audioLevel(clip:Clip,time:number,master=1){
  const elapsed=Math.max(0,time-clip.start),remaining=Math.max(0,clip.start+clip.duration-time);
- return Math.min(1,Math.max(0,(clip.volume??1)*master*(clip.fadeIn?Math.min(1,elapsed/clip.fadeIn):1)*(clip.fadeOut?Math.min(1,remaining/clip.fadeOut):1)));
+ return Math.min(1,Math.max(0,audioAt(clip,time).volume*master*(clip.fadeIn?Math.min(1,elapsed/clip.fadeIn):1)*(clip.fadeOut?Math.min(1,remaining/clip.fadeOut):1)));
 }

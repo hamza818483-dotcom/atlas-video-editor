@@ -176,12 +176,15 @@ export default function Preview({
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas||!composition)return;
     const renderer=new TimelineRenderer(canvas);rendererRef.current=renderer;
+    // Resume Web Audio from a real gesture (also covers keyboard playback).
+    const unlock=()=>{if(latest.current.composition?.clips.some(c=>c.src&&kindOf(c)!=='image'))void renderer.enablePreviewAudio().catch(()=>{})};
+    window.addEventListener('pointerdown',unlock,{capture:true});window.addEventListener('keydown',unlock,{capture:true});
     let raf=0,last=0,lastComp:Composition|undefined;
     const tick=(now:number)=>{const state=latest.current;if(state.composition){
       if(lastComp!==state.composition){renderer.reconcile(state.composition.clips);lastComp=state.composition}
       if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);syncRegion();setMediaIssue(renderer.issue(state.composition,state.time));last=now}
     }raf=requestAnimationFrame(tick)};
-    raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);renderer.dispose();rendererRef.current=null;setMediaIssue('')}
+    raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);window.removeEventListener('pointerdown',unlock,true);window.removeEventListener('keydown',unlock,true);renderer.dispose();rendererRef.current=null;setMediaIssue('')}
   },[!!composition]);
   useEffect(()=>{if(previewComposition){rendererRef.current?.render(previewComposition,safeTime,playing);syncRegion();if(!playing)rendererRef.current?.pause()}},[previewComposition,safeTime,playing,selectedClip?.id]);
   const syncRaw=()=>{
@@ -204,6 +207,7 @@ export default function Preview({
   const togglePlaying = () => {
     if (dragRef.current?.moved) { dragRef.current = null; return; }
     if (!playing && safeDuration > 0 && safeTime >= safeDuration) setTime(0);
+    if(!playing)void rendererRef.current?.enablePreviewAudio().catch(()=>{});
     setPlaying(!playing);
   };
 

@@ -1,3 +1,4 @@
+import {ClipAudioGraph} from './clipAudioGraph';
 import {needsPixelEffects,processPixelEffects} from './pixelEffects';
 import {normalizeLayerStyle,hasLayerProcessing,processLayerPixels} from './layerStyle';
 import type {Clip,SubtitleStyle} from '../types';
@@ -14,7 +15,7 @@ export function readCompositionView():CompositionView{
 export interface Composition {view?:CompositionView;clips:Clip[];tracks?:TimelineTrack[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
 export interface HitRegion {clipId:string;kind:'media'|'text';x:number;y:number;width:number;height:number;rotation:number}
 type Element=HTMLMediaElement|HTMLImageElement;
-interface Entry{source:string;el:Element;gain?:GainNode}
+interface Entry{source:string;el:Element;graph?:ClipAudioGraph}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
 
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:number,color:string,width:number,font='Hind Siliguri, Inter, sans-serif'){
@@ -57,7 +58,7 @@ function drawClip(ctx:CanvasRenderingContext2D,el:Element,c:Clip,time:number,x:n
 export class TimelineRenderer {
   private entries=new Map<string,Entry>();
   private audio?:AudioContext;
-  private destination?:MediaStreamAudioDestinationNode;
+  private destination?:AudioNode;
   private disposed=false;
   private regions:HitRegion[]=[];
   private layerCanvas?:HTMLCanvasElement;
@@ -71,8 +72,17 @@ export class TimelineRenderer {
   }
   constructor(private canvas:HTMLCanvasElement){}
   async enableAudio(){
-    this.audio=new AudioContext();this.destination=this.audio.createMediaStreamDestination();
-    await this.audio.resume();return this.destination.stream;
+    this.audio=new AudioContext();const destination=this.audio.createMediaStreamDestination();this.destination=destination;
+    await this.audio.resume();for(const entry of this.entries.values())this.attachAudio(entry);return destination.stream;
+  }
+  async enablePreviewAudio(){
+    if(this.disposed)return;
+    if(!this.audio){this.audio=new AudioContext();this.destination=this.audio.destination}
+    if(this.audio.state!=='running')await this.audio.resume();
+    if(!this.disposed)for(const entry of this.entries.values())this.attachAudio(entry);
+  }
+  private attachAudio(entry:Entry){
+    if(!entry.graph&&isMedia(entry.el)&&this.audio?.state==='running'&&this.destination)entry.graph=new ClipAudioGraph(this.audio,entry.el,this.destination);
   }
   private entry(clip:Clip):Entry|undefined{
     if(!clip.src||this.disposed)return;
@@ -82,17 +92,12 @@ export class TimelineRenderer {
     const kind=kindOf(clip),el=kind==='image'?new Image():document.createElement(kind);
     // Cross-origin media must explicitly permit canvas/audio access.
     el.crossOrigin='anonymous';
-    let gain:GainNode|undefined;
     if(isMedia(el)){
       el.preload='auto';if(el instanceof HTMLVideoElement)el.playsInline=true;
-      if(this.audio&&this.destination){
-        gain=this.audio.createGain();gain.gain.value=0;
-        this.audio.createMediaElementSource(el).connect(gain).connect(this.destination);
-      }
     }
-    el.src=clip.src;const entry={source:clip.src,el,gain};this.entries.set(clip.id,entry);return entry;
+    el.src=clip.src;const entry:Entry={source:clip.src,el};this.attachAudio(entry);this.entries.set(clip.id,entry);return entry;
   }
-  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.gain?.disconnect()}
+  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.graph?.dispose()}
   reconcile(clips:Clip[]){
     const ids=new Set(clips.map(c=>c.id));for(const [id,e] of this.entries)if(!ids.has(id)){this.release(e);this.entries.delete(id)}
     // Load source metadata/data ahead of playback; cap only active decode via pause.
@@ -128,7 +133,7 @@ export class TimelineRenderer {
       const bus=rawBus===undefined?1:Math.max(0,Math.min(1,rawBus/unit));
       const voice=comp.duckMusic&&c.audioRole==='music'&&frame.audible.some(other=>other.id!==c.id&&!other.audioRole);
       const volume=audible.has(c.id)?audioLevel(c,time,bus*(voice?.25:1)):0;
-      if(e.gain&&this.audio)e.gain.gain.setTargetAtTime(volume,this.audio.currentTime,.025);else{el.volume=volume;el.muted=volume===0}
+      if(e.graph)e.graph.update(c,time,volume);else{el.volume=volume;el.muted=volume===0}
       if(!active){el.pause();continue}
       if(el.readyState>=1){
         const target=Math.max(0,Math.min(sourceTime(c,time),Number.isFinite(el.duration)?Math.max(0,el.duration-.001):Infinity));

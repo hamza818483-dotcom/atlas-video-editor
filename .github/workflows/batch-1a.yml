@@ -43,3 +43,5 @@ jobs:
         run: python tests/advanced-color-effects.browser.py
       - name: Shared project captions and marker audio
         run: python tests/share-project.browser.py
+      - name: Audio DSP, automation and decoded export
+        run: python tests/audio-effects.browser.py

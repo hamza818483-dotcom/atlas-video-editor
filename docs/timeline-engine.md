@@ -107,3 +107,28 @@ the current tab with an explicit relink-after-reload warning. Desktop has no
 new artificial cap. Automatic cleanup removes duplicate records with a
 canonical counterpart but does not discard the only copy or trim project
 versions; the explicit confirmed clear-storage action can remove saved media.
+
+### Shared audio DSP and automation
+
+Select a video or audio timeline clip and open the inspector's **Audio effects**.
+Three-band EQ (180 Hz shelf, 1.2 kHz bell, 5 kHz shelf), optional high-pass,
+threshold/ratio/attack/release compressor, stereo pan and output gain all run
+through the same Web Audio graph in preview and MediaRecorder export. The
+preview graph unlocks on a user gesture. Effects are non-destructive optional
+`audioStyle` properties in the existing schema v2; old projects remain valid.
+The Volume / pan keys use source seconds, so moving, trimming or splitting
+clips does not retime their automation. Interpolation is linear or hold.
+Use the normal Undo/Redo controls for every property edit.
+
+Source peak measurement decodes the selected source range (up to 64 MB encoded
+input); the result is sample peak/RMS in dBFS, not integrated LUFS or true peak.
+The optional gain suggestion targets −1 dBFS before effects/fades/mix and is
+limited to −48…+24 dB. It is not a limiter or a guarantee against clipping.
+Codec support depends on browser decodeAudioData; unsupported media returns
+an explicit error. Multiple loud clips may overload the mix. No microphone,
+AI voice cleanup or spectral denoiser is implied by these controls.
+
+Validation: `npm test` includes schema, source-time automation and measurement;
+`python tests/audio-effects.browser.py` checks actual stereo preview, EQ in
+decoded export, project reload, and undo/redo. `composition.browser.py` checks
+existing split, compound, track visibility/solo and audio/video export.

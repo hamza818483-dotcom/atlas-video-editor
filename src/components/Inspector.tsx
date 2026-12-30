@@ -1,3 +1,4 @@
+import {AudioControls} from './AudioControls';
 import {ColorScopes} from './ColorScopes';
 import {LayerControls} from './LayerControls';
 import {TransformGraph} from './TransformGraph';
@@ -12,6 +13,7 @@ export interface InspectorProps {
   onSeek:(time:number)=>void;
   onDelete: () => void;
   missingMedia?:boolean;
+  audioSource?:string;
   onRelink?:(file:File)=>void;
   onUpdate?: (patch:Partial<Clip>)=>void;
   onDuplicate: () => void;
@@ -101,7 +103,7 @@ function FineControl({
   );
 }
 
-export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate, onUpdate,missingMedia,onRelink,locked=false }: InspectorProps) {
+export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate, onUpdate,missingMedia,audioSource,onRelink,locked=false }: InspectorProps) {
   if (!selected) {
     return (
       <aside className="flex min-h-[180px] w-full flex-col bg-panel text-ink-primary">
@@ -196,11 +198,12 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           <h3 className="label">Playback</h3>
           <PropertyRow label="Source in"><span>{seconds(selected.sourceOffset??0)}</span></PropertyRow>
           <PropertyRow label="Speed"><select aria-label="Clip speed" className="field" value={selected.rate??1} onChange={e=>onUpdate?.({rate:Number(e.target.value)})}>{[.25,.5,.75,1,1.25,1.5,2,3,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></PropertyRow>
-          <PropertyRow label="Volume"><input aria-label="Clip volume" type="number" className="field" min={0} max={100} value={Math.round((selected.volume??1)*100)} onChange={e=>onUpdate?.({volume:Math.max(0,Math.min(1,Number(e.target.value)/100))})}/></PropertyRow>
+          {!selected.audioStyle?.keyframes?.length&&<PropertyRow label="Volume"><input aria-label="Clip volume" type="number" className="field" min={0} max={100} value={Math.round((selected.volume??1)*100)} onChange={e=>onUpdate?.({volume:Math.max(0,Math.min(1,Number(e.target.value)/100))})}/></PropertyRow>}
           {(['fadeIn','fadeOut'] as const).map(key=><PropertyRow key={key} label={key==='fadeIn'?'Fade in (s)':'Fade out (s)'}><input aria-label={key==='fadeIn'?'Audio fade in':'Audio fade out'} className="field" type="number" min={0} max={Math.min(60,selected.duration)} step={.1} value={selected[key]??0} onChange={e=>onUpdate?.({[key]:Math.max(0,Math.min(60,selected.duration,Number(e.target.value)))})}/></PropertyRow>)}
           <PropertyRow label="Audio bus"><select aria-label="Audio bus" className="field" value={selected.audioRole??''} onChange={e=>onUpdate?.({audioRole:e.target.value as Clip['audioRole']||undefined})}><option value="">Original</option><option value="music">Music</option><option value="sfx">SFX</option></select></PropertyRow>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.muted} onChange={e=>onUpdate?.({muted:e.target.checked})}/>Mute clip</label>
         </section>}
+        {!selected.compound&&kindOf(selected)!=='image'&&selected.track!=='text'&&(selected.src||selected.mediaKey||selected.mediaId)&&typeof AudioContext!=='undefined'&&<AudioControls clip={{...selected,src:audioSource??selected.src}} time={time} onSeek={onSeek} onUpdate={patch=>onUpdate?.(patch)} locked={locked}/>}
         {selected.track==='text'&&!selected.compound&&<section className="space-y-2 border-t border-border-subtle pt-3">
           <label className="label block">Text<textarea aria-label="Edit clip text" className="field" rows={3} value={selected.text??''} onChange={e=>onUpdate?.({text:e.target.value,title:e.target.value||'Text'})}/></label>
           <PropertyRow label="Text size"><input className="field" aria-label="Text clip size" type="number" min={12} max={160} value={selected.textSize??64} onChange={e=>onUpdate?.({textSize:Math.max(12,Math.min(160,+e.target.value))})}/></PropertyRow>
