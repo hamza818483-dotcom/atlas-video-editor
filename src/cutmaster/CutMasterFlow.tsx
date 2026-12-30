@@ -1,26 +1,36 @@
 /**
- * CutMasterFlow — full CutMaster moto flow, ATLAS version.
- * Upload → Style (pluggable registry) → Framing/Ring → Auto audio/prompt/AI
- * → Scene auto-edit list → Make MP4 (browser render + download, sound shoho).
- * Video browser-ei thake (object URL, storage copy nai, duplicate nai).
- * User prompt/JSON paste dekhe na; pipeline import shudhu fallback details-e.
+ * CutMasterFlow — CutMaster-er flow hubuhu (user order 2026-12-30 13:20).
+ * 1 Video (style select + load + ring/framing, Looks right)
+ * 2 AI (provider choice, Download audio, Copy prompt, JSON paste
+ *    "The AI's answer", Open in editor)
+ * 3 Edit (Style/Animation/Text/Picture/Colour/Sound/Pauses, 17 layout,
+ *    scene list/edit)  4 MP4 (Make MP4, Full HD default, download).
+ * Automatic paste-er alada flow nai. Muse chaile nije JSON baniye
+ * paste kore dite pare, kintu UI CutMaster-er motoi.
+ * Style pluggable config vitore (styleRegistry), paywall nai.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode, type SilenceAnalysis } from '../auto/silence';
-import { alignTranscript, decodeMono16k, vadSegments, whisperWords, type SpeechSeg } from '../auto/speechSync';
+import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
-  CUT_SCENE_LABEL, CUT_SCENE_TYPES, applySceneLayout, autoScenesFromWords, buildBeepWav,
+  CUT_SCENE_LABEL, CUT_SCENE_TYPES, applySceneLayout, buildBeepWav,
   buildCutPrompt, layoutsForScene, parseCutJson, removeRanges, resolveScenes,
-  scenesFromSpeech, splitParts,
+  splitParts,
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
 } from './cutJson';
 import {
-  STYLE_TEMPLATE, getStyle, importStyleJson, listStyles, loadCustomStyles,
+  getStyle, listStyles, loadCustomStyles,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
 import { STAGE_H, STAGE_W, drawSceneFrame, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
+const PROVIDERS = [
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app', hint: 'Audio file ta Gemini-te din, prompt paste korun — audio shune JSON dibe.' },
+  { id: 'ai-studio', name: 'AI Studio', url: 'https://aistudio.google.com/', hint: 'Audio file ta AI Studio-te din, prompt paste korun — audio shune JSON dibe.' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai/', hint: 'Audio + prompt Claude-e din, JSON answer ta ekhane paste korun.' },
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', hint: 'Audio + prompt ChatGPT-te din, JSON answer ta ekhane paste korun.' },
+] as const;
 const TABS = ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses'] as const;
 type Tab = (typeof TABS)[number];
 // Colour tab 10 swatch: blue/purple/rose/orange/yellow/green/sky/near-black/lime/pink
@@ -50,7 +60,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [url, setUrl] = useState('');
   const [duration, setDuration] = useState(0);
   const [note, setNote] = useState('');
-  const [styles, setStyles] = useState<StyleConfig[]>(() => { loadCustomStyles(); return listStyles(); });
+  const [styles] = useState<StyleConfig[]>(() => { loadCustomStyles(); return listStyles(); });
   const [styleId, setStyleId] = useState('reel-edit');
   const style = getStyle(styleId);
   const [accent, setAccent] = useState(style.colors.accent);
@@ -65,10 +75,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [pauseMode, setPauseMode] = useState<PauseMode>('short');
   const [silence, setSilence] = useState<SilenceAnalysis | null>(null);
   const [keepWhole, setKeepWhole] = useState(false);
-  const [script, setScript] = useState('');
-  const [lang, setLang] = useState<'bn' | 'en'>('bn');
-  const [phoneSub, setPhoneSub] = useState(false);
+  const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>(PROVIDERS[0]);
   const [jsonText, setJsonText] = useState('');
+  const [promptFallback, setPromptFallback] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   // scenes
   const [scenes, setScenes] = useState<ResolvedScene[]>([]);
@@ -88,7 +97,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [musicVol, setMusicVol] = useState(style.sound.musicVol);
   const [voiceVol, setVoiceVol] = useState(100);
   const [sfxOn, setSfxOn] = useState(true);
-  const [styleJson, setStyleJson] = useState('');
   // render
   const [rendering, setRendering] = useState(false);
   const [renderPct, setRenderPct] = useState(0);
@@ -182,9 +190,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     fileKeyRef.current = key;
     setFile(f); setScenes([]); setWords([]); setDownload(null); setKeepWhole(false);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
-    setNote(`ভিডিও তৈরি: ${f.name} — ব্রাউজারেই থাকবে, upload/storage copy নেই`);
+    setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
     if (!fromHome) props.onVideo(f);
-    setStep(1);
+    setStep(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -218,25 +226,25 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       setSpeech(segs);
       setParts(splitParts(decoded.duration, segs));
       setSilence(analyzeSamples(decoded.samples, 16000, { mode: pauseMode }));
-      setNote(`অটো অডিও তৈরি: ${fmt(decoded.duration)} · কথা ${segs.length} অংশ · prompt অটো বানানো`);
+      setNote(`অডিও তৈরি: ${fmt(decoded.duration)} · AI step-e Download audio + Copy prompt paben`);
     } catch (e: any) {
-      setNote('অডিও analysis হয়নি: ' + (e?.message || e) + ' — ভিডিও preview থেকেও scene বানানো যাবে');
+      setNote('অডিও analysis হয়নি: ' + (e?.message || e));
     } finally { setBusy(''); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pauseMode]);
 
-  useEffect(() => { if (file && step >= 3) void analyze(file); }, [file, step, analyze]);
+  useEffect(() => { if (file) void analyze(file); }, [file, analyze]);
   useEffect(() => {
     if (samples) setSilence(analyzeSamples(samples, 16000, { mode: pauseMode }));
   }, [samples, pauseMode]);
 
   const prompt = useMemo(
-    () => buildCutPrompt({ parts: Math.max(1, parts.length), lang, styleId }),
-    [parts.length, lang, styleId]);
+    () => buildCutPrompt({ parts: Math.max(1, parts.length), styleId }),
+    [parts.length, styleId]);
 
   const finishScenes = useCallback((next: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
     setScenes(next); setWords(timed); setWarnings(warns);
-    setSelectedId(next[0]?.id || null); setStep(4); setTime(0);
+    setSelectedId(next[0]?.id || null); setStep(2); setTime(0);
     if (videoRef.current) videoRef.current.currentTime = 0;
     props.onCues?.(next.map((s, i) => ({
       id: i + 1, start: s.start, end: s.end, text: s.transcript,
@@ -247,40 +255,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const autoFromScript = useCallback(() => {
-    if (!duration) { setNote('আগে অডিও analysis শেষ হোক'); return; }
-    if (script.trim()) {
-      const timed = alignTranscript(script.trim(), speech, duration)
-        .map((w) => ({ n: w.index, word: w.word, start: w.start, end: w.end }));
-      finishScenes(autoScenesFromWords(timed, duration), timed, [], 'অটো এডিট তৈরি — scene list দেখে Make MP4 চাপুন');
-    } else {
-      finishScenes(scenesFromSpeech(speech, duration), [], ['কথা জানা নেই — scene-এর লেখা নিজে লিখতে পারবেন, বা pipeline JSON import করলে অটো বসবে'],
-        'কথার অংশ দিয়ে scene বানানো হলো');
-    }
-  }, [duration, script, speech, finishScenes]);
-
-  const autoFromWhisper = useCallback(async () => {
-    if (!samples || !duration) return;
-    setBusy('ফোনে কথা শোনা হচ্ছে…');
-    try {
-      const heard = await whisperWords(samples, lang, undefined, true);
-      const timed = heard.map((w) => ({ n: w.index, word: w.word, start: w.start, end: w.end }));
-      setScript(timed.map((w) => w.word).join(' '));
-      finishScenes(autoScenesFromWords(timed, duration), timed, [], 'কথা শুনে অটো এডিট তৈরি');
-    } catch {
-      setNote('ফোনে subtitle clear হয়নি — কথা লিখুন বা pipeline JSON import করুন, paste আপনাকে করতে হবে না');
-    } finally { setBusy(''); }
-  }, [samples, duration, lang, finishScenes]);
-
   const applyAiJson = useCallback((raw: string) => {
     const parsed = parseCutJson(raw);
-    if (!parsed.ok) { setWarnings(parsed.errors); setNote('Pipeline JSON apply হয়নি: ' + parsed.errors[0]); return; }
+    if (!parsed.ok) { setWarnings(parsed.errors); setNote("The AI's answer apply হয়নি: " + parsed.errors[0]); return; }
     const useParts = parts.length ? parts : splitParts(duration || 1, speech);
     const resolved = resolveScenes(parsed.script, useParts, duration || 1, speech);
     setRemoveCut(removeRanges(parsed.script, resolved.timedWords, duration || 1));
     finishScenes(resolved.scenes, resolved.timedWords,
       [...parsed.warnings, ...resolved.warnings],
-      `AI JSON auto-apply হলো: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
+      `Editor khullo: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
   }, [parts, duration, speech, finishScenes]);
 
   const downloadAudio = useCallback(() => {
@@ -580,15 +563,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       words: row.split(/\s+/).slice(0, 5).map((t) => ({ t, k: t.length > 6, x: !!hero && t === hero })),
     }));
 
-  const importStyle = (raw: string) => {
-    try {
-      const added = importStyleJson(raw);
-      setStyles(listStyles());
-      applyStyle(added[0]);
-      setNote(`নতুন style যোগ হলো: ${added.map((s) => s.name).join(', ')} — config দিয়েই, code লাগেনি`);
-    } catch (e: any) { setNote('Style JSON হয়নি: ' + (e?.message || e)); }
-  };
-
   const preview = (
     <div className="mx-auto w-full max-w-[330px]">
       <canvas ref={canvasRef} width={STAGE_W} height={STAGE_H}
@@ -638,8 +612,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <span className="mt-1 inline-block h-2 w-10 rounded" style={{ background: s.colors.accent }} />
             </span>
             <span className="block p-2">
-              <b className="text-[13px]">{s.name}</b>{' '}
-              <span className="chip">{s.tier === 'free' ? 'FREE' : 'PREMIUM'}</span>
+              <b className="text-[13px]">{s.name}</b>
               <span className="muted block text-[11px]">{s.desc}</span>
             </span>
           </button>
@@ -652,20 +625,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         setFraming((f) => ({ ...f, mode: next }));
         setNote(`একই style, অন্য arrangement: ${next} (variant ${reshuffle + 2})`);
       }}>একই style অন্য arrangement</button>
-      <details className="text-sm">
-        <summary className="cursor-pointer muted">নতুন style যোগ করুন (config JSON — code লাগে না)</summary>
-        <textarea className="field mt-2 w-full font-mono text-[11px]" rows={6} value={styleJson}
-          onChange={(e) => setStyleJson(e.target.value)} placeholder={STYLE_TEMPLATE} aria-label="Style config JSON" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button className="btn2" onClick={() => styleJson.trim() && importStyle(styleJson)}>Style যোগ করুন</button>
-          <button className="btn2" onClick={() => setStyleJson(STYLE_TEMPLATE)}>Template বসান</button>
-          <label className="btn2 cursor-pointer">JSON file
-            <input type="file" accept=".json,application/json" className="hidden"
-              onChange={async (e) => { const f = e.target.files?.[0]; if (f) importStyle(await f.text()); e.target.value = ''; }} />
-          </label>
-        </div>
-        <p className="muted mt-1 text-[11px]">Config-এ colour/font/layout/animation/scene variant থাকে। যোগ করলেই picker-এ আসে, preview + MP4 render-এও কাজ করে।</p>
-      </details>
     </div>
   );
 
@@ -704,19 +663,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onLoadedMetadata={(e) => { if (!duration) setDuration(e.currentTarget.duration || 0); }} />
       <ol className="flex flex-wrap gap-1" aria-label="CutMaster steps">
-        {STEPS.map((label, i) => {
-          const barIndex = step <= 2 ? 0 : step - 2;
-          const target = [file ? step : 0, 3, 4, 5][i];
-          return (
-            <li key={label}>
-              <button className={barIndex === i ? 'btn' : 'btn2'} disabled={i > 0 && !file}
-                onClick={() => setStep(i === 0 ? Math.min(step, 2) : target)}
-                aria-current={barIndex === i ? 'step' : undefined}>
-                {i + 1}. {label}
-              </button>
-            </li>
-          );
-        })}
+        {STEPS.map((label, i) => (
+          <li key={label}>
+            <button className={step === i ? 'btn' : 'btn2'}
+              disabled={(i === 1 && !file) || (i >= 2 && scenes.length === 0)}
+              onClick={() => setStep(i)}
+              aria-current={step === i ? 'step' : undefined}>
+              {i + 1}. {label}
+            </button>
+          </li>
+        ))}
       </ol>
       {note && <p role="status" className="text-[13px] font-medium">{note}</p>}
       {busy && <p className="text-[13px] muted">{busy}</p>}
@@ -726,86 +682,88 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
       {step === 0 && (
         <section className="card space-y-3 p-4">
-          <h3 className="text-lg font-bold">কথা বলা ভিডিও দিন, তৈরি reel নিন</h3>
-          <p className="muted text-sm">ভিডিও ব্রাউজারেই থাকে — upload হয় না, storage copy হয় না, watermark নেই। বাংলা + English।</p>
+          <h3 className="text-lg font-bold">1. Video — style বেছে নিন, ভিডিও load করুন</h3>
+          <p className="muted text-sm">কথা বলা ভিডিও দিন, তৈরি reel নিন। ভিডিও ব্রাউজারেই থাকে — upload হয় না, watermark নেই। বাংলা + English।</p>
+          {stylePicker}
           <label className="btn flex min-h-[56px] cursor-pointer items-center justify-center text-base">
-            ভিডিও আপলোড করুন
+            {file ? 'অন্য ভিডিও load করুন' : 'ভিডিও load করুন'}
             <input type="file" accept="video/*" className="hidden"
               onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-          {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB</p>}
-          {file && <button className="btn2 w-full" onClick={() => setStep(1)}>Style বেছে নিন</button>}
+          {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
+          {file && (
+            <>
+              <h4 className="font-bold">Ring / framing ঠিক করুন</h4>
+              {preview}
+              {framingControls}
+              <button className="btn min-h-[56px] w-full text-base" disabled={!!busy} onClick={() => setStep(1)}>
+                Looks right
+              </button>
+            </>
+          )}
         </section>
       )}
 
       {step === 1 && (
         <section className="card space-y-3 p-4">
-          <h3 className="font-bold">Style বেছে নিন</h3>
-          {stylePicker}
-          <button className="btn min-h-[52px] w-full text-base" onClick={() => setStep(2)}>Framing-এ যান</button>
-        </section>
-      )}
-
-      {step === 2 && (
-        <section className="card space-y-3 p-4">
-          <h3 className="font-bold">Framing ঠিক করুন</h3>
-          {preview}
-          {framingControls}
-          <button className="btn min-h-[52px] w-full text-base" onClick={() => setStep(3)}>ঠিক আছে — Auto Edit</button>
+          <h3 className="text-lg font-bold">2. AI — audio + prompt AI-কে দিন, JSON paste করুন</h3>
+          <p className="label">AI provider বেছে নিন</p>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="AI provider">
+            {PROVIDERS.map((pr) => (
+              <button key={pr.id} className={provider.id === pr.id ? 'btn' : 'btn2'}
+                aria-pressed={provider.id === pr.id} onClick={() => setProvider(pr)}>
+                {pr.name}
+              </button>
+            ))}
+          </div>
+          <p className="muted text-sm">{provider.hint}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn min-h-[52px] flex-1 text-base" disabled={!samples || !!busy} onClick={downloadAudio}>
+              Download audio
+            </button>
+            <button className="btn min-h-[52px] flex-1 text-base" disabled={!parts.length} onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(prompt);
+                setPromptFallback(false);
+                setNote(`Prompt copy হলো — ${provider.name}-এ audio-র সাথে paste করুন`);
+              } catch {
+                setPromptFallback(true);
+                setNote('Clipboard হয়নি — নিচের prompt select করে copy করুন');
+              }
+            }}>
+              Copy prompt
+            </button>
+            <a className="btn2 flex min-h-[52px] flex-1 items-center justify-center text-base"
+              href={provider.url} target="_blank" rel="noreferrer">
+              Open {provider.name}
+            </a>
+          </div>
+          {busy && <p className="muted text-sm">{busy}</p>}
+          {!busy && parts.length > 0 && (
+            <p className="muted text-[12px]">Audio {parts.length} part-এ beep দিয়ে ভাগ করা — prompt-এ part সংখ্যা দেওয়া আছে।</p>
+          )}
+          {promptFallback && (
+            <textarea className="field w-full font-mono text-[11px]" rows={8} readOnly value={prompt}
+              aria-label="Prompt" onFocus={(e) => e.target.select()} />
+          )}
+          <label className="block">
+            <span className="label">The AI's answer</span>
+            <textarea className="field mt-1 w-full font-mono text-[11px]" rows={8} value={jsonText}
+              onChange={(e) => setJsonText(e.target.value)}
+              placeholder='{"style":"reel","lang":"bn","title":"...","words":[...],"remove":[],"scenes":[...]}'
+              aria-label="The AI's answer" />
+          </label>
+          <button className="btn min-h-[56px] w-full text-base" disabled={!jsonText.trim()}
+            onClick={() => applyAiJson(jsonText)}>
+            Open in editor
+          </button>
+          <button className="btn2 w-full" onClick={() => setStep(0)}>Back — Video</button>
         </section>
       )}
 
       {step === 3 && (
         <section className="card space-y-3 p-4">
-          <h3 className="font-bold">Auto Edit — বাকিটা system করবে</h3>
-          <p className="muted text-sm">
-            অডিও অটো বের হয়, prompt অটো বানে, scene অটো বসে। আপনাকে prompt বা JSON paste করতে হবে না।
-            {parts.length > 0 && <> অডিও {parts.length} অংশে ভাগ তৈরি।</>}
-            {silence && <> Silence cut: {formatDurationReadout(silence)}.</>}
-          </p>
-          <div className="flex gap-2">
-            <button className={lang === 'bn' ? 'btn' : 'btn2'} onClick={() => setLang('bn')}>বাংলা কথা</button>
-            <button className={lang === 'en' ? 'btn' : 'btn2'} onClick={() => setLang('en')}>English</button>
-          </div>
-          <textarea className="field w-full" rows={3} value={script} onChange={(e) => setScript(e.target.value)}
-            placeholder="কথা লিখলে আপনার লেখাই কথার সময়ে বসবে। না লিখলেও scene বানবে — লেখা পরে edit করা যাবে।" />
-          <button className="btn min-h-[56px] w-full text-base" disabled={!!busy || !duration} onClick={autoFromScript}>
-            Auto Edit করুন
-          </button>
-          <details className="text-sm">
-            <summary className="cursor-pointer muted">Advanced / Pipeline</summary>
-            <div className="mt-2 space-y-2">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={phoneSub} onChange={(e) => setPhoneSub(e.target.checked)} />
-                ফোনে কথা শুনুন (model download হতে পারে)
-              </label>
-              {phoneSub && (
-                <button className="btn2 w-full" disabled={!!busy || !samples} onClick={() => void autoFromWhisper()}>
-                  কথা শুনে অটো scene বানান
-                </button>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <button className="btn2" disabled={!samples} onClick={downloadAudio}>Audio download</button>
-                <button className="btn2" onClick={() => { void navigator.clipboard?.writeText(prompt); setNote('Prompt copy হলো (pipeline-এর জন্য)'); }}>Prompt copy</button>
-                <label className="btn2 cursor-pointer">Pipeline JSON import — auto-apply
-                  <input type="file" accept=".json,application/json" className="hidden"
-                    onChange={async (e) => { const f = e.target.files?.[0]; if (f) applyAiJson(await f.text()); e.target.value = ''; }} />
-                </label>
-              </div>
-              <textarea className="field w-full font-mono text-[11px]" rows={4} value={jsonText}
-                onChange={(e) => setJsonText(e.target.value)}
-                placeholder="Pipeline JSON এখানে দিলে auto-apply হবে" aria-label="Pipeline JSON" />
-              <button className="btn2 w-full" disabled={!jsonText.trim()} onClick={() => applyAiJson(jsonText)}>
-                JSON auto-apply করুন
-              </button>
-            </div>
-          </details>
-        </section>
-      )}
-
-      {step === 5 && (
-        <section className="card space-y-3 p-4">
-          <h3 className="font-bold">Make MP4 — ব্রাউজারেই render, watermark নেই</h3>
+          <h3 className="font-bold">4. MP4 — Make MP4, ব্রাউজারেই render, watermark নেই</h3>
           {preview}
           <div className="flex flex-wrap gap-1" role="group" aria-label="Export quality">
             <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>
@@ -834,7 +792,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             </div>
           ) : (
             <button className="btn min-h-[56px] w-full text-base" disabled={!file} onClick={() => void makeMp4()}>
-              Make MP4 — render + download
+              Make MP4
             </button>
           )}
           {renderDone && (
@@ -852,22 +810,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               )}
             </div>
           )}
-          <button className="btn2 w-full" onClick={() => setStep(4)}>Change it again — Edit-এ ফিরুন</button>
+          <button className="btn2 w-full" onClick={() => setStep(2)}>Change it again — Edit-এ ফিরুন</button>
         </section>
       )}
 
-      {step === 4 && (
+      {step === 2 && (
         <section className="space-y-3">
           <div className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold">{scenes.length}টি scene অটো এডিট তৈরি</h3>
+              <h3 className="font-bold">3. Edit — {scenes.length}টি scene তৈরি</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
               {scenes.some((s) => s.hidden) && (
                 <button className="btn2" onClick={() => setScenes((prev) => prev.map((s) => ({ ...s, hidden: false })))}>
                   Bring back hidden
                 </button>
               )}
-              <button className="btn min-h-[48px] px-5 text-base" disabled={!file} onClick={() => setStep(5)}>
+              <button className="btn min-h-[48px] px-5 text-base" disabled={!file} onClick={() => setStep(3)}>
                 Make MP4
               </button>
             </div>
@@ -1176,7 +1134,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </article>
             ))}
             {scenes.length === 0 && (
-              <p className="muted text-sm">Scene নেই — Auto Edit step থেকে বানান।</p>
+              <p className="muted text-sm">Scene নেই — AI step-e The AI's answer paste করে Open in editor চাপুন।</p>
             )}
           </div>
         </section>

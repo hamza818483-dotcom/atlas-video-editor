@@ -145,3 +145,23 @@ test('premium styles are config, no paywall; remove[] ranges', () => {
   assert.equal(ranges.length, 1);
   assert.ok(ranges[0].end > ranges[0].start);
 });
+
+test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-paste nai', async () => {
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  const order = ['Looks right', 'Download audio', 'Copy prompt', "The AI's answer", 'Open in editor', 'Make MP4'];
+  let at = -1;
+  for (const label of order) {
+    const i = ui.indexOf(label, at + 1);
+    assert.ok(i > at, label + ' order');
+    at = i;
+  }
+  for (const provider of ['Gemini', 'AI Studio', 'Claude', 'ChatGPT']) assert.ok(ui.includes(provider), provider);
+  for (const tab of ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses']) {
+    assert.ok(ui.includes(`'${tab}'`), tab);
+  }
+  assert.ok(ui.includes("useState<'1080' | '720'>('1080')"), 'Full HD default');
+  for (const banned of ['Auto Edit', 'Pipeline JSON', 'Advanced / Pipeline', 'auto-apply', 'PREMIUM</span>']) {
+    assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
+  }
+});

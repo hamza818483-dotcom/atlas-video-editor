@@ -1,9 +1,11 @@
 import CutMasterFlow from './cutmaster/CutMasterFlow';
 
 /**
- * ATLAS Video Editor = shudhu CutMaster flow (user order 2026-12-30).
- * 1 Video → 2 AI → 3 Edit (Style/Animation/Text/Picture/Colour/Sound/Pauses)
- * → 4 MP4. Extra tab/tool/UI nai; subtitle/SFX quality flow-r vitorei.
+ * ATLAS Video Editor = CutMaster flow hubuhu (user order 2026-12-30 13:20).
+ * 1 Video (style+load+ring, Looks right) → 2 AI (provider, Download audio,
+ * Copy prompt, "The AI's answer" paste, Open in editor) → 3 Edit
+ * (Style/Animation/Text/Picture/Colour/Sound/Pauses) → 4 MP4.
+ * Automatic paste-er alada flow nai, extra UI nai.
  */
 export default function App() {
   return (
