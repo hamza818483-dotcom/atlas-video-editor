@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   SCENE_LAYOUTS, applySceneLayout, autoScenesFromWords, buildBeepWav,
   buildCutPrompt, layoutsForScene, markToSeconds, parseCutJson,
@@ -281,4 +282,15 @@ test('resolveScenes: JSON part count mismatch rescale, scene sore na', () => {
   assert.equal(r.warnings.length,0);
   for(let i=1;i<18;i++) assert.ok(r.scenes[i].start>r.scenes[i-1].start+0.5, `scene ${i+1} start`);
   assert.ok(r.scenes[13].wordEnd-r.scenes[13].wordStart<14,'scene14 words');
+});
+
+test('scene strip CutMaster moto: thumb, playhead, holud border, silence lekha, gol play', () => {
+  const flow = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  for (const needle of ['cm-strip', 'cm-playhead', 'cm-thumb-active', 'sceneStripLabel',
+    'silent parts were cut', 'Keep the whole video', 'cm-play', 'sec1(outputTime)'])
+    assert.ok(flow.includes(needle), needle);
+  assert.ok(css.includes('.cm-thumb-active canvas'), 'active holud border');
+  assert.ok(css.includes('#f5c542'), 'holud border colour');
+  assert.ok(!flow.includes('Silence cut:'), 'purono silence lekha nai');
 });

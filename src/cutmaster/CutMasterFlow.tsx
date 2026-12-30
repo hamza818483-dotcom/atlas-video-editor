@@ -17,7 +17,7 @@ import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode
 import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
   CUT_SCENE_LABEL, CUT_SCENE_TYPES, applySceneLayout, buildBeepWav,
-  buildCutPrompt, layoutsForScene, parseCutJson, removeRanges, resolveScenes,
+  buildCutPrompt, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
   splitParts,
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
 } from './cutJson';
@@ -64,6 +64,12 @@ export interface CutMasterFlowProps {
 }
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
+/** CutMaster time readout: plain seconds, 1 decimal — "16.6 / 55.9". */
+const sec1 = (s: number) => (Math.max(0, s)).toFixed(1);
+/** Scene strip label: layout name (Full screen / Icon / ...), number age. */
+const sceneStripLabel = (sc: ResolvedScene) =>
+  SCENE_LAYOUTS.find((l) => l.id === sc.layoutName)?.label
+  || (sc.type === 'full' ? 'Full screen' : CUT_SCENE_LABEL[sc.type]);
 
 export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [step, setStep] = useState(0);
@@ -684,25 +690,59 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           window.addEventListener('pointermove', move);
           window.addEventListener('pointerup', up);
         }} />
-      <div className="mt-2 flex items-center gap-2">
-        <button className="btn min-h-[44px] px-4" onClick={togglePlay} disabled={!url}>
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <input className="flex-1" type="range" min={0} max={Math.max(0.1, outputDuration)} step={0.05}
-          value={Math.min(outputTime, outputDuration || 0)}
-          onChange={(e) => {
-            const out = Number(e.target.value);
-            if (!keepSegments.length) { seek(out); return; }
-            let acc = 0;
-            for (const seg of keepSegments) {
-              const len = seg.sourceEnd - seg.sourceStart;
-              if (out <= acc + len) { seek(seg.sourceStart + (out - acc)); return; }
-              acc += len;
-            }
-            seek(keepSegments[keepSegments.length - 1].sourceEnd);
-          }}
-          aria-label="Seek" />
-        <span className="text-[11px] muted whitespace-nowrap">{fmt(outputTime)} / {fmt(outputDuration)}</span>
+    </div>
+  );
+
+
+  /* CutMaster scene strip: thumbnail sarite, playhead line, active
+     scene-e holud border, niche number + layout name. Click = seek. */
+  const stripRef = useRef<HTMLDivElement>(null);
+  const activeIdx = activeScene ? activeScene.index : 0;
+  useEffect(() => {
+    const el = stripRef.current?.querySelector<HTMLElement>('[data-active="1"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [activeIdx, step]);
+  const THUMB_W = 76, THUMB_GAP = 8;
+  const playheadX = (() => {
+    if (!scenes.length) return 0;
+    const sc = scenes[Math.min(activeIdx, scenes.length - 1)];
+    const frac = sc.end > sc.start ? Math.min(1, Math.max(0, (time - sc.start) / (sc.end - sc.start))) : 0;
+    return activeIdx * (THUMB_W + THUMB_GAP) + frac * THUMB_W;
+  })();
+  const drawThumb = (cv: HTMLCanvasElement | null, sc: ResolvedScene) => {
+    if (!cv) return;
+    const ctx = cv.getContext('2d'); if (!ctx) return;
+    ctx.save(); ctx.scale(cv.width / STAGE_W, cv.height / STAGE_H);
+    drawSceneFrame(ctx, {
+      video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
+      duration, scene: sc, style, accent: sc.accent || accent, framing,
+      words, showSubtitle: false, textScale, fontFamily,
+      bgOverride: bgOverride || undefined, progress: 0, overlays: [],
+    });
+    ctx.restore();
+  };
+  const sceneStrip = scenes.length > 0 && (
+    <div className="cm-strip-wrap">
+      <div className="cm-strip" ref={stripRef} aria-label="Scenes">
+        <div className="cm-strip-inner" style={{ width: scenes.length * (THUMB_W + THUMB_GAP) }}>
+          <div className="cm-strip-ticks" aria-hidden>
+            {scenes.map((sc) => <span key={sc.id} style={{ width: THUMB_W }} />)}
+          </div>
+          <div className="cm-playhead" style={{ left: playheadX }} aria-hidden><span /></div>
+          <div className="cm-strip-row">
+            {scenes.map((sc) => (
+              <button key={sc.id} type="button" data-active={sc.index === activeIdx ? '1' : undefined}
+                className={sc.index === activeIdx ? 'cm-thumb cm-thumb-active' : 'cm-thumb'}
+                style={{ width: THUMB_W }}
+                aria-label={`Scene ${sc.index + 1} ${sceneStripLabel(sc)}`}
+                aria-current={sc.index === activeIdx || undefined}
+                onClick={() => { setSelectedId(sc.id); seek(sc.start + 0.01); }}>
+                <canvas width={144} height={256} ref={(cv) => drawThumb(cv, sc)} />
+                <span className="cm-thumb-label"><b>{sc.index + 1}</b> {sceneStripLabel(sc)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -936,11 +976,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 Make {exportKind}
               </button>
             </div>
+            {preview}
+            <div className="flex items-center gap-3">
+              <button type="button" className="cm-play" onClick={togglePlay} disabled={!url}
+                aria-label={playing ? 'Pause' : 'Play'}>
+                {playing
+                  ? <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                  : <svg viewBox="0 0 24 24" aria-hidden><path d="M8 5.5v13l11-6.5z"/></svg>}
+              </button>
+              <span className="cm-time">{sec1(outputTime)} / {sec1(outputDuration)}</span>
+            </div>
             {silence && (
-              <p className="text-[13px]">
-                {keepWhole || pauseMode === 'none' ? `No pauses cut · ${fmt(silence.duration)} whole video` : `Silence cut: ${fmt(silence.duration)} → ${fmt(silence.outputDuration)}`}
-                {' '}
-                <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
+              <p className="cm-silence">
+                {keepWhole || pauseMode === 'none'
+                  ? <>Your {sec1(silence.duration)}-second video is whole — no silent parts cut. </>
+                  : <>Your {sec1(silence.duration)}-second video is now {sec1(silence.outputDuration)} seconds: silent parts were cut. </>}
+                <button type="button" className="cm-keep-link" onClick={() => setKeepWhole((k) => !k)}>
                   {keepWhole ? 'Cut the pauses again' : 'Keep the whole video'}
                 </button>
               </p>
@@ -952,12 +1003,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </a> · {(download.size / 1048576).toFixed(1)} MB
               </p>
             )}
-            {preview}
-            {activeScene && (
-              <p className="text-center text-[12px] muted">
-                Scene {activeScene.index + 1}/{scenes.length} · {CUT_SCENE_LABEL[activeScene.type]} · {fmt(activeScene.start)}–{fmt(activeScene.end)}
-              </p>
-            )}
+            {sceneStrip}
           </div>
 
           <div className="card space-y-3 p-3">
