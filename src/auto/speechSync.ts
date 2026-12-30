@@ -176,7 +176,8 @@ export async function whisperWords(
   }
   if (!mod) throw new Error('subtitle-engine-load-hoyni');
   mod.env.allowLocalModels = false;
-  const transcriber = await mod.pipeline('automatic-speech-recognition', lang==='bn'?'Xenova/whisper-small':'Xenova/whisper-base', {
+  const transcriber = await mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-small', {
+    dtype:'q8',
     progress_callback: (p: any) => onProgress?.({ status: p.status, file: p.file, progress: p.progress }),
   });
   const out = await transcriber(samples, {
