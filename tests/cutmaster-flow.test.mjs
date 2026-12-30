@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  autoScenesFromWords, buildBeepWav, buildCutPrompt, markToSeconds,
+  parseCutJson, resolveScenes, splitParts, timeWords,
+} from '../src/cutmaster/cutJson.ts';
+import {
+  getStyle, importStyleJson, listStyles, validateStyleConfig,
+} from '../src/cutmaster/styleRegistry.ts';
+
+test('splitParts: ~2.3s parts, 1-based, covers duration', () => {
+  const parts = splitParts(62.8, [{ start: 0, end: 60 }]);
+  assert.ok(parts.length >= 24 && parts.length <= 32, String(parts.length));
+  assert.equal(parts[0].index, 1);
+  assert.equal(parts[0].start, 0);
+  assert.equal(parts[parts.length - 1].end, 62.8);
+  for (let i = 1; i < parts.length; i++) assert.equal(parts[i].start, parts[i - 1].end);
+});
+
+test('buildBeepWav: RIFF header, beeps make it longer than raw audio', () => {
+  const samples = new Float32Array(16000 * 5).fill(0.1);
+  const parts = splitParts(5, []);
+  const wav = buildBeepWav(samples, parts);
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+  assert.ok(wav.length > 44 + samples.length * 2, 'beep samples added');
+});
+
+test('buildCutPrompt: exact part count + words/remove/scenes structure', () => {
+  const prompt = buildCutPrompt({ parts: 34, lang: 'bn' });
+  assert.match(prompt, /34 parts/);
+  assert.match(prompt, /STEP 1 — words/);
+  assert.match(prompt, /STEP 2 — remove/);
+  assert.match(prompt, /STEP 3 — scenes/);
+  assert.match(prompt, /"words":\[\[0/);
+  for (const t of ['full', 'chat', 'counter', 'chart', 'toggle', 'steps', 'network', 'checks', 'crowd', 'compose']) {
+    assert.ok(prompt.includes(t), t);
+  }
+});
+
+const SAMPLE_JSON = JSON.stringify({
+  style: 'reel', lang: 'bn', title: 'এটলাসের ২৫টা ফ্রি মডেল টেস্ট',
+  words: [
+    [0, 'এটলাসে', 1], [1, '২৫টা', 1], [2, 'ফ্রি', 1], [3, 'মডেল', 1], [4, 'টেস্ট', 1], [5, 'আছে', 1],
+    [6, 'কেমিস্ট্রি', 2], [7, 'তিনটা', 2], [8, 'বায়োলজি', 2], [9, 'মিক্সড', 2], [10, 'থাকবে', 2], [11, 'সবসময়', 2],
+  ],
+  remove: [],
+  scenes: [
+    { type: 'full', at: 0, lines: [{ words: [{ t: '২৫টা', x: true }, { t: 'ফ্রি' }] }, { words: [{ t: 'মডেল', k: true }, { t: 'টেস্ট' }] }] },
+    { type: 'counter', at: 'w6', from: 0, to: 3, suffix: 'টা', lines: [{ words: [{ t: 'কেমিস্ট্রি', k: true }] }] },
+  ],
+});
+
+test('parseCutJson + resolveScenes: words/parts/scenes onto timeline', () => {
+  const parsed = parseCutJson('```json\n' + SAMPLE_JSON + '\n```');
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.script.words.length, 12);
+  assert.equal(parsed.script.scenes.length, 2);
+  const parts = [{ index: 1, start: 0, end: 2.3 }, { index: 2, start: 2.3, end: 4.6 }];
+  const { scenes, timedWords } = resolveScenes(parsed.script, parts, 4.6, [{ start: 0, end: 4.6 }]);
+  assert.equal(scenes[0].start, 0);
+  assert.ok(scenes[1].start >= 2.3 && scenes[1].start < 3.2, String(scenes[1].start));
+  assert.equal(scenes[1].end, 4.6);
+  assert.match(scenes[0].transcript, /২৫টা/);
+  assert.equal(scenes[0].lines[0].words[0].x, true);
+  assert.equal(timedWords.length, 12);
+});
+
+test('markToSeconds: w28, w28e, w28+0.2, 0', () => {
+  const timed = timeWords(
+    Array.from({ length: 30 }, (_, i) => ({ n: i, word: 'w' + i, part: 1 })),
+    [{ index: 1, start: 0, end: 10 }],
+    [{ start: 0, end: 10 }],
+  );
+  assert.equal(markToSeconds(0, timed, 10), 0);
+  assert.ok(Math.abs(markToSeconds('w28', timed, 10) - timed[28].start) < 1e-9);
+  assert.ok(Math.abs(markToSeconds('w28e', timed, 10) - timed[28].end) < 1e-9);
+  assert.ok(Math.abs(markToSeconds('w28+0.2', timed, 10) - (timed[28].start + 0.2)) < 1e-9);
+});
+
+test('parseCutJson rejects empty words/scenes honestly', () => {
+  assert.equal(parseCutJson('{"words":[],"scenes":[]}').ok, false);
+  assert.equal(parseCutJson('no json here').ok, false);
+});
+
+test('autoScenesFromWords: 5-14 word scenes, full first, no repeat type', () => {
+  const text = 'মাত্র দুই মার্কের জন্য সবাই ভুল করে থাকে। প্রথমে প্রশ্ন পড়ো তারপর অপশন দেখো শেষে উত্তর দাও। এতে ৯০ শতাংশ ভুল কমে যাবে নিশ্চিত।';
+  const words = text.split(/\s+/).map((word, i) => ({ n: i, word, start: i * 0.35, end: i * 0.35 + 0.3 }));
+  const scenes = autoScenesFromWords(words, words.length * 0.35);
+  assert.ok(scenes.length >= 2);
+  assert.equal(scenes[0].type, 'full');
+  assert.equal(scenes[0].start, 0);
+  for (let i = 1; i < scenes.length; i++) {
+    if (scenes[i].type !== 'full') assert.notEqual(scenes[i].type, scenes[i - 1].type);
+  }
+});
+
+test('style registry: Reel Edit free + navy-gold premium built in', () => {
+  const reel = getStyle('reel-edit');
+  assert.equal(reel.tier, 'free');
+  assert.equal(reel.layout.ringSize, 59);
+  const navy = getStyle('atlas-navy-gold');
+  assert.equal(navy.tier, 'premium');
+  assert.equal(navy.variant, 'premium');
+  assert.ok(listStyles().length >= 7, 'auto styles joined registry');
+});
+
+test('style registry is pluggable: partial JSON config becomes a style', () => {
+  const cfg = validateStyleConfig({ id: 'My Test Style!', name: 'My Test', colors: { accent: '#06B6D4' } });
+  assert.equal(cfg.id, 'my-test-style');
+  assert.equal(cfg.colors.accent, '#06B6D4');
+  assert.ok(cfg.font.display.includes('Hind Siliguri'), 'missing fields fall back');
+  const added = importStyleJson(JSON.stringify({ id: 'unit-test-style', name: 'Unit Test', variant: 'minimal', layout: { videoMode: 'mobile' } }));
+  assert.equal(added[0].variant, 'minimal');
+  assert.equal(getStyle('unit-test-style').layout.videoMode, 'mobile');
+  assert.ok(listStyles().some((s) => s.id === 'unit-test-style'), 'appears in picker list');
+  assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
+});

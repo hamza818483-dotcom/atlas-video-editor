@@ -205,8 +205,9 @@ export default function App(){
  },[setClips]);
  const importAssets=(next:MediaAsset[])=>{registerAssets(next);if(next.length){setPlaying(false);addAsset(next[0]);setApiStatus('Media imported');}};
  const openAsset=(a:MediaAsset)=>{const existing=clips.find(c=>(c.mediaKey||c.mediaId)===a.id);if(existing){setSelectedId(existing.id);setTime(existing.start)}else addAsset(a);setPlaying(false)};
- const cutMasterUpload=useCallback(async(u:string)=>{
-  try{const file=await fetch(u).then(r=>{if(!r.ok)throw new Error('Media unavailable');return r.blob()});const kind=file.type.startsWith('audio/')?'audio':'video';const a=await makeAsset(new File([file],kind==='audio'?'CutMaster audio':'CutMaster video',{type:file.type||'video/webm'}));registerAssets([a]);addAsset(a,0);setCueSource(a.id);setVideoFile(a.file??null);setCues([]);setTime(0);setPlaying(false)}catch(e){setApiStatus(String(e))}
+ const cutMasterUpload=useCallback(async(f:File)=>{
+  // Original file-tai ekbar register hoy — duplicate copy/name-change nai.
+  try{const a=await makeAsset(f);registerAssets([a]);addAsset(a,0);setCueSource(a.id);setVideoFile(f);setCues([]);setTime(0);setPlaying(false)}catch(e){setApiStatus(String(e))}
  },[registerAssets,addAsset]);
  const homeUpload=async(u:string,n:string,f?:File)=>{try{
   const a=f?await makeAsset(f):{id:crypto.randomUUID(),url:u,name:n,kind:'video' as const,size:0,duration:await probeMedia(u,'video')};
