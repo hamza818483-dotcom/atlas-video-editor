@@ -16,21 +16,24 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
   const duration=Math.max(composition.duration,timelineEnd(composition.clips)),mime=mimeFor(format);
   const enabled=composition.clips.filter(c=>compositionHasSource(c,composition.tracks));
   const missing=enabled.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
-  const hasContent=enabled.some(c=>c.src||c.text||c.hero);
+  const hasContent=enabled.some(c=>c.src||c.text||c.hero||c.track==='graphic');
   // Unsupported placeholder effect tokens cannot silently become a claimed effect render.
-  const placeholders=enabled.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero);
+  const placeholders=enabled.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero&&c.track!=='graphic');
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;abortRef.current?.abort();if(resultRef.current)URL.revokeObjectURL(resultRef.current)}},[]);
   const exportTimeline=async()=>{
     const canvas=canvasRef.current;if(!canvas||busy||!mime||missing.length||!hasContent||duration<=0)return;
     const controller=new AbortController();abortRef.current=controller;const signal=controller.signal;
-    const snapshot=structuredClone({...composition,duration});onStart();setStatus('Preparing timeline…');setBusy(true);setProgress(0);
-    const renderer=new TimelineRenderer(canvas);let stream:MediaStream|undefined;let recorder:MediaRecorder|undefined;let raf=0;
+    onStart();setStatus('Preparing timeline…');setBusy(true);setProgress(0);
+    const renderer=new TimelineRenderer(canvas);
+    const burnIssue=()=>renderer.lastBurnStats.skipped.length?new Error('Overlay could not be rendered: '+renderer.lastBurnStats.skipped.map(s=>s.id).join(', ')):undefined;
+    let stream:MediaStream|undefined;let recorder:MediaRecorder|undefined;let raf=0;
     try{
+      const snapshot=structuredClone(renderer.snapshotComposition({...composition,duration}));
       // Start AudioContext from the user's export gesture, before asynchronous preparation.
       const needsAudio=snapshot.clips.some(c=>!!c.src&&compositionHasSource(c,snapshot.tracks)&&kindOf(c)!=='image'&&c.track!=='text');
       const audio=needsAudio?await renderer.enableAudio():undefined;await renderer.prepare(snapshot,signal);
       if(signal.aborted)throw new Error('Cancelled');
-      await document.fonts?.ready;renderer.render(snapshot,0,false);
+      await document.fonts?.ready;renderer.render(snapshot,0,false);const firstIssue=burnIssue();if(firstIssue)throw firstIssue;
       // Request a frame explicitly after drawing, including static or text-only
       // compositions where automatic canvas capture may stop emitting frames.
       const canRequest='CanvasCaptureMediaStreamTrack' in window&&'requestFrame' in CanvasCaptureMediaStreamTrack.prototype;
@@ -53,7 +56,7 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
           const issue=renderer.issue(snapshot,t);if(issue){stop(new Error(issue));return}
           if(document.hidden){stop(new Error('Export interrupted: keep this tab visible'));return}
           if(t>=duration){stop();return}
-          const frame=Math.floor(t*fps);if(frame!==lastFrame){lastFrame=frame;renderer.render(snapshot,frame/fps,true);requestFrame()}setProgress(Math.min(99,Math.floor(t/duration*100)));raf=requestAnimationFrame(tick);
+          const frame=Math.floor(t*fps);if(frame!==lastFrame){lastFrame=frame;renderer.render(snapshot,frame/fps,true);const failure=burnIssue();if(failure){stop(failure);return}requestFrame()}setProgress(Math.min(99,Math.floor(t/duration*100)));raf=requestAnimationFrame(tick);
         };
         renderer.render(snapshot,0,true);requestFrame();raf=requestAnimationFrame(tick);
       });

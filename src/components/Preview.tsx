@@ -5,6 +5,7 @@ import {frameAt,kindOf,sourceTime,rateOf,activeAt} from '../lib/composition';
 import type { CaptionCue } from '../auto/captions';
 import {startFaceTracking,panForFaceX,type FaceTrackStatus} from '../lib/faceTrack';
 import ColorWheel from './ColorWheel';
+import {karaokeWordStyle,isKaraokeId} from '../lib/subtitleAnim';
 import {transformAt,writeKeyframe,normalizeTransform} from '../lib/clipVisuals';
 
 export interface PreviewProps {
@@ -481,16 +482,18 @@ export default function Preview({
               onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:true,mode:'resize'}}}>↘</span>}
             {cues && cues.length ? (
               activeCue ? (
-                <p key={activeCue.id} title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('cue',activeCue.text||activeCue.words.map(w=>w.word).join(' '))}} className="animate-sabbir-pop cursor-text font-extrabold leading-[1.15]"
-                  style={{ fontSize: `clamp(20px, ${(heroSize * 0.13).toFixed(2)}cqw, 46px)`, textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 1px 3px rgba(0,0,0,0.9)' }}>
+                <p key={activeCue.id} title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('cue',activeCue.text||activeCue.words.map(w=>w.word).join(' '))}} className={`cursor-text font-extrabold leading-[1.15] ${isKaraokeId(subtitle.entrance)?'':'animate-sabbir-pop'}`}
+                  style={{ fontSize: `clamp(20px, ${(heroSize * 0.13).toFixed(2)}cqw, 46px)`, ...(isKaraokeId(subtitle.entrance)?{filter:'drop-shadow(0 2px 6px rgba(0,0,0,0.8))'}:{textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 1px 3px rgba(0,0,0,0.9)'}) }}>
                   {activeCue.words.map((w, i) => {
                     const state = cueClock >= w.end ? 'done' : cueClock >= w.start ? 'now' : 'next';
                     return (
-                      <span key={i} className="inline-block transition-all duration-100"
+                      <span key={i} className={`inline-block ${isKaraokeId(subtitle.entrance)?'':'transition-all duration-100'}`}
                         style={{
-                          ...(gradientOn ? gradientText(state === 'now') : { color: state === 'now' ? '#F97316' : '#fff' }),
-                          opacity: state === 'next' ? 0.55 : 1,
-                          transform: state === 'now' ? 'scale(1.14)' : 'scale(1)',
+                          ...(isKaraokeId(subtitle.entrance) ? karaokeWordStyle(w,cueClock) : {
+                            ...(gradientOn ? gradientText(state === 'now') : { color: state === 'now' ? '#F97316' : '#fff' }),
+                            opacity: state === 'next' ? 0.55 : 1,
+                            transform: state === 'now' ? 'scale(1.14)' : 'scale(1)',
+                          }),
                         }}>
                         {w.word}{i < activeCue.words.length - 1 ? '\u00A0' : ''}
                       </span>

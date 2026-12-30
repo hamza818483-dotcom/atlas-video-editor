@@ -2,7 +2,9 @@ import {VoiceoverPanel} from './components/VoiceoverPanel';
 
 import {Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import TopBar from './components/TopBar';import Home from './components/Home';import Preview from './components/Preview';import Timeline from './components/Timeline';
-import Sidebar,{type EditorTab} from './components/Sidebar';
+import {useViewportMode} from './components/DesktopToggle';
+import {isKaraokeId,KARAOKE_ID,KARAOKE_SPOKEN_COLOR} from './lib/subtitleAnim';
+import Sidebar,{canonicalTab,type EditorTab} from './components/Sidebar';
 import BottomNav,{GROUP_OF} from './components/BottomNav';
 import SubtitlePanel from './components/SubtitlePanel';import TextPanel from './components/TextPanel';import StockPanel from './components/StockPanel';
 import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel from './components/TransitionsPanel';import LayoutsPanel from './components/LayoutsPanel';
@@ -58,7 +60,6 @@ const TextAnimPanel=lazy(()=>import('./components/TextAnimPanel'));
 const BackgroundPanel=lazy(()=>import('./components/BackgroundPanel'));
 const LogoWatermarkPanel=lazy(()=>import('./components/LogoWatermarkPanel'));
 const ProgressBarPanel=lazy(()=>import('./components/ProgressBarPanel'));
-const ExportBurnPanel=lazy(()=>import('./components/ExportBurnPanel'));
 const BinsPanel=lazy(()=>import('./components/BinsPanel'));
 
 declare global{interface Window{ATLAS_EDITOR?:any}}
@@ -76,7 +77,7 @@ function hashParams():URLSearchParams{try{return new URLSearchParams(location.ha
 const savedSession=readSession();
 const savedProject=(savedSession.project&&typeof savedSession.project==='object')?savedSession.project:{};
 const urlTabRaw=new URLSearchParams(location.search).get('tab')||hashParams().get('tab');
-const initialTab:EditorTab=VALID_TABS.includes(urlTabRaw as EditorTab)?urlTabRaw as EditorTab:VALID_TABS.includes(savedSession.tab)?savedSession.tab:'Subtitle';
+const initialTab:EditorTab=canonicalTab(VALID_TABS.includes(urlTabRaw as EditorTab)?urlTabRaw as EditorTab:VALID_TABS.includes(savedSession.tab)?savedSession.tab:'Subtitle');
 const liveSession=new URLSearchParams(location.search).get('live')||hashParams().get('live');const initialView:'home'|'editor'=liveSession?'editor':hashParams().get('view')==='home'?'home':(urlTabRaw||location.hash.includes('project=')||savedSession.view==='editor')?'editor':'home';
 const savedClips:Clip[]=Array.isArray(savedProject.clips)?savedProject.clips.map((c:any)=>normalizeClip(c)):[];
 const DEFAULT_CLIPS:Clip[]=[{id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},{id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#3F5A4C'},{id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#5A4A3A'},{id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#7A4E38'},{id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#3A4A66'}];
@@ -85,17 +86,15 @@ const savedDuration=Math.max(1,Number(savedSession.duration)||30);
 const savedTime=Math.max(0,Math.min(savedDuration,Number(savedSession.time)||0));
 const savedCues:any[]=Array.isArray(savedSession.cues)?savedSession.cues:Array.isArray(savedProject.cues)?savedProject.cues:[];
 export default function App(){
- const [name,setName]=useState<string>(typeof savedProject.name==='string'&&savedProject.name?savedProject.name:'ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>(initialTab);const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(initialView);const openTab=(t:EditorTab)=>{setTab(t);setView('editor')};
+ const [name,setName]=useState<string>(typeof savedProject.name==='string'&&savedProject.name?savedProject.name:'ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>(initialTab);const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(initialView);const openTab=(t:EditorTab)=>{setTab(canonicalTab(t));setView('editor')};
  const fpsRef=useRef(initialTimeline.fps);const [playing,setPlaying]=useState(false);const [time,setTimeRaw]=useState(savedTime);const playbackAnchor=useRef({time:savedTime,now:0});const setTime=useCallback((value:number|((old:number)=>number))=>setTimeRaw(old=>{const next=frameToSeconds(secondsToFrame(typeof value==='function'?value(old):value,fpsRef.current),fpsRef.current);playbackAnchor.current={time:next,now:performance.now()};return next}),[]);const [demoDuration,setDuration]=useState(savedDuration);const [cues,setCues]=useState<any[]>(savedCues);const [videoFile,setVideoFile]=useState<File|null>(null);
- const [compositionView,setCompositionView]=useState<CompositionView>(readCompositionView);const [assets,setAssets]=useState<MediaAsset[]>([]);const [hiddenAssets,setHiddenAssets]=useState<string[]>(Array.isArray(savedSession.hiddenAssets)?savedSession.hiddenAssets:[]);const [cueSource,setCueSource]=useState<string>(typeof savedSession.cueSource==='string'?savedSession.cueSource:'');const ownedUrls=useRef(new Set<string>());const pendingAssets=useRef(new Set<string>());const [layout,setLayout]=useState<string>(savedProject.layout||'full');const [transition,setTransition]=useState<string>(savedProject.transition||'light-leak');
+ const [compositionView,setCompositionView]=useState<CompositionView>(readCompositionView);const [assets,setAssets]=useState<MediaAsset[]>([]);const [storedIds,setStoredIds]=useState<string[]>([]);const [hiddenAssets,setHiddenAssets]=useState<string[]>(Array.isArray(savedSession.hiddenAssets)?savedSession.hiddenAssets:[]);const [cueSource,setCueSource]=useState<string>(typeof savedSession.cueSource==='string'?savedSession.cueSource:'');const ownedUrls=useRef(new Set<string>());const pendingAssets=useRef(new Set<string>());const [layout,setLayout]=useState<string>(savedProject.layout||'full');const [transition,setTransition]=useState<string>(savedProject.transition||'light-leak');
  const [preset,setPreset]=useState<string>(savedProject.preset||'teaching');const [musicVolume,setMusicVolume]=useState(Number(savedProject.musicVolume??20));const [sfxVolume,setSfxVolume]=useState(Number(savedProject.sfxVolume??45));
  const [duckMusic,setDuckMusic]=useState(savedProject.duckMusic??false);
  const [selectedId,setSelectedId]=useState<string|null>(typeof savedSession.selectedId==='string'?savedSession.selectedId:null);
- // Layout is automatic only: desktop at >=1024px viewport, mobile below. No mode buttons.
+ // The persisted viewport choice drives both React state and CSS.
  useEffect(()=>{void cleanupOldCaches()},[]);
- const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
- useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
- const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
+ const [effectiveMode]=useViewportMode();const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
  const [chrome,setChrome]=useState(()=>loadExportState());const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
  const {state:timeline,command:timelineCommand,setClips,undo,redo,reset:resetTimeline,canUndo,canRedo}=useTimelineEngine(initialTimeline);
  const clips=timeline.clips;fpsRef.current=timeline.fps;
@@ -131,12 +130,13 @@ export default function App(){
  const composition:Composition=useMemo(()=>({clips:renderedClips,tracks:timeline.tracks,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[renderedClips,timeline.tracks,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
  useEffect(()=>{setTime(t=>Math.min(t,duration))},[duration]);
  useEffect(()=>{let live=true;void listStoredAssets().then(list=>{
+   if(live)setStoredIds(prev=>[...new Set([...prev,...list.map(a=>a.id)])]);
    for(const a of list){if(!live){URL.revokeObjectURL(a.url);continue}if(pendingAssets.current.has(a.id)){URL.revokeObjectURL(a.url);continue}pendingAssets.current.add(a.id);ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===a.id)?prev:[...prev,a]);}
  }).catch(()=>{});return()=>{live=false}},[]);
  // Media URLs are owned by the app rather than a transient panel. Undo and tab navigation stay valid.
  useEffect(()=>{const needed=walkLeafClips(clips).map(c=>c.mediaKey||c.mediaId).filter((id):id is string=>!!id);
    for(const id of needed){if(assets.some(a=>a.id===id)||pendingAssets.current.has(id))continue;pendingAssets.current.add(id);
-    void restoreAsset(id).then(async a=>{if(a)return a;const blob=await getMediaBlob(id);if(!blob)return null;const file=blob instanceof File?blob:new File([blob],id,{type:blob.type});const asset=await makeAsset(file);return {...asset,id}}).then(a=>{if(a){ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===id)?prev:[...prev,a]);if(id===cueSource&&a.file)setVideoFile(a.file)}}).catch(()=>{});}
+    void getMediaBlob(id).then(async blob=>{if(!blob)return restoreAsset(id);const file=blob instanceof File?blob:new File([blob],id,{type:blob.type});const asset=await makeAsset(file);return {...asset,id}}).then(a=>{if(a){ownedUrls.current.add(a.url);setStoredIds(prev=>[...new Set([...prev,id])]);setAssets(prev=>prev.some(x=>x.id===id)?prev:[...prev,a]);if(id===cueSource&&a.file)setVideoFile(a.file)}}).catch(()=>{});}
  },[clips,assets]);
  useEffect(()=>()=>{for(const url of ownedUrls.current)URL.revokeObjectURL(url)},[]);
 
@@ -159,7 +159,7 @@ export default function App(){
  useEffect(()=>{try{const h=hashParams();if(view==='editor'){h.set('tab',tab);h.delete('view')}else{h.set('view','home');h.delete('tab')}
   const next='#'+h.toString();if(location.hash!==next)history.replaceState(null,'',location.pathname+location.search+next)}catch{}},[view,tab]);
  useEffect(()=>{const onHash=()=>{const h=hashParams();const t=h.get('tab');
-   if(t&&VALID_TABS.includes(t as EditorTab)){setTab(t as EditorTab);setView('editor')}
+   if(t&&VALID_TABS.includes(t as EditorTab)){setTab(canonicalTab(t as EditorTab));setView('editor')}
    else if(h.get('view')==='home')setView('home')};
   window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[]);
 
@@ -181,7 +181,7 @@ export default function App(){
  const add=(title:string,track:TrackKind='stock')=>{const c=addClip({title,track,start:time,duration:4,...(track==='text'?{text:title}:{})});
   window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return c};
  const registerAssets=useCallback((next:MediaAsset[])=>{
-  next.forEach(a=>{ownedUrls.current.add(a.url);pendingAssets.current.add(a.id);if(a.file)void putMediaFile(a.file,a.id,a.duration).then(media=>timelineCommand({type:'registerMedia',media})).catch(e=>setApiStatus(String(e)+' — keep this tab open; relink after reload'));});
+  next.forEach(a=>{ownedUrls.current.add(a.url);pendingAssets.current.add(a.id);if(a.file)void putMediaFile(a.file,a.id,a.duration).then(media=>{setStoredIds(prev=>[...new Set([...prev,media.id])]);timelineCommand({type:'registerMedia',media})}).catch(e=>setApiStatus(String(e)+' — keep this tab open; relink after reload'));});
   setAssets(prev=>[...next.filter(a=>!prev.some(b=>b.id===a.id)),...prev]);
  },[timelineCommand]);
  useEffect(()=>{
@@ -232,7 +232,7 @@ export default function App(){
 
  // URL params: #project=<base64url JSON> or ?name=&preset=&layout=&small=&hero=&tab=
  useEffect(()=>{const raw=projectFromUrl();if(raw)applyProject(raw);
-   const t=new URLSearchParams(location.search).get('tab');if(t&&VALID_TABS.includes(t as EditorTab)){setTab(t as EditorTab);setView('editor')}
+   const t=new URLSearchParams(location.search).get('tab');if(t&&VALID_TABS.includes(t as EditorTab)){setTab(canonicalTab(t as EditorTab));setView('editor')}
  },[applyProject]);
  useEffect(()=>{
   if(!playing||view!=='editor')return;
@@ -260,7 +260,7 @@ export default function App(){
    addSubtitle:(o:any={})=>{setSubtitle(s=>({...s,...o}));const clip=addClip({track:'text',title:o.title||'Subtitle bottom',start:o.start??stateRef.current.time,duration:o.duration??4,text:o.small,hero:o.hero});setTab('Subtitle');return clip},
    addStock:(o:any={})=>{const clip=addClip({track:'stock',title:o.title||o.query||'Stock',src:o.src,start:o.start,duration:o.duration});setTab('Stock');return clip},
    setLayout:(l:string)=>{setLayout(l);return l},setPreset:(p:string)=>{setPreset(p);return p},
-   setTransition:(t:string)=>{setTransition(t);return t},setTab:(t:EditorTab)=>{setTab(t);setView('editor');return t},
+   setTransition:(t:string)=>{setTransition(t);return t},setTab:(t:EditorTab)=>{setTab(canonicalTab(t));setView('editor');return t},
    seek:(t:number)=>{const next=frameToSeconds(secondsToFrame(Math.max(0,Math.min(stateRef.current.duration,Number(t)||0)),fpsRef.current),fpsRef.current);setTime(next);return next},
    play:()=>{if(stateRef.current.time>=stateRef.current.duration)setTime(0);setPlaying(true);return true},pause:()=>{setPlaying(false);return false},
    exportProject:()=>({project:structuredClone(stateRef.current.project),url:editorUrlForProject(stateRef.current.project)}),
@@ -315,14 +315,20 @@ export default function App(){
  const importJson=async(f:File)=>{try{applyProject(JSON.parse(await f.text()));setApiStatus('Imported '+f.name)}catch{alert('Invalid project JSON')}};
 
  return <div className={"atlas-editor min-h-screen mode-"+effectiveMode+" view-"+view} data-mode={effectiveMode}>
-  <TopBar name={name} setName={setName} onSave={save} onLoad={load} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} sidebarOpen={sidebarOpen} onToggleSidebar={()=>setSidebarOpen(o=>!o)} onHome={()=>setView('home')} onExport={()=>openTab('Export')} onClearStorage={async()=>{const b=await storageBreakdown();if(confirm(formatStorageBreakdown(b)+'\n\nClear saved media and caches? Project edits stay, but you must relink media after reload.')){await clearAllStorage();setApiStatus('Saved media cleared — relink after reload')}}}/>
+  <TopBar name={name} setName={setName} onSave={save} onLoad={load} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} sidebarOpen={sidebarOpen} onToggleSidebar={()=>setSidebarOpen(o=>!o)} onHome={()=>setView('home')} onExport={()=>openTab('Export')} onClearStorage={async()=>{const b=await storageBreakdown();if(confirm(formatStorageBreakdown(b)+'\n\nClear saved media and caches? Project edits stay, but you must relink media after reload.')){await clearAllStorage();setStoredIds([]);setApiStatus('Saved media cleared — relink after reload')}}}/>
   <Sidebar open={sidebarOpen} onClose={()=>setSidebarOpen(false)} tab={tab} setTab={openTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
   {view==='home'?<Home onOpen={openTab} onAllTools={()=>setSidebarOpen(true)} onSample={()=>openTab('Presets')} onVideo={homeUpload}/>:<>
   <div className="editor-grid">
    <section data-live-target="panel" id="editor-panel" className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
     <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-[17px] font-bold leading-tight">{TAB_LABELS[tab]?.[0]||tab}</h2><p className="text-xs muted">{GROUP_OF[tab]?GROUP_OF[tab]+' › ':''}{TAB_LABELS[tab]?.[1]||tab}</p></div>
      {apiStatus&&<span role="status" className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
-    {tab==='Media'&&<><MediaPanel items={assets.filter(a=>!hiddenAssets.includes(a.id))} onImport={importAssets} onAdd={addAsset} onPreview={openAsset} onRemove={a=>setHiddenAssets(prev=>[...prev,a.id])} onAddText={()=>openTab('Text')}/><Suspense fallback={null}><BinsPanel items={assets} clips={clips} onAdd={addAsset} onPreview={openAsset} onStatus={setApiStatus}/></Suspense></>}
+    {tab==='Media'&&<><MediaPanel items={assets.filter(a=>!hiddenAssets.includes(a.id))} onImport={importAssets} onAdd={addAsset} onPreview={openAsset} onRemove={a=>setHiddenAssets(prev=>[...prev,a.id])} onAddText={()=>openTab('Text')}/><Suspense fallback={null}><BinsPanel items={assets} clips={clips} registry={timeline.media} storedIds={storedIds} onAdd={addAsset} onPreview={openAsset} onStatus={setApiStatus} onRelinked={result=>{
+      const a=result.asset;ownedUrls.current.add(a.url);pendingAssets.current.add(a.id);
+      setAssets(prev=>[a,...prev.filter(old=>old.id!==a.id)]);
+      if(result.media)timelineCommand({type:'registerMedia',media:result.media});
+      setStoredIds(prev=>result.persisted?[...new Set([...prev,a.id])]:prev.filter(id=>id!==a.id));
+      if(a.id===cueSource&&a.file)setVideoFile(a.file);
+    }}/></Suspense></>}
     {tab==='Subtitle'&&<><SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/><TimelineSubtitles clips={clips} onImport={next=>{setClips(prev=>[...prev,...next]);setApiStatus('Subtitles imported')}}/></>}
     {tab==='Text'&&<TextPanel onAdd={(t,style)=>addClip({title:t,text:t,track:'text',start:time,duration:4,...style})}/>}
     {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,mediaKind:'video',start:time,duration:4});setSelectedId(c.id)})()}/>}
@@ -336,8 +342,8 @@ export default function App(){
     }}/></>}
     {tab==='Progress'&&<ProgressPanel onAdd={(t)=>add(t,'graphic')}/>}
     {tab==='Presets'&&<PresetsPanel preset={preset} setPreset={setPreset} onApply={(p:any)=>{setPreset(p.id);setLayout(p.layout);setTransition(p.transition);setSubtitle((s:any)=>({...s,...p.subtitle,small:s.small,hero:s.hero}));setMusicVolume(Math.round(p.musicVolume*100));setSfxVolume(Math.round(p.sfxVolume*100));setApiStatus(p.name+' applied')}}/>}
-    {(tab==='Skills'||tab==='Tools')&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(x as EditorTab)}/>}
-    {(tab==='Systems'||tab==='Tools')&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(x as EditorTab)}/>}
+    {(tab==='Skills'||tab==='Tools')&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(canonicalTab(x as EditorTab))}/>}
+    {(tab==='Systems'||tab==='Tools')&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(canonicalTab(x as EditorTab))}/>}
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {(tab==='Pro'||tab==='StudioPro')&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
     {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
@@ -352,7 +358,7 @@ export default function App(){
     {(tab==='ProPanels'||tab==='StudioPro')&&<ProPanels/>}
     {tab==='AutoZoom'&&<AutoZoomPanel onAdd={(t:string)=>add(t,'graphic')} cues={cues} currentTime={time} duration={duration}/>}
     {(tab==='Silence'||tab==='CutMaster')&&<SilencePanel onAdd={(t:string)=>add(t,'graphic')} durationMs={Math.round(duration*1000)}/>}
-    {(tab==='CaptionStyle'||tab==='Subtitle')&&<CaptionStylePanel smallText={subtitle.small} heroText={subtitle.hero} onApply={(cfg:any)=>{if(cfg?.heroColor)setSubtitle(s=>({...s,heroColor:cfg.heroColor}));setApiStatus('Caption style applied')}}/>}
+    {(tab==='CaptionStyle'||tab==='Subtitle')&&<CaptionStylePanel smallText={subtitle.small} heroText={subtitle.hero} onApply={(cfg:any)=>{if(cfg?.styleId==='karaoke-purple')setSubtitle(s=>({...s,entrance:KARAOKE_ID,heroColor:KARAOKE_SPOKEN_COLOR,gradient:false}));else if(cfg?.heroColor||cfg?.highlightColor)setSubtitle(s=>({...s,heroColor:cfg.heroColor??cfg.highlightColor,entrance:isKaraokeId(s.entrance)?'pop':s.entrance,gradient:!!cfg.gradient}));setApiStatus('Caption style applied')}}/>}
     {(tab==='Stock2'||tab==='Stock')&&<StockPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Stock',track:'stock',src:t.url||t.src,mediaKind:'video',start:time,duration:t.duration||4})}/>}
     {(tab==='Music2'||tab==='Audio')&&<MusicPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Music',track:'audio',src:t.url||t.src,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:musicVolume/100,audioRole:'music'})} volume={musicVolume} onVolumeChange={setMusicVolume} ducking={duckMusic} onDuckingChange={setDuckMusic}/>}
     {tab==='Beat'&&<BeatPanel cues={cues} duration={duration} onAdd={(t:string)=>add(t,'graphic')}/>}
@@ -374,7 +380,6 @@ export default function App(){
     {tab==='Background'&&<BackgroundPanel value={chrome.background} onChange={(background:any)=>{setChrome(saveExportState({...chrome,background}));setApiStatus('Background saved')}}/>}
     {tab==='LogoWatermark'&&<LogoWatermarkPanel value={chrome.logo} onChange={(logo:any)=>{setChrome(saveExportState({...chrome,logo}));setApiStatus('Logo saved')}}/>}
     {(tab==='ProgressBar'||tab==='Progress')&&<ProgressBarPanel value={chrome.progressBar} onChange={(progressBar:any)=>{setChrome(saveExportState({...chrome,progressBar}));setApiStatus('Progress bar saved')}}/>}
-    {(tab==='ExportBurn'||tab==='Export')&&<ExportBurnPanel projectName={name}/>}
     </Suspense>
     {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>

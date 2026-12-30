@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import type {EditorTab} from './Sidebar';
+import {canonicalTab,type EditorTab} from './Sidebar';
 
 /* Ekta-i navigation: niche 5 nav (Home Video Text Style Download).
    Prottek nav tap korle upore sheet khule — oi nav-er sob option Bangla-te,
@@ -100,7 +100,7 @@ export default function BottomNav({tab,onTab,onAction}:{tab:EditorTab;onTab:(t:E
  const pick=(o:Opt)=>{
   setOpen(null);
   if(o.tab){onTab(o.tab);
-   if(window.innerWidth<1024)setTimeout(()=>document.getElementById('editor-panel')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
+   if(document.documentElement.dataset.viewport==='mobile')setTimeout(()=>document.getElementById('editor-panel')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
   }else if(o.action)onAction(o.action);
  };
 
@@ -115,7 +115,7 @@ export default function BottomNav({tab,onTab,onAction}:{tab:EditorTab;onTab:(t:E
      </button>
     </div>
     <div className="nav-sheet-grid">
-     {group.opts.map(o=><button key={o.bn} type="button" onClick={()=>pick(o)}
+     {group.opts.filter(o=>!o.tab||canonicalTab(o.tab)===o.tab).map(o=><button key={o.bn} type="button" onClick={()=>pick(o)}
        className={'nav-opt'+(o.tab&&o.tab===tab?' nav-opt-active':'')} aria-current={o.tab===tab?'page':undefined}>
       <strong>{o.bn}</strong><span>{o.hint}</span>
      </button>)}

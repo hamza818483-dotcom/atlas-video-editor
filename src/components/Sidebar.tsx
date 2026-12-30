@@ -73,7 +73,9 @@ function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:Editor
  </button>;
 }
 
-const MERGED_TABS=new Set(['Stock2','Music2','Sfx','GraphicsBrowser','Shapes','Stickers','Frames','ProgressBar','CaptionStyle','TextAnim','Filter','ProPanels','Pro','Templates','Skills','Systems','Silence','ExportBurn']);
+export const MERGED_TAB_TARGETS:Partial<Record<EditorTab,EditorTab>>={Stock2:'Stock',Music2:'Audio',Sfx:'Audio',GraphicsBrowser:'Graphics',Shapes:'Graphics',Stickers:'Graphics',Frames:'Graphics',ProgressBar:'Progress',CaptionStyle:'Subtitle',TextAnim:'Subtitle',Filter:'Effects',ProPanels:'StudioPro',Pro:'StudioPro',Templates:'Presets',Skills:'Tools',Systems:'Tools',Silence:'CutMaster',ExportBurn:'Export'};
+export const canonicalTab=(tab:EditorTab):EditorTab=>MERGED_TAB_TARGETS[tab]??tab;
+const MERGED_TABS=new Set(Object.keys(MERGED_TAB_TARGETS));
 function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
  return <nav aria-label="Editor" className="atlas-nav-sections space-y-3 p-2">
   {sections.map(s=><div key={s.title}>

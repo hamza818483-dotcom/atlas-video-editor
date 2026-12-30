@@ -44,6 +44,7 @@ export default function BinsPanel({ items, clips = [], registry = [], storedIds,
   const relinkInput = useRef<HTMLInputElement>(null);
   const bulkInput = useRef<HTMLInputElement>(null);
   const proxyUrls = useRef<string[]>([]);
+  const proxyGeneration=useRef(0);
 
   const update = useCallback((next: BinsState) => { setState(next); saveBinsState(next); }, []);
   const say = useCallback((msg: string) => { setNotice(msg); onStatus?.(msg); }, [onStatus]);
@@ -60,20 +61,24 @@ export default function BinsPanel({ items, clips = [], registry = [], storedIds,
   const proxyTotal = useMemo(() => Object.values(proxies).reduce((s, p) => s + p.bytes, 0), [proxies]);
 
   const refreshProxies = useCallback(async () => {
+    const generation=++proxyGeneration.current;
+    const urls:string[]=[];
     try {
       const metas = await listThumbnailProxies();
       const next: Record<string, ProxyMeta> = {};
       for (const m of metas) {
         const full = await getThumbnailProxy(m.assetId);
         const url = full ? URL.createObjectURL(full.blob) : undefined;
-        if (url) proxyUrls.current.push(url);
+        if (url) urls.push(url);
         next[m.assetId] = { bytes: m.bytes, frames: m.frames, url };
       }
+      if(generation!==proxyGeneration.current){urls.forEach(u=>URL.revokeObjectURL(u));return;}
+      proxyUrls.current.forEach(u=>URL.revokeObjectURL(u));proxyUrls.current=urls;
       setProxies(next);
-    } catch { /* proxy store unavailable: panel still works without proxies */ }
+    } catch { urls.forEach(u=>URL.revokeObjectURL(u)); /* proxy store unavailable */ }
   }, []);
   useEffect(() => { void refreshProxies(); }, [refreshProxies]);
-  useEffect(() => () => { proxyUrls.current.forEach(u => URL.revokeObjectURL(u)); }, []);
+  useEffect(() => () => { ++proxyGeneration.current;proxyUrls.current.forEach(u => URL.revokeObjectURL(u));proxyUrls.current=[]; }, []);
 
   const addBin = () => {
     if (!newBinName.trim()) return;
@@ -112,7 +117,7 @@ export default function BinsPanel({ items, clips = [], registry = [], storedIds,
     const target = relinkTarget.current;
     if (!file || !target) return;
     setBusy(target.id);
-    try { applyRelink(await relinkInPlace(target, file)); }
+    try { applyRelink(await relinkInPlace(target, file, {minDurationSec:target.minDurationSec})); }
     catch (err) { say(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(null); }
   };

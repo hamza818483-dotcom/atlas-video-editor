@@ -143,7 +143,7 @@ export const binOf = (state: BinsState, assetId: string): string =>
 /* ------------------------------------------------------- usage / missing */
 
 /** Minimal clip shape so this lib does not depend on App's Clip type. */
-export interface ClipRef { mediaKey?: string; mediaId?: string; compound?: { children: ClipRef[] } }
+export interface ClipRef { mediaKey?: string; mediaId?: string; title?:string; mediaKind?:MediaKind; sourceOffset?:number; duration?:number; rate?:number; compound?: { children: ClipRef[] } }
 
 export function usedCounts(clips: ClipRef[] = []): Map<string, number> {
   const counts = new Map<string, number>();
@@ -165,6 +165,7 @@ export interface MissingAsset {
   size: number;
   duration?: number; // seconds, if known from registry/clips
   usedBy: number;
+  minDurationSec?:number;
 }
 
 const kindOfMime = (mime: string): MediaKind | 'unknown' =>
@@ -195,6 +196,18 @@ export function findMissingAssets(
       out.set(id, { id, name: id, kind: 'unknown', size: 0, usedBy: n });
     }
   }
+  const visit=(list:ClipRef[])=>{
+    for(const clip of list){
+      const id=clip.mediaKey||clip.mediaId;const row=id?out.get(id):undefined;
+      if(row){
+        if(row.kind==='unknown'&&clip.mediaKind)row.kind=clip.mediaKind;
+        if(row.name===id&&clip.title)row.name=clip.title;
+        row.minDurationSec=Math.max(row.minDurationSec??0,(clip.sourceOffset??0)+(clip.duration??0)*(clip.rate??1));
+      }
+      if(clip.compound?.children)visit(clip.compound.children);
+    }
+  };
+  visit(clips);
   return [...out.values()].sort((a, b) => b.usedBy - a.usedBy || a.name.localeCompare(b.name));
 }
 
@@ -527,7 +540,7 @@ export async function relinkMany(
   const { matches, unmatchedFiles, unmatchedMissing } = matchRelinkCandidates(missing, files);
   const results: RelinkResult[] = []; const errors: string[] = [];
   for (const match of matches) {
-    try { results.push(await relinkInPlace(match.missing, match.file)); }
+    try { results.push(await relinkInPlace(match.missing, match.file,{minDurationSec:match.missing.minDurationSec})); }
     catch (e) { errors.push(`${match.missing.name}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   return { results, unmatchedFiles, unmatchedMissing, errors };

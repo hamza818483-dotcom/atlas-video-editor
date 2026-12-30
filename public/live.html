@@ -38,6 +38,7 @@ figcaption{color:#9aa0aa;font-size:13px;margin-top:4px}
 </style></head><body>
 <header><h1><span class="dot"></span>ATLAS Live Edit</h1>
 <div class="d" id="meta">Muse এখন কী করছে, live দেখো</div>
+<div id="connection" class="d" role="status" aria-live="polite">সংযোগ হচ্ছে…</div>
 <div class="d">শেষ আপডেট: <span id="ago">—</span></div></header>
 <div id="nowbox"><div id="nowlabel">এখন Muse করছে</div>
 <div id="now">অপেক্ষা করছি…</div><div id="nowtool" style="display:none"></div>
@@ -50,7 +51,12 @@ figcaption{color:#9aa0aa;font-size:13px;margin-top:4px}
 <div id="list"></div>
 <script>
 const R2="https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev";
-let s=new URLSearchParams(location.search).get("s");
+const pinned=new URLSearchParams(location.search).get("s");
+let s=null,lastPayload="";
+const el=id=>document.getElementById(id);
+const validSession=v=>typeof v==="string"&&/^[a-zA-Z0-9._-]{1,128}$/.test(v)&&v!=="."&&v!=="..";
+const imageURL=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:""}catch{return ""}};
+async function getJSON(path){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);try{const r=await fetch(R2+path,{cache:"no-store",signal:controller.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
 let updatedEpoch=0,lastCount=0;const openSet=new Set();
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function agoText(){
@@ -62,38 +68,45 @@ function agoText(){
 }
 setInterval(()=>{ago.textContent=agoText();},1000);
 function toggle(i){openSet.has(i)?openSet.delete(i):openSet.add(i);
-  document.querySelectorAll(".ev").forEach(el=>el.classList.toggle("open",openSet.has(+el.dataset.i)));}
+  document.querySelectorAll(".ev").forEach(el=>{const open=openSet.has(+el.dataset.i);el.classList.toggle("open",open);el.setAttribute("aria-expanded",String(open));});}
 async function tick(){
  try{
-  if(!s){const l=await(await fetch(R2+"/live/latest.json?t="+Date.now())).json();s=l.session;}
-  const d=await(await fetch(R2+"/live/"+s+"/events.json?t="+Date.now())).json();
-  const evs=d.events||[],last=evs[evs.length-1];
+  const session=pinned??(await getJSON("/live/latest.json")).session;
+  if(!validSession(session))throw new Error("Invalid session");
+  const d=await getJSON("/live/"+session+"/events.json");
+  if(!Array.isArray(d.events))throw new Error("Invalid event list");
+  if(s!==session){s=session;openSet.clear();lastCount=0;lastPayload="";for(const id of ["raw","edited"]){el(id).removeAttribute("src");delete el(id).dataset.src;} }
+  const evs=d.events.filter(e=>e&&typeof e==="object"),last=evs[evs.length-1];
+  el("connection").textContent="সংযুক্ত · সর্বশেষ তথ্য পাওয়া গেছে";
   updatedEpoch=d.updated_epoch||(last&&last.epoch)||0;
   ago.textContent=agoText();
+  const payload=JSON.stringify(d);if(payload===lastPayload)return;lastPayload=payload;
+  if(!last){now.textContent="অপেক্ষা করছি…";detail.textContent="";nowtool.style.display="none";meta.textContent="Session: "+s;}
   if(last){now.textContent=last.step;detail.textContent=last.detail||"";
    if(last.tool){nowtool.textContent="Tool: "+last.tool;nowtool.style.display="inline-block";}
    else nowtool.style.display="none";
    meta.textContent="Session: "+s+" · "+evs.length+"টা step · শেষ step "+(d.updated||"");}
-  const fr=[...evs].reverse().find(e=>e.frame),rw=[...evs].reverse().find(e=>e.raw_frame);
-  if(fr&&edited.dataset.src!==fr.frame){edited.src=fr.frame;edited.dataset.src=fr.frame;}
-  if(rw&&raw.dataset.src!==rw.raw_frame){raw.src=rw.raw_frame;raw.dataset.src=rw.raw_frame;}
+  const fr=[...evs].reverse().find(e=>imageURL(e.frame)),rw=[...evs].reverse().find(e=>imageURL(e.raw_frame));
+  if(fr&&edited.dataset.src!==fr.frame){edited.src=imageURL(fr.frame);edited.dataset.src=fr.frame;}
+  if(rw&&raw.dataset.src!==rw.raw_frame){raw.src=imageURL(rw.raw_frame);raw.dataset.src=rw.raw_frame;}
   list.innerHTML=evs.map((e,i)=>{
    const rows=[["সময়",e.ts],["শুরু থেকে",e.elapsed_s+" সেকেন্ড"],["Tool",e.tool||"—"],
      ...Object.entries(e.params||{})]
      .map(([k,v])=>`<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
-   return `<div class="ev ${i===evs.length-1?"latest":""} ${openSet.has(i)?"open":""}" data-i="${i}" onclick="toggle(${i})">
-    ${e.frame?`<img class="thumb" src="${esc(e.frame)}" alt="">`:""}
+   return `<div class="ev ${i===evs.length-1?"latest":""} ${openSet.has(i)?"open":""}" data-i="${i}" role="button" tabindex="0" aria-expanded="${openSet.has(i)}" onclick="toggle(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggle(${i})}">
+    ${imageURL(e.frame)?`<img class="thumb" src="${esc(imageURL(e.frame))}" alt="">`:""}
     <div class="main"><span class="t">${esc(e.ts)}</span> <span class="step">${esc(e.step)}</span>
     ${e.tool?`<br><span class="tool">${esc(e.tool)}</span>`:""}
     <div class="d">${esc(e.detail||"")}</div>
     <div class="more"><table>${rows}</table>
-    ${e.frame?`<img class="big" src="${esc(e.frame)}" alt="">`:""}
-    ${e.raw_frame?`<div class="d">মূল ভিডিওর ফ্রেম</div><img class="big" src="${esc(e.raw_frame)}" alt="">`:""}
+    ${imageURL(e.frame)?`<img class="big" src="${esc(imageURL(e.frame))}" alt="">`:""}
+    ${imageURL(e.raw_frame)?`<div class="d">মূল ভিডিওর ফ্রেম</div><img class="big" src="${esc(imageURL(e.raw_frame))}" alt="">`:""}
     </div></div><div class="chev">›</div></div>`;}).join("");
   if(evs.length>lastCount){lastCount=evs.length;
     const el=document.querySelector(".ev.latest");
     if(el)el.scrollIntoView({behavior:"smooth",block:"center"});}
- }catch(e){detail.textContent="Live data এখনো আসেনি…";}
+ }catch(e){el("connection").textContent="সংযোগ বিচ্ছিন্ন — শেষ পাওয়া তথ্য দেখানো হচ্ছে";}
+ finally{setTimeout(tick,2000);}
 }
-tick();setInterval(tick,2000);
+tick();
 </script></body></html>

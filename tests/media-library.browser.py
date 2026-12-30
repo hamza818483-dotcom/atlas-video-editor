@@ -42,6 +42,16 @@ with TemporaryDirectory() as temp:
   page.get_by_role('button',name='Redo',exact=True).click();page.wait_for_function('ATLAS_EDITOR.getTimeline().clips[0].mediaKey!=="absent-asset"')
   page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
   page.wait_for_function(f'() => ({pixel})()[0]>180')
+  # Bins relink must update the current preview without reload; same ID.
+  page.evaluate('ATLAS_EDITOR.loadProject({clips:[{id:"bins-missing",track:"stock",title:"Missing bins image",mediaKey:"bins-absent",mediaKind:"image",start:0,duration:2}]})')
+  page.evaluate('ATLAS_EDITOR.setTab("Media")')
+  expect(bins.get_by_text('Missing bins image',exact=True)).to_be_visible()
+  with page.expect_file_chooser() as chooser:bins.locator('li').filter(has_text='Missing bins image').get_by_role('button',name='Relink…',exact=True).click()
+  chooser.value.set_files(str(blue))
+  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips[0].mediaKey==="bins-absent"')
+  page.wait_for_function(f'() => ({pixel})()[2]>180')
+  page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
+  page.wait_for_function(f'() => ({pixel})()[2]>180')
   assert not errors,errors
   print('PASS unused asset recovery, add at playhead, missing media relink, undo/redo, reload and preview')
   browser.close()

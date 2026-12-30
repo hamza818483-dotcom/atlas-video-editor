@@ -14,16 +14,28 @@ with sync_playwright() as p:
   errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
   page.goto(url+'/?tab=Media',wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
   page.wait_for_timeout(300)
-  info=page.evaluate("""() => {const get=s=>{const r=document.querySelector(s).getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom}}; return {scroll:document.documentElement.scrollWidth,grid:get('.editor-grid'),assets:get('.editor-panel'),inspector:get('.editor-inspector'),preview:get('.preview-stage'),timeline:get('.editor-timeline'),nav:get('.bottom-nav'),header:get('.atlas-topbar')}}""")
+  info=page.evaluate("""() => {const get=s=>{const r=document.querySelector(s).getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom}}; return {scroll:document.documentElement.scrollWidth,grid:get('.editor-grid'),main:get('.editor-main'),assets:get('.editor-panel'),inspector:get('.editor-inspector'),preview:get('.preview-stage'),timeline:get('.editor-timeline'),nav:get('.bottom-nav'),header:get('.atlas-topbar')}}""")
   print(w,h,info,flush=True)
   assert info['scroll']<=w+2,(w,info)
   assert info['preview']['w']>50 and info['preview']['h']>90,(w,info)
   if w>=1024:
-   assert abs(info['timeline']['w']-info['grid']['w'])<5,(w,info)
+   assert abs(info['main']['w']-info['grid']['w'])<5,(w,info)
+   assert abs(info['assets']['y']-info['timeline']['y'])<2,(w,info)
+   assert abs(info['inspector']['y']-info['timeline']['y'])<2,(w,info)
+   assert info['main']['b']<=info['timeline']['y']+2,(w,info)
    assert abs(info['assets']['x']-info['grid']['x'])<2,(w,info)
    assert abs(info['inspector']['x']+info['inspector']['w']-info['grid']['w'])<2,(w,info)
    assert info['timeline']['b']<info['nav']['y'],(w,info)
-  page.get_by_role('button',name='Open sidebar').click();expect(page.get_by_role('dialog',name='Editor menu')).to_be_visible();page.keyboard.press('Escape');expect(page.get_by_role('dialog',name='Editor menu')).to_have_count(0)
+  if w in (390,1500):
+   for mode in ('desktop','mobile'):
+    page.get_by_role('button',name=f'{mode.title()} mode',exact=False).click()
+    page.wait_for_function("(mode)=>document.documentElement.dataset.viewport===mode&&document.querySelector('.atlas-editor').dataset.mode===mode",arg=mode)
+    expect(page.get_by_role('button',name=f'{mode.title()} mode',exact=False)).to_have_attribute('aria-pressed','true')
+   page.reload(wait_until='domcontentloaded');page.wait_for_function("document.querySelector('.atlas-editor')?.dataset.mode==='mobile'")
+   page.get_by_role('button',name=('Desktop' if w>=1024 else 'Mobile')+' mode',exact=False).click()
+  page.get_by_role('button',name='Open sidebar').click();expect(page.get_by_role('dialog',name='Editor menu')).to_be_visible();
+  assert page.locator('.atlas-nav-sections button').count()==32
+  page.keyboard.press('Escape');expect(page.get_by_role('dialog',name='Editor menu')).to_have_count(0)
   page.locator('.bottom-nav-btn').nth(1).click();expect(page.get_by_role('dialog')).to_be_visible()
   page.keyboard.press('Escape');expect(page.get_by_role('dialog')).to_have_count(0)
   assert not errs,errs

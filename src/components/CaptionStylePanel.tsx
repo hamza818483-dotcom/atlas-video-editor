@@ -80,12 +80,12 @@ export const CAPTION_STYLES: CaptionStylePreset[] = [
     id: 'karaoke-purple',
     name: 'Karaoke Purple',
     banglaName: 'কারাওকে বেগুনি',
-    hint: 'Spoken word in a purple #793CD5 box',
+    hint: 'Spoken word fills purple #793CD5; no box',
     textColor: '#FFFFFF',
     highlightColor: '#793CD5',
     gradient: false,
     scrimOpacity: 0.5,
-    entrance: 'word-stagger',
+    entrance: 'karaoke',
     sfx: false,
     defaultFontSize: 56,
     defaultPositionY: 14,
@@ -273,18 +273,7 @@ function CaptionText({
             {words.map((word, i) => (
               <Fragment key={i}>
               <span
-                style={
-                  i === activeWord % Math.max(words.length, 1)
-                    ? {
-                        background: cfg.highlightColor,
-                        color: '#FFFFFF',
-                        borderRadius: heroPx * 0.18,
-                        padding: `0 ${heroPx * 0.16}px`,
-                        boxDecorationBreak: 'clone',
-                        WebkitBoxDecorationBreak: 'clone',
-                      }
-                    : { color: cfg.textColor, textShadow: SHADOW }
-                }
+                style={{color:i<=activeWord%Math.max(words.length,1)?'#793CD5':'#FFFFFF',opacity:i>activeWord%Math.max(words.length,1)?.55:1,textShadow:SHADOW}}
               >
                 {word}
               </span>

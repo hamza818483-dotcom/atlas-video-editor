@@ -9,6 +9,7 @@ import type {TimelineTrack} from '../timeline/schema';
 import {frameAt,kindOf,sourceTime,rateOf,activeAt,compositionHasSource,trackChannels} from './composition';
 import {transformAt,audioLevel} from './clipVisuals';
 import {drawBackground,drawLogo,drawOverlays,drawProgressBar,overlaysFromClips,preloadBurnAssets,readStoredPreviewOverlays,type BurnBackgroundConfig,type BurnDrawStats,type BurnLogoSettings,type BurnOverlay,type BurnProgressSettings} from './exportBurn';
+import {isKaraokeId,karaokeFillProgress,KARAOKE_SPOKEN_COLOR,KARAOKE_UNSPOKEN_COLOR,KARAOKE_DIM_OPACITY} from './subtitleAnim';
 import {loadExportState,type ExportChromeState} from './exportState';
 export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
 export function readCompositionView():CompositionView{
@@ -103,7 +104,7 @@ export class TimelineRenderer {
         if(!overlaps)return false;
         if(o.kind==='video')return !!c.src&&c.src===o.src;
         if(!title||c.title!==title)return false;
-        return c.track==='text'||c.track==='video'||c.track==='audio'||!!c.src;
+        return c.track==='text'||c.track==='video'||c.track==='audio'||c.track==='graphic'||!!c.src;
       });
     });
   }
@@ -116,11 +117,16 @@ export class TimelineRenderer {
       overlays:comp.overlays!==undefined?(comp.overlays??[]):[
         // Graphic/card/icon clips burn here; text + sourced stock already
         // burn in the layers below, so they are excluded (no double-draw).
-        ...overlaysFromClips(comp.clips,{includeText:false,includeStock:false}),
+        ...overlaysFromClips(comp.clips.filter(c=>trackChannels(c,comp.tracks).visual),{includeText:false,includeStock:false}),
         ...(saved.overlays??[]),
         ...(comp.burnStoredOverlay===false?[]:this.storedOverlays(comp)),
       ],
     };
+  }
+  /** Freeze browser-local chrome so export does not change halfway through. */
+  snapshotComposition(comp:Composition):Composition{
+    const burn=this.burnState(comp);
+    return {...comp,background:burn.background??null,logo:burn.logo??null,progressBar:burn.progressBar??null,overlays:burn.overlays,burnStoredOverlay:false};
   }
   private styles=new WeakMap<NonNullable<Clip['layerStyle']>,ReturnType<typeof normalizeLayerStyle>>();
   regionFor(id:string){return this.regions.find(r=>r.clipId===id)}
@@ -168,7 +174,8 @@ export class TimelineRenderer {
     // Warm card/icon/stock/logo/background images so frame 0 of the
     // recording already has them; failures surface via lastBurnStats.
     const burn=this.burnState(comp);
-    try{await preloadBurnAssets(burn.overlays,{background:burn.background,logo:burn.logo})}catch{/* draw-time stats report skips */}
+    const loaded=await preloadBurnAssets(burn.overlays,{background:burn.background,logo:burn.logo});
+    if(loaded.failed.length)throw new Error('Cannot load '+loaded.failed.length+' overlay/background/logo asset(s). Relink or remove them before exporting.');
     const wait=(el:Element,ready:()=>boolean)=>new Promise<void>((resolve,reject)=>{
       const done=(error?:Error)=>{clearInterval(timer);clearTimeout(timeout);signal.removeEventListener('abort',abort);error?reject(error):resolve()};
       const abort=()=>done(new Error('Cancelled'));
@@ -273,7 +280,26 @@ export class TimelineRenderer {
         const widths=words.map(v=>ctx.measureText(v.word+' ').width),sum=widths.reduce((a,b)=>a+b,0),shrink=Math.min(1,w*.86/Math.max(1,sum));
         const textW=sum*shrink;
         let x=captionX-textW/2;ctx.textAlign='left';ctx.textBaseline='middle';ctx.font=`700 ${size*shrink}px ${comp.view?.captionFont||"Hind Siliguri, Inter, sans-serif"}`;ctx.shadowColor='#000';ctx.shadowBlur=size*.12;ctx.shadowOffsetY=size*.03;
-        words.forEach((v,i)=>{const spoken=cueTime>=v.start&&cueTime<v.end;ctx.fillStyle=gradientOn&&spoken?keywordGradient(x,x+widths[i]*shrink):(spoken?(s.heroColor||'#F97316'):'#fff');ctx.globalAlpha=cueTime<v.start?.55:1;ctx.fillText(v.word,x,captionY);x+=widths[i]*shrink});ctx.restore()
+        words.forEach((v,i)=>{
+          if(isKaraokeId(s.entrance)){
+            const fill=karaokeFillProgress(v,cueTime);
+            ctx.globalAlpha=cueTime<v.start?KARAOKE_DIM_OPACITY:1;
+            if(fill<=0)ctx.fillStyle=KARAOKE_UNSPOKEN_COLOR;
+            else if(fill>=1)ctx.fillStyle=KARAOKE_SPOKEN_COLOR;
+            else{
+              const wordWidth=Math.max(1,ctx.measureText(v.word).width);
+              const g=ctx.createLinearGradient(x,0,x+wordWidth,0);
+              g.addColorStop(0,KARAOKE_SPOKEN_COLOR);g.addColorStop(fill,KARAOKE_SPOKEN_COLOR);
+              g.addColorStop(fill,KARAOKE_UNSPOKEN_COLOR);g.addColorStop(1,KARAOKE_UNSPOKEN_COLOR);
+              ctx.fillStyle=g;
+            }
+          }else{
+            const spoken=cueTime>=v.start&&cueTime<v.end;
+            ctx.fillStyle=gradientOn&&spoken?keywordGradient(x,x+widths[i]*shrink):(spoken?(s.heroColor||'#F97316'):'#fff');
+            ctx.globalAlpha=cueTime<v.start?.55:1;
+          }
+          ctx.fillText(v.word,x,captionY);x+=widths[i]*shrink
+        });ctx.restore()
       }else{
         ctx.save();ctx.font=`700 ${size}px ${comp.view?.captionFont||"Hind Siliguri, Inter, sans-serif"}`;const tw=Math.min(w*.86,ctx.measureText(cue.text).width);ctx.restore();
         if(gradientOn){ctx.save();ctx.font=`700 ${size}px ${comp.view?.captionFont||"Hind Siliguri, Inter, sans-serif"}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=size*.12;ctx.shadowOffsetY=size*.03;ctx.fillStyle=keywordGradient(captionX-tw/2,captionX+tw/2);ctx.fillText(cue.text,captionX,captionY,w*.86);ctx.restore()}

@@ -1,34 +1,8 @@
-// storageCleanup.ts — storage 91MB-atke thakar fix (2026-12-30).
-//
-// Audit (grep caches.open / transformers / onnx / huggingface / whisper /
-// serviceWorker / CacheStorage, puro src/ + index.html + public/):
-//  - App nije KONO CacheStorage cache banay na, KONO service worker
-//    register kore na (workbox/sw.js/manifest kichui nai).
-//  - Ekmatro cache-srishtikari: src/auto/speechSync.ts whisperWords()
-//    opt-in hole CDN theke @huggingface/transformers@3.5.2 load kore
-//    Xenova/whisper-small chalai. Library-r default CacheStorage name
-//    'transformers-cache', entry URL huggingface.co/Xenova/whisper-small/
-//    resolve/main/... (onnx/tokenizer/config). Model default OFF, tai ei
-//    cache thakar-i kotha na.
-//  - IndexedDB ekta-i: mediaStore 'atlas-editor-media' / store 'files' /
-//    key 'current-video' (save kora video, reload-restore-er jonno).
-//  - localStorage key sob chhoto settings/edit-state (atlas-*), quota-i
-//    5-10MB — 91MB okhan theke hote pare na.
-//
-// Purono cleanupOldCaches() shudhu regex-match kora entry muchto ar cache
-// khali holei cache delete korto — non-matching entry / purono SW cache /
-// extra IDB record theke jeto, tai refresh-er poreo 91MB. Ekhon load-e:
-//  1. CacheStorage-er SOB cache delete (app-shell cache nai, keep-list nai)
-//  2. Sob service-worker registration unregister (purono deploy-er SW jate
-//     abar cache na banay)
-//  3. IndexedDB-te shudhu latest 1 video rakha, model-type onno DB delete
-//  4. localStorage-e boro/data-URL key prune (edit-state key bad diye)
-// Target: <20MB + save kora video-ta.
-//
-// WIRING (coordinator): App.tsx already `useEffect(()=>{cleanupOldCaches()},[])`
-// call kore — cleanupOldCaches ekhon full on-load cleanup, tai App.tsx
-// change lagbe NA. Storage button-e breakdown dekhate chaile confirm text-e
-// `formatStorageBreakdown(await storageBreakdown())` bosano jay (optional).
+// Storage cleanup: model cache eviction on reload only. Original media,
+ // project versions, bins and local overlay settings must survive reload.
+ // Explicit user-confirmed cleanup removes media and caches, not project metadata.
+ // The 25 MiB small-screen canonical media budget is enforced on write
+ // in timeline/persistence.ts; browser-wide storage is not a hard cap.
 import { clearVideoFile } from './mediaStore';
 
 /** transformers.js (@huggingface/transformers + purono @xenova) default cache name. */
@@ -136,7 +110,7 @@ export async function pruneIndexedDbVideos(keep = 1): Promise<{
             res(vals.map((v, i) => ({
               key: (keysReq.result ?? [])[i],
               savedAt: Number(v?.savedAt) || 0,
-              size: Number(v?.size) || Number(v?.blob?.size) || 0,
+              size: Number(v?.size) || Number(v?.bytes) || Number(v?.blob?.size) || 0,
               name: typeof v?.name === 'string' ? v.name : null,
             })));
           };
@@ -191,22 +165,17 @@ export function pruneLargeLocalStorageKeys(): string[] {
   return removed;
 }
 
-/** Load-e ekbar: sob cache + SW + extra IDB + boro LS key. Kokhono throw kore na. */
+/** Safe automatic cleanup: only the known model download cache. */
 export async function cleanupStorageOnLoad(): Promise<CleanupReport> {
-  const [deletedCaches, unregisteredWorkers, idb] = await Promise.all([
-    deleteAllCaches(),
-    unregisterServiceWorkers(),
-    pruneIndexedDbVideos(1),
-  ]);
-  // Phone-minimal: dedupe 3-DB media copies + 25MB cap + latest project.
-  const media = await pruneAllMedia();
-  return {
-    deletedCaches,
-    unregisteredWorkers,
-    removedIdbRecords: idb.removedRecords + media.removed,
-    removedIdbDatabases: idb.removedDatabases,
-    prunedLocalStorageKeys: [...pruneLargeLocalStorageKeys(), ...trimLocalStorageProjects()],
-  };
+  // A reload must never remove originals, bins, saved projects or overlays.
+  // The phone cap is enforced at write time by timeline/persistence.ts.
+  const deletedCaches:string[]=[];
+  try {
+    for(const name of await caches.keys()) {
+      if(KNOWN_MODEL_CACHES.some(cache=>cache===name) && await caches.delete(name)) deletedCaches.push(name);
+    }
+  } catch { /* storage unavailable */ }
+  return {deletedCaches,unregisteredWorkers:0,removedIdbRecords:0,removedIdbDatabases:[],prunedLocalStorageKeys:[]};
 }
 
 /**
@@ -257,19 +226,8 @@ export async function storageBreakdown(): Promise<StorageBreakdown> {
     out.cacheMB = Math.round((bytes / MB) * 10) / 10;
   } catch { /* CacheStorage nai */ }
   try {
-    const db = await openMediaDb();
-    try {
-      if (db.objectStoreNames.contains(MEDIA_STORE)) {
-        const rec: any = await new Promise((res) => {
-          const rq = db.transaction(MEDIA_STORE).objectStore(MEDIA_STORE).get(MEDIA_KEY);
-          rq.onsuccess = () => res(rq.result);
-          rq.onerror = () => res(null);
-        });
-        const size = Number(rec?.size) || Number(rec?.blob?.size) || 0;
-        out.idbVideoMB = Math.round((size / MB) * 10) / 10;
-        out.idbVideoName = typeof rec?.name === 'string' ? rec.name : null;
-      }
-    } finally { db.close(); }
+    const records=await listMediaRecs();
+    out.idbVideoMB=Math.round(records.reduce((sum,rec)=>sum+rec.size,0)/MB*10)/10;
   } catch { /* IDB nai */ }
   try {
     let chars = 0;
@@ -287,18 +245,17 @@ export function formatStorageBreakdown(b: StorageBreakdown): string {
   const lines = [
     `মোট স্টোরেজ: প্রায় ${b.totalMB ?? '?'} MB`,
     `Cache: ${b.cacheCount}টা (${b.cacheMB} MB)${b.cacheNames.length ? ` — ${b.cacheNames.join(', ')}` : ''}`,
-    `Save করা ভিডিও: ${b.idbVideoMB} MB${b.idbVideoName ? ` (${b.idbVideoName})` : ''}`,
+    `Save করা media (সব media store): ${b.idbVideoMB} MB`,
     `Settings/project (localStorage): ${b.localStorageKB} KB`,
-    `সীমা: ভিডিও সর্বোচ্চ ${MEDIA_CAP_MB} MB, একটাই copy, model download বন্ধ (subtitle Muse বসাবে)`,
+    `ছোট screen-এ নতুন timeline media save-এর সীমা ${MEDIA_CAP_MB} MiB; পুরোনো media বা project নিজে থেকে মোছা হবে না। Browser-এর মোট storage আলাদা।`,
   ];
   return lines.join('\n');
 }
 
-/** Storage-clear button: sob cache + SW + boro LS key + save kora video-o delete. */
+/** User-confirmed cleanup of media and caches; preserve project metadata. */
 export async function clearAllStorage(): Promise<void> {
   await Promise.all([deleteAllCaches(), unregisterServiceWorkers()]);
-  pruneLargeLocalStorageKeys();
-  trimLocalStorageProjects();
+  // Explicit media cleanup still preserves project metadata and overlays.
   await clearVideoFile();
   await pruneIndexedDbVideos(0);
   await deleteRecs(await listMediaRecs());
@@ -318,11 +275,13 @@ const MEDIA_DBS: { db: string; store: string }[] = [
   { db: 'atlas-video-editor-timeline', store: 'media' },
   { db: 'atlas-timeline-media', store: 'assets' },
   { db: MEDIA_DB, store: MEDIA_STORE },
+  { db: 'atlas-editor-bins', store: 'proxies' },
 ];
 function openDb(name: string): Promise<IDBDatabase | null> {
   return new Promise((res) => {
     try {
       const r = indexedDB.open(name);
+      r.onupgradeneeded = () => r.transaction?.abort(); // Do not create an empty database while inspecting.
       r.onsuccess = () => res(r.result);
       r.onerror = r.onblocked = () => res(null);
     } catch { res(null); }
@@ -351,7 +310,7 @@ async function listMediaRecs(): Promise<MediaRec[]> {
       vals.forEach((v, i) => out.push({
         db: dbName, store, key: keys[i],
         id: String(v?.id ?? keys[i] ?? ''),
-        size: Number(v?.size) || Number(v?.blob?.size) || Number(v?.file?.size) || 0,
+        size: Number(v?.size) || Number(v?.bytes) || Number(v?.blob?.size) || Number(v?.file?.size) || 0,
         savedAt: Number(v?.savedAt) || Number(v?.lastModified) || 0,
       }));
     } catch { /* skip */ } finally { db.close(); }
@@ -392,7 +351,7 @@ function referencedMediaIds(): Set<string> {
 /** Dedupe 3-DB copies, keep referenced/latest, enforce 25MB cap. */
 export async function pruneAllMedia(): Promise<{ removed: number; keptMB: number }> {
   try {
-    const recs = await listMediaRecs();
+    const recs = (await listMediaRecs()).filter(r=>r.store!=='proxies');
     if (!recs.length) return { removed: 0, keptMB: 0 };
     const ref = referencedMediaIds();
     // Prefer timeline/media copy; drop same-id duplicates elsewhere.
