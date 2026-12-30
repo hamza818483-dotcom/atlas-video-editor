@@ -732,30 +732,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   const framingControls = (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Framing mode">
-        {([['ring', 'Ring'], ['full', 'Full video'], ['square-left', 'Square + text'], ['mobile', 'Mobile frame']] as [VideoMode, string][]).map(([m, label]) => (
-          <button key={m} className={framing.mode === m ? 'btn' : 'btn2'}
-            onClick={() => setFraming((f) => ({ ...f, mode: m }))}>{label}</button>
-        ))}
-      </div>
       <label className="block text-xs">Ring size · {framing.ringSize}
         <input className="w-full" type="range" min={30} max={92} value={framing.ringSize}
           onChange={(e) => setFraming((f) => ({ ...f, ringSize: Number(e.target.value) }))} />
       </label>
-      <label className="block text-xs">Zoom · {framing.zoom.toFixed(2)}x
-        <input className="w-full" type="range" min={0.55} max={2.2} step={0.02} value={framing.zoom}
-          onChange={(e) => setFraming((f) => ({ ...f, zoom: Number(e.target.value) }))} />
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block text-xs">Left-right
-          <input className="w-full" type="range" min={-0.4} max={0.4} step={0.01} value={framing.offsetX}
-            onChange={(e) => setFraming((f) => ({ ...f, offsetX: Number(e.target.value) }))} />
-        </label>
-        <label className="block text-xs">Up-down
-          <input className="w-full" type="range" min={-0.4} max={0.4} step={0.01} value={framing.offsetY}
-            onChange={(e) => setFraming((f) => ({ ...f, offsetY: Number(e.target.value) }))} />
-        </label>
-      </div>
     </div>
   );
 
@@ -786,22 +766,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <section className="card space-y-4 p-4 sm:p-6">
           <div className="space-y-2">
             <h2 className="cm-headline">Talking video in.<br />Finished reel out.</h2>
-            <p className="muted text-sm">কথা বলা ভিডিও দিন, তৈরি reel নিন। No upload — ভিডিও ব্রাউজারেই থাকে, watermark নেই। বাংলা + English।</p>
+            <p className="muted text-sm">Drop a video, choose a style, and it builds itself. Word by word captions, jump cuts, motion graphics, b-roll. Nothing to install, nothing to upload.</p><p className="muted text-[12px]">Free to start · No watermark · Works in your browser · বাংলা + English · Your video never leaves this device</p>
           </div>
           <div className="space-y-2">
-            <h3 className="section-title">1. Bring the video — pick a style</h3>
+            <h3 className="section-title">Edit Video</h3>
             {stylePicker()}
           </div>
           <label className="cm-drop">
-            <span className="text-base font-bold">{file ? 'অন্য ভিডিও load করুন' : 'Drop your video here'}</span>
-            <span className="muted text-sm">বা click করে ভিডিও বেছে নিন — একজনের কথা বলা 9:16 ভিডিও সবচেয়ে ভালো</span>
+            <span className="text-base font-bold">{file ? 'Choose another video' : 'Drop your video here'}</span>
+            <span className="muted text-sm">or click to choose — one person talking, upright 9:16 works best</span>
             <input type="file" accept="video/*" className="hidden"
               onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
           {file && (
             <>
-              <h4 className="font-bold">Ring / framing ঠিক করুন</h4><p className="muted text-[12px]">Preview-te drag korle ring/box boro-choto hobe, video screen-e fixed thakbe।</p>
+              <h4 className="font-bold">Ring size</h4><p className="muted text-[12px]">Drag on the preview to make the ring bigger or smaller. The video stays fixed.</p>
               <div className="cm-frame-grid">
                 <div>{preview}</div>
                 <div className="space-y-3">{framingControls}</div>
@@ -817,8 +797,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 1 && (
         <section className="card space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
-          <p className="muted text-sm">Audio + ready prompt AI-কে দিন, answer JSON এখানে paste করুন।</p>
-          <p className="label">AI provider বেছে নিন</p>
+          <p className="muted text-sm">Download the audio, copy the prompt, give both to the AI, then paste its answer here.</p>
+          <p className="label">AI provider</p>
           <div className="flex flex-wrap gap-1" role="group" aria-label="AI provider">
             {PROVIDERS.map((pr) => (
               <button key={pr.id} className={provider.id === pr.id ? 'btn' : 'btn2'}
@@ -868,21 +848,21 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             onClick={() => applyAiJson(jsonText)}>
             Open in editor
           </button>
-          <button className="btn2 w-full" onClick={() => setStep(0)}>Back — Video</button>
+          <button className="btn2 w-full" onClick={() => setStep(0)}>Back</button>
         </section>
       )}
 
       {step === 3 && (
         <section className="card space-y-4 p-4 sm:p-6">
-          <h3 className="text-xl font-extrabold">4. Download and post</h3>
-          <p className="muted text-sm">Make MP4 — ব্রাউজারেই render, watermark নেই। Reels / Shorts / TikTok ready।</p>
+          <h3 className="text-xl font-extrabold">Your reel</h3>
+          <p className="muted text-sm">Made in your browser. No watermark.</p>
           {preview}
           <div className="flex flex-wrap gap-1" role="group" aria-label="Export quality">
             <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>
               Full HD 1080×1920
             </button>
             <button className={exportRes === '720' ? 'btn' : 'btn2'} onClick={() => setExportRes('720')}>
-              HD 720×1280 (দ্রুত)
+              HD 720×1280
             </button>
           </div>
           <p className="muted text-sm">
@@ -894,13 +874,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <div className="h-3 overflow-hidden rounded bg-black/20" role="progressbar" aria-valuenow={renderPct} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full" style={{ width: renderPct + '%', background: accent }} />
               </div>
-              <p className="text-sm">Render হচ্ছে {renderPct}%{renderEta > 0 ? ` · আরও ~${renderEta}s` : ''}</p>
+              <p className="text-sm">Making the video. Keep this tab open. {renderPct}%{renderEta > 0 ? ` · About ${renderEta} seconds left` : ''}</p>
               <button className="btn2 w-full" onClick={() => {
                 const v = videoRef.current, rec = recorderRef.current;
                 if (!v || !rec) return;
                 if (renderPaused) { rec.resume(); void v.play().catch(() => {}); setRenderPaused(false); }
                 else { rec.pause(); v.pause(); setRenderPaused(true); }
-              }}>{renderPaused ? 'Resume render' : 'Pause render'}</button>
+              }}>{renderPaused ? 'Resume' : 'Pause'}</button>
             </div>
           ) : (
             <button className="btn min-h-[56px] w-full text-base" disabled={!file} onClick={() => void makeMp4()}>
@@ -909,7 +889,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           )}
           {renderDone && (
             <div className="space-y-2 text-sm">
-              <p>Done: {renderDone.sec}s-এ render · {(renderDone.size / 1048576).toFixed(1)} MB · {renderDone.res}</p>
+              <p>Done in {renderDone.sec} seconds. {(renderDone.size / 1048576).toFixed(1)} MB, {renderDone.res}.</p>
               {download && (
                 <a className="btn flex min-h-[48px] items-center justify-center" href={download.url} download={download.name}>
                   Download {download.kind}
@@ -917,12 +897,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               )}
               {exportRes === '720' && (
                 <button className="btn2 w-full" onClick={() => setExportRes('1080')}>
-                  Make Full HD 1080×1920 (বেশি সময় লাগবে)
+                  Make Full HD (1080×1920), takes longer
                 </button>
               )}
             </div>
           )}
-          <button className="btn2 w-full" onClick={() => setStep(2)}>Change it again — Edit-এ ফিরুন</button>
+          <button className="btn2 w-full" onClick={() => setStep(2)}>Change it again</button>
         </section>
       )}
 
@@ -931,7 +911,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
          <div className="cm-edit-grid">
           <div className="card space-y-3 p-4 cm-preview-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xl font-extrabold">3. Make it yours — {scenes.length}টি scene</h3>
+              <h3 className="text-xl font-extrabold">Make it yours</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
               {scenes.some((s) => s.hidden) && (
                 <button className="btn2" onClick={() => setScenes((prev) => prev.map((s) => ({ ...s, hidden: false })))}>
@@ -947,14 +927,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 {keepWhole || pauseMode === 'none' ? `No pauses cut · ${fmt(silence.duration)} whole video` : `Silence cut: ${fmt(silence.duration)} → ${fmt(silence.outputDuration)}`}
                 {' '}
                 <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
-                  {keepWhole ? 'Silence cut আবার লাগান' : 'Keep whole video'}
+                  {keepWhole ? 'Cut the pauses again' : 'Keep the whole video'}
                 </button>
               </p>
             )}
             {download && (
               <p className="text-sm">
                 <a className="font-semibold underline" href={download.url} download={download.name}>
-                  {download.name} download করুন
+                  Download {download.name}
                 </a> · {(download.size / 1048576).toFixed(1)} MB
               </p>
             )}
@@ -973,14 +953,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   className="cm-tab" onClick={() => setTab(t)}>{t}</button>
               ))}
             </div>
-            {tab === 'Style' && stylePicker(true)}
+            {tab === 'Style' && (<div className="space-y-2"><p className="label">One press changes the look of the whole video.</p>{stylePicker(true)}</div>)}
             {tab === 'Animation' && (
               <div className="space-y-3">
-                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `Scene ${t.index + 1} · ${layoutsForScene(t).length} fit this scene` : 'Scene নেই'; })()}</p>
+                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `Scene ${t.index + 1} · ${layoutsForScene(t).length} fit this scene` : 'No scene'; })()}</p>
                 <div className="flex flex-wrap gap-1">
                   {(() => {
                     const target = scenes.find((s) => s.id === selectedId) || activeScene;
-                    if (!target) return <span className="muted text-sm">Scene নেই</span>;
+                    if (!target) return <span className="muted text-sm">No scene</span>;
                     return layoutsForScene(target).map((def) => (
                       <button key={def.id}
                         className={target.layoutName === def.id ? 'btn' : 'btn2'}
@@ -996,20 +976,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {tab === 'Text' && (
               <div className="space-y-3">
                 <label className="block text-xs">Voice sync · {voiceSync}
+                  <span className="muted block">If the captions run early or late against the voice, drag this.</span>
                   <input className="w-full" type="range" min={-50} max={50} step={1} value={voiceSync}
                     onChange={(e) => setVoiceSync(Number(e.target.value))} />
                 </label>
                 <div className="space-y-2 border-t pt-2">
-                  <p className="label">নতুন লেখা যোগ করুন (preview-তে drag করা যাবে)</p>
+                  <p className="label">Add new text</p>
                   <input className="field w-full" value={overlayText} onChange={(e) => setOverlayText(e.target.value)}
-                    placeholder="লেখা লিখুন" aria-label="New text" />
+                    placeholder="Your text" aria-label="New text" />
+                  <p className="label">How long it stays</p>
                   <div className="flex flex-wrap gap-1">
                     <button className={overlayScope === 'scene' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('scene')}>This scene</button>
                     <button className={overlayScope === 'whole' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('whole')}>Whole video</button>
                     <button className="btn" disabled={!overlayText.trim()} onClick={() => {
                       setOverlays((o) => [...o, { id: 'ov-' + Date.now(), kind: 'text', text: overlayText.trim(), scope: overlayScope, sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id, x: 0.5, y: 0.42, size: 1, color: '#FFFFFF', back: 'rgba(0,0,0,0.55)' }]);
                       setOverlayText('');
-                    }}>Add text</button>
+                    }}>Add new text</button>
                   </div>
                   {overlays.filter((o) => o.kind === 'text').map((o) => (
                     <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
@@ -1030,14 +1012,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {tab === 'Picture' && (
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
-                  <label className="btn2 cursor-pointer">Add picture (scene)
+                  <label className="btn2 cursor-pointer">Add a picture
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'picture'); e.target.value = ''; }} />
                   </label>
-                  <label className="btn2 cursor-pointer">Add logo (whole video)
+                  <label className="btn2 cursor-pointer">Add a logo
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'logo'); e.target.value = ''; }} />
                   </label>
                 </div>
-                <p className="muted text-[11px]">ছবি preview-র উপর drop করলেও যোগ হবে। Drag করে জায়গা বদলানো যাবে।</p>
+                <p className="muted text-[11px]">Or drop a picture file straight onto the video.</p>
                 {overlays.filter((o) => o.kind !== 'text').map((o) => (
                   <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
                     <b>{o.kind === 'logo' ? 'Logo' : 'Picture'}</b>
@@ -1057,7 +1039,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                       className="h-9 w-9 rounded-full border"
                       style={{ background: c, outline: accent === c ? '3px solid var(--text-primary)' : 'none' }} />
                   ))}
-                  <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Custom accent" />
+                  <label className="text-xs">Or pick your own <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Custom accent" /></label>
                   <span className="text-xs">{accent}</span>
                   <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep the style's own colour</button>
                 </div>
@@ -1082,14 +1064,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   </label>
                 )}
                 {musicMode === 'own' && (
-                  <label className="btn2 cursor-pointer">গান বেছে নিন
+                  <label className="btn2 cursor-pointer">Choose your song
                     <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) {
                         musicAudioRef.current ??= new Audio();
                         musicAudioRef.current.src = URL.createObjectURL(f);
                         musicAudioRef.current.loop = true;
-                        setNote('গান যোগ হলো: ' + f.name);
+                        setNote('Song added: ' + f.name);
                       }
                       e.target.value = '';
                     }} />
@@ -1097,7 +1079,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 )}
                 <p className="label">Voice</p>
                 <button className={cleanedVoice ? 'btn' : 'btn2'} aria-pressed={cleanedVoice}
-                  onClick={() => { setCleanedVoice((v) => !v); setNote(cleanedVoice ? 'আসল voice' : 'Cleaned voice চালু — পরের play/render থেকে'); }}>
+                  onClick={() => { setCleanedVoice((v) => !v); setNote(cleanedVoice ? 'Original voice' : 'Cleaned voice on'); }}>
                   Use a cleaned voice
                 </button>
               </div>
@@ -1120,7 +1102,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   <p className="muted text-[12px]">Add cut hobe na: ei video-te cut korar moto pause pawa jayni.</p>
                 )}
                 <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
-                  {keepWhole ? 'Silence cut আবার লাগান' : 'Keep the whole video'}
+                  {keepWhole ? 'Cut the pauses again' : 'Keep the whole video'}
                 </button>
               </div>
             )}
@@ -1144,7 +1126,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   </span>
                   <b>{s.index + 1}. {CUT_SCENE_LABEL[s.type]}</b>
                   <span className="muted">{fmt(s.start)}–{fmt(s.end)}</span>
-                  <span className="muted">double-click = edit</span>
+                  <span className="muted">Click any text, icon or card in the video, then drag it. Double-click to change the words.</span>
                   <span className="flex-1" />
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>
@@ -1153,7 +1135,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   <button className="btn2" aria-label={'Remove scene ' + (s.index + 1)}
                     onClick={(e) => { e.stopPropagation(); removeScene(s.id); }}>Remove scene</button>
                 </div>
-                <p className="text-sm" style={{ fontFamily }}>{s.transcript || '(কথা নেই — Edit-এ লিখুন)'}</p>
+                <p className="text-sm" style={{ fontFamily }}>{s.transcript || ''}</p>
                 {s.lines.length > 0 && (
                   <p className="text-[15px] font-bold" style={{ fontFamily }}>
                     {s.lines.map((l, li) => (
@@ -1171,7 +1153,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                       <textarea className="field w-full" rows={2} value={s.transcript}
                         onChange={(e) => patchScene(s.id, { transcript: e.target.value })} />
                     </label>
-                    <label className="block text-xs">Text on screen (প্রতি লাইনে একটা row)
+                    <label className="block text-xs">Text on screen
                       <textarea className="field w-full" rows={3} value={linesToText(s.lines)}
                         onChange={(e) => {
                           const hero = s.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
@@ -1183,7 +1165,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </article>
             ))}
             {scenes.length === 0 && (
-              <p className="muted text-sm">Scene নেই — AI step-e The AI's answer paste করে Open in editor চাপুন।</p>
+              <p className="muted text-sm">No scenes yet — paste The AI's answer in the AI step, then Open in editor.</p>
             )}
           </div>
         </section>
