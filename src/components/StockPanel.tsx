@@ -8,7 +8,7 @@ import type { StockCategory, StockItem } from '../lib/stockData';
  * Apply inserts the clip at the playhead via the existing onAdd prop
  * (App's add() starts the clip at the current playhead time).
  */
-export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }) {
+export default function StockPanel({ onAdd }: { onAdd: (t: any) => void }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | StockCategory>('All');
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -25,7 +25,8 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
   }, []);
 
   const handleApply = (item: StockItem) => {
-    onAdd(item.title);
+    onAdd(item.r2Url ? {title:item.title,url:item.r2Url} : item.title);
+    window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title:item.title,glyph:'▶',anim:'stock-in',sfx:'whoosh',videoUrl:item.r2Url}}));
     setAddedId(item.id);
     window.setTimeout(() => {
       setAddedId((current) => (current === item.id ? null : current));
@@ -149,6 +150,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                     style={{ background: `linear-gradient(135deg, ${item.thumbColor} 0%, ${item.thumbColor}99 55%, #0f172a 130%)` }}
                     aria-hidden="true"
                   >
+                    {item.thumb && <img src={item.thumb} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
                     <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/35 to-transparent" />
                     <span className="absolute left-2 top-2 rounded-md bg-black/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
                       {item.category}
@@ -212,7 +214,7 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
 
       <footer className="shrink-0 border-t border-slate-200 px-4 py-2.5 dark:border-slate-800">
         <p className="truncate text-[11px] leading-4 text-slate-500 dark:text-slate-400" title="Local clips: ~/workspace/stock-library (Mixkit Free License). Curated cards open Pexels/Pixabay search pages — download, then import.">
-          Local: ~/workspace/stock-library · Curated: download from Source, then import
+          R2 ready clips browser-e load hoy · Apply = playhead-e boshe
         </p>
       </footer>
     </section>

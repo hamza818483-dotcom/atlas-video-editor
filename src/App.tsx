@@ -13,7 +13,7 @@ import type {Clip,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl} from './lib/editorApi';
 
 declare global{interface Window{ATLAS_EDITOR?:any}}
-const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':'full';
+const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':l==='speaker-stock-split'?'speaker-stock-split':l==='closing-lower-third'?'closing-lower-third':'full';
 
 const TAB_LABELS:Record<string,[string,string]>={Media:['ভিডিও যোগ করুন','Add video'],Subtitle:['সাবটাইটেল','Subtitle'],Text:['লেখা','Text'],Stock:['স্টক ভিডিও','Stock'],Graphics:['কার্ড ও আইকন','Graphics'],Layouts:['লেআউট','Layouts'],Transitions:['ট্রানজিশন','Transitions'],Effects:['ইফেক্ট','Effects'],Audio:['সাউন্ড','Audio'],Progress:['প্রগ্রেস','Progress'],Presets:['স্টাইল','Presets'],Skills:['স্কিল','Skills'],Systems:['সিস্টেম','Systems'],Fine:['নিখুঁত সেটিং','Fine controls'],Pro:['প্রো টুল','Pro'],MotionPilot:['মোশন টুল','MotionPilot'],CutMaster:['অটো এডিট','CutMaster'],StudioPro:['স্টুডিও প্রো','Studio Pro'],Canvas:['ক্যানভাস','Canvas'],Thumbnail:['থাম্বনেইল','Thumbnail'],Tools:['সব টুল','Tools'],Export:['ডাউনলোড','Export']};
 // Refresh restore: current view/tab(=step)/project persist in localStorage + URL hash.
@@ -76,7 +76,8 @@ export default function App(){
    const clip=normalizeClip(typeof raw==='string'?{title:raw}:raw,Math.min(stateRef.current.time,24));
    setClips(c=>[...c,clip]);setSelectedId(clip.id);return clip;
  },[]);
- const add=(title:string,track:TrackKind='stock')=>addClip({title,track,start:Math.min(time,24),duration:4});
+ const add=(title:string,track:TrackKind='stock')=>{const clip=addClip({title,track,start:time,duration:4});setSelectedId(clip.id);
+  window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return clip};
 
  // URL params: #project=<base64url JSON> or ?name=&preset=&layout=&small=&hero=&tab=
  useEffect(()=>{const raw=projectFromUrl();if(raw)applyProject(raw);
@@ -164,14 +165,14 @@ export default function App(){
     {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
     {tab==='Subtitle'&&<SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Text'&&<TextPanel onAdd={(t)=>add(t,'text')}/>}
-    {tab==='Stock'&&<StockPanel onAdd={(t)=>add(t,'stock')}/>}
+    {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,start:time,duration:4});setSelectedId(c.id)})()}/>}
     {tab==='Graphics'&&<GraphicsPanel onAdd={(t)=>add(t,'graphic')} setLayout={setLayout}/>}
-    {tab==='Layouts'&&<LayoutsPanel layout={layoutForPreview(layout)} setLayout={setLayout}/>}
+    {tab==='Layouts'&&<LayoutsPanel layout={layout} setLayout={setLayout}/>}
     {tab==='Transitions'&&<TransitionsPanel transition={transition} setTransition={setTransition}/>}
     {tab==='Effects'&&<EffectsPanel onAdd={(t)=>add(t,'graphic')}/>}
-    {tab==='Audio'&&<AudioPanel musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t)=>add(t,'audio')}/>}
+    {tab==='Audio'&&<AudioPanel musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?add(t,'audio'):addClip({title:t.title,track:'audio',src:t.url,start:0,duration:Math.max(4,duration)})}/>}
     {tab==='Progress'&&<ProgressPanel onAdd={(t)=>add(t,'graphic')}/>}
-    {tab==='Presets'&&<PresetsPanel preset={preset} setPreset={setPreset}/>}
+    {tab==='Presets'&&<PresetsPanel preset={preset} setPreset={setPreset} onApply={(p:any)=>{setPreset(p.id);setLayout(p.layout);setTransition(p.transition);setSubtitle((s:any)=>({...s,...p.subtitle,small:s.small,hero:s.hero}));setMusicVolume(Math.round(p.musicVolume*100));setSfxVolume(Math.round(p.sfxVolume*100));setApiStatus(p.name+' applied')}}/>}
     {tab==='Skills'&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(x as EditorTab)}/>}
     {tab==='Systems'&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(x as EditorTab)}/>}
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
@@ -185,7 +186,7 @@ export default function App(){
     {tab==='Export'&&<ExportPanel projectName={name}/>}
    </section>
    <main className="editor-main order-1 min-w-0 lg:order-none">
-    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} videoSrc={videoSrc} cues={cues} onDuration={setDuration}/>
+    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} videoSrc={videoSrc} cues={cues} onDuration={setDuration} onSubtitleChange={setSubtitle} onCuesChange={setCues}/>
    </main>
    <div className="editor-timeline card overflow-hidden p-0" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
     <Timeline clips={clips} setClips={setClips} time={time} setTime={setTime} duration={duration}/></div>

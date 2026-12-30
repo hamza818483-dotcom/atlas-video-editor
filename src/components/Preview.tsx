@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SubtitleStyle } from '../types';
 import type { CaptionCue } from '../auto/captions';
 
@@ -13,6 +13,8 @@ export interface PreviewProps {
   videoSrc?: string | null;
   cues?: CaptionCue[];
   onDuration?: (d: number) => void;
+  onSubtitleChange?: (s: SubtitleStyle) => void;
+  onCuesChange?: (cues: CaptionCue[]) => void;
 }
 
 const FONT = "'Hind Siliguri', 'Inter', system-ui, sans-serif";
@@ -41,9 +43,37 @@ export default function Preview({
   videoSrc,
   cues,
   onDuration,
+  onSubtitleChange,
+  onCuesChange,
 }: PreviewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  // Frame resize + media zoom/pan (persisted): user/Muse dujonei frame choto-boro, zoom in/out korte parbe.
+  const [frame, setFrame] = useState<'small'|'medium'|'large'|'full'>(() => { try { return (JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').frame) || 'large'; } catch { return 'large'; } });
+  const [zoom, setZoom] = useState<number>(() => { try { const z=Number(JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').zoom); return z>=0.5&&z<=2.5?z:1; } catch { return 1; } });
+  const [pan, setPan] = useState<{x:number;y:number}>(() => { try { const v=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').pan; return v&&Number.isFinite(v.x)?v:{x:50,y:32}; } catch { return {x:50,y:32}; } });
+  const dragRef = useRef<{x:number;y:number;moved:boolean}|null>(null);
+  const rawRef = useRef<HTMLVideoElement|null>(null);
+  const [compare,setCompare]=useState(()=>{try{return localStorage.getItem('atlas-preview-compare')==='1'}catch{return false}});
+  useEffect(()=>{try{localStorage.setItem('atlas-preview-compare',compare?'1':'0')}catch{}},[compare]);
+  // Inline click-to-edit text (subtitle/headline/cue), drag move, resize handle.
+  const [selText,setSelText]=useState<'small'|'hero'|'cue'|null>(null);
+  const [editText,setEditText]=useState<string|null>(null);
+  const [textPos,setTextPos]=useState<{x:number;y:number}>(()=>{try{return JSON.parse(localStorage.getItem('atlas-text-pos')||'{"x":50,"y":16}')}catch{return{x:50,y:16}}});
+  const [textFont,setTextFont]=useState(()=>{try{return localStorage.getItem('atlas-text-font')||FONT}catch{return FONT}});
+  const [overlay,setOverlay]=useState<{title:string;glyph?:string;anim:string;sfx:string;size:number;x:number;y:number;start?:number;end?:number;videoUrl?:string}|null>(()=>{try{return JSON.parse(localStorage.getItem('atlas-overlay')||'null')}catch{return null}});
+  useEffect(()=>{const f=(e:any)=>{const d=e.detail;setOverlay({title:d.title,glyph:d.glyph,anim:d.anim,sfx:d.sfx,size:1,x:50,y:12,start:d.start,end:d.end,videoUrl:d.videoUrl})};window.addEventListener('atlas-graphic',f);return()=>window.removeEventListener('atlas-graphic',f)},[]);
+  useEffect(()=>{try{localStorage.setItem('atlas-overlay',JSON.stringify(overlay))}catch{}},[overlay]);
+  const textDrag=useRef<{x:number;y:number;moved:boolean;mode:'move'|'resize'}|null>(null);
+  useEffect(()=>{try{localStorage.setItem('atlas-text-pos',JSON.stringify(textPos));localStorage.setItem('atlas-text-font',textFont)}catch{}},[textPos,textFont]);
+  const commitText=()=>{ if(editText===null||!selText) return; const v=editText.trim();
+    if(selText==='cue'&&activeCue&&onCuesChange&&cues){ const words=v.split(/\s+/).filter(Boolean); const span=Math.max(0.3,activeCue.end-activeCue.start);
+      onCuesChange(cues.map(c=>c.id===activeCue.id?{...c,text:v,words:words.map((w,i)=>({index:i,word:w,start:c.start+span*i/Math.max(1,words.length),end:c.start+span*(i+1)/Math.max(1,words.length)}))}:c)); }
+    else if(onSubtitleChange&&(selText==='small'||selText==='hero')) onSubtitleChange({...subtitle,[selText]:v});
+    setEditText(null); };
+  const openEdit=(kind:'small'|'hero'|'cue',value:string)=>{setSelText(kind);setEditText(value)};
+  useEffect(()=>{ try{localStorage.setItem('atlas-preview-frame-v1',JSON.stringify({frame,zoom,pan}))}catch{} },[frame,zoom,pan]);
+  const frameWidth = frame==='small'?'min(62%,300px)':frame==='medium'?'min(82%,420px)':frame==='full'?'100%':'min(100%,560px)';
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const safeTime = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), safeDuration || 0);
   const scrim = normalizeOpacity(subtitle.scrimOpacity);
@@ -55,8 +85,8 @@ export default function Preview({
   const punchSegment = activeCue ? activeCue.id : Math.floor(safeTime / 2.4);
   const punchScale = punchSegment % 2 === 0 ? 1.03 : 1.16;
   const mediaStyle: CSSProperties = {
-    transform: `scale(${punchScale})`,
-    transformOrigin: '50% 32%',
+    transform: `scale(${(punchScale*zoom).toFixed(3)})`,
+    transformOrigin: `${pan.x}% ${pan.y}%`,
     transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
     // Warm grade: gentle sepia + saturation/contrast lift, skin stays natural.
     filter: 'sepia(0.22) saturate(1.22) contrast(1.06) brightness(1.03) hue-rotate(-8deg)',
@@ -70,10 +100,11 @@ export default function Preview({
     if (!video) return;
     if (playing) {
       void video.play().catch(() => undefined);
+      const raw=rawRef.current; if(raw){ if(Math.abs(raw.currentTime-video.currentTime)>0.25) raw.currentTime=video.currentTime; void raw.play().catch(()=>undefined); }
     } else {
-      video.pause();
+      video.pause(); rawRef.current?.pause();
     }
-  }, [playing, videoSrc]);
+  }, [playing, videoSrc, compare]);
 
   const timeRef = useRef(safeTime); timeRef.current = safeTime;
   useEffect(() => {
@@ -85,7 +116,8 @@ export default function Preview({
     if (typeof video.requestVideoFrameCallback === 'function') {
       const tick = (_now: number, meta: any) => {
         if (!alive) return;
-        if (Number.isFinite(meta?.mediaTime)) setTime(meta.mediaTime);
+        if (Number.isFinite(meta?.mediaTime)) { setTime(meta.mediaTime);
+          const raw=rawRef.current; if(raw&&Math.abs(raw.currentTime-meta.mediaTime)>0.25) raw.currentTime=meta.mediaTime; }
         handle = video.requestVideoFrameCallback(tick);
       };
       handle = video.requestVideoFrameCallback(tick);
@@ -93,7 +125,9 @@ export default function Preview({
     return () => { alive = false; if (handle && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(handle); };
   }, [videoSrc]);
 
+  const seekBoth=(t:number)=>{ setTime(t); if(videoRef.current) videoRef.current.currentTime=t; if(rawRef.current) rawRef.current.currentTime=t; };
   const togglePlaying = () => {
+    if (dragRef.current?.moved) { dragRef.current = null; return; }
     if (!playing && safeDuration > 0 && safeTime >= safeDuration) setTime(0);
     setPlaying(!playing);
   };
@@ -154,7 +188,13 @@ export default function Preview({
       case 'mobile-tab':
         return (
           <div className="absolute inset-0 bg-[linear-gradient(160deg,#e5e7eb,#cbd5e1_55%,#94a3b8)]">
-            <div className="absolute left-1/2 top-[4%] h-[92%] w-[64%] -translate-x-1/2 overflow-hidden rounded-[2rem] border-[7px] border-gray-950 bg-gray-950 shadow-2xl">
+            {/* Layer frame guides (reference: mobile tab zoom-out) */}
+            {['left-3 top-3 border-l-[3px] border-t-[3px]','right-3 top-3 border-r-[3px] border-t-[3px]','left-3 bottom-3 border-l-[3px] border-b-[3px]','right-3 bottom-3 border-r-[3px] border-b-[3px]'].map(c=>(
+              <span key={c} aria-hidden="true" className={`absolute z-10 h-7 w-7 border-[#FF8A50] ${c}`} />
+            ))}
+            <span className="absolute left-[6%] top-[46%] z-10 -rotate-90 text-[10px] font-extrabold tracking-[0.25em] text-gray-600">LAYER</span>
+            <span className="absolute right-[6%] top-[46%] z-10 rotate-90 text-[10px] font-extrabold tracking-[0.25em] text-gray-600">FRAME</span>
+            <div className="absolute left-1/2 top-[4%] h-[92%] w-[64%] -translate-x-1/2 overflow-hidden rounded-[2rem] border-[7px] border-gray-950 bg-gray-950 shadow-2xl outline-dashed outline-2 outline-offset-4 outline-[#FF8A50]/70">
               <div className="absolute inset-0">{renderMedia('Mobile video')}</div>
               <div className="absolute left-1/2 top-2 z-10 h-5 w-24 -translate-x-1/2 rounded-full bg-black" />
               <div className="absolute inset-x-0 bottom-0 z-10 flex h-[7%] items-center justify-around bg-black/55 px-[10%] backdrop-blur-sm">
@@ -170,24 +210,24 @@ export default function Preview({
         );
       case 'left-square-right-panel':
         return (
-          <div className="absolute inset-0 bg-gray-950">
-            <div className="absolute left-0 top-[7%] aspect-square w-[63%] overflow-hidden">
+          <div className="absolute inset-0 bg-[linear-gradient(165deg,#fff7e8,#fde68a_130%)]">
+            {/* Left small square video (hero) */}
+            <div className="absolute left-[5%] top-[10%] aspect-square w-[46%] overflow-hidden rounded-[1.2rem] shadow-xl ring-1 ring-black/10">
               {renderMedia('Square video')}
             </div>
-            <aside className="absolute right-0 top-0 h-full w-[37%] bg-white px-[6%] py-[9%]">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">
-                ATLAS
-              </p>
-              <div className="mt-[18%] space-y-3">
-                <div className="h-2.5 w-full rounded-full bg-gray-900/80" />
-                <div className="h-2.5 w-4/5 rounded-full bg-gray-900/55" />
-                <div className="h-2.5 w-3/5 rounded-full bg-orange-500/80" />
-              </div>
-              <div className="mt-[22%] space-y-2.5">
-                {[0, 1, 2].map((item) => (
-                  <div key={item} className="rounded-xl border border-gray-200 bg-gray-50 p-2.5">
-                    <div className="h-2 w-3/4 rounded-full bg-gray-300" />
-                    <div className="mt-2 h-2 w-1/2 rounded-full bg-gray-200" />
+            {/* Right text / icon / box */}
+            <aside className="absolute right-[5%] top-[10%] flex w-[41%] flex-col" style={{fontFamily:FONT}}>
+              <span className="animate-icon-pop flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8A50] text-white shadow-lg" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+              </span>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">ATLAS</p>
+              <p className="mt-1 font-extrabold leading-tight text-gray-900" style={{fontSize:'clamp(16px,6.5cqw,30px)'}}>{subtitle.hero || 'মূল পয়েন্ট'}</p>
+              <p className="mt-2 font-semibold leading-snug text-gray-600" style={{fontSize:'clamp(11px,3.6cqw,16px)'}}>{subtitle.small || ''}</p>
+              <div className="mt-4 space-y-2">
+                {['ক','খ','গ'].map((k,i)=>(
+                  <div key={k} className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white/90 px-2.5 py-2 shadow-sm">
+                    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white ${i===0?'bg-emerald-600':'bg-gray-400'}`}>{k}</span>
+                    <span className="h-2 flex-1 rounded-full bg-gray-300" />
                   </div>
                 ))}
               </div>
@@ -220,6 +260,32 @@ export default function Preview({
             </div>
           </div>
         );
+      case 'speaker-stock-split':
+        return (
+          <div className="absolute inset-0 bg-gray-950">
+            <div className="absolute inset-x-0 top-0 h-[46%] overflow-hidden bg-[linear-gradient(160deg,#7dd3fc,#34d399)]">
+              <span className="absolute left-3 top-3 rounded bg-black/60 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Stock</span>
+              <div className="absolute -left-6 bottom-0 h-[70%] w-[65%] bg-emerald-700/70 [clip-path:polygon(0_100%,55%_0,100%_100%)]" />
+              <div className="absolute -right-4 bottom-0 h-[55%] w-[55%] bg-emerald-800/70 [clip-path:polygon(0_100%,45%_0,100%_100%)]" />
+            </div>
+            <div className="absolute inset-x-0 top-[46%] h-[3px] bg-[#FF8A50]" />
+            <div className="absolute inset-x-0 bottom-0 top-[46%]">{renderMedia('Speaker video')}</div>
+          </div>
+        );
+      case 'closing-lower-third':
+        return (
+          <div className="absolute inset-0">
+            <div className="absolute inset-0">{renderMedia('Closing video')}</div>
+            <div className="absolute inset-x-0 bottom-[24%] z-10 flex items-center gap-3 bg-white/95 px-4 py-3 shadow-xl" style={{fontFamily:FONT}}>
+              <span className="h-10 w-1.5 shrink-0 rounded-full bg-[#FF8A50]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-extrabold text-gray-900" style={{fontSize:'clamp(14px,5cqw,22px)'}}>{subtitle.hero || 'ATLAS'}</span>
+                <span className="block truncate font-semibold text-gray-500" style={{fontSize:'clamp(11px,3.6cqw,15px)'}}>{subtitle.small || 'Medical Preparation'}</span>
+              </span>
+              <img src="/logo-icon.png" alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+            </div>
+          </div>
+        );
       case 'full':
       default:
         return <div className="absolute inset-0">{renderMedia('Full-screen video')}</div>;
@@ -240,13 +306,42 @@ export default function Preview({
         </div>
       </div>
 
-      <div className="flex justify-center">
+      <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Frame size and zoom ফ্রেম ও জুম">
+        <span className="text-[11px] font-extrabold text-gray-500">ফ্রেম</span>
+        {([['small','ছোট'],['medium','মাঝারি'],['large','বড়'],['full','Full']] as const).map(([id,label])=>(
+          <button key={id} type="button" onClick={()=>setFrame(id)} aria-pressed={frame===id}
+            className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition ${frame===id?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{label}</button>
+        ))}
+        <span className="ml-1 text-[11px] font-extrabold text-gray-500">জুম</span>
+        <button type="button" aria-label="Zoom out জুম কমান" onClick={()=>setZoom(z=>Math.max(0.5,+(z-0.1).toFixed(2)))} className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-lg font-extrabold text-gray-700">−</button>
+        <input type="range" aria-label="Video zoom" min={0.5} max={2.5} step={0.05} value={zoom} onChange={e=>setZoom(Number(e.target.value))} className="w-24 accent-[#FF8A50]" />
+        <button type="button" aria-label="Zoom in জুম বাড়ান" onClick={()=>setZoom(z=>Math.min(2.5,+(z+0.1).toFixed(2)))} className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-lg font-extrabold text-gray-700">+</button>
+        <span className="w-12 text-xs font-extrabold tabular-nums text-[#FF8A50]">{Math.round(zoom*100)}%</span>
+        <button type="button" onClick={()=>{setZoom(1);setPan({x:50,y:32})}} className="min-h-[36px] rounded-full bg-gray-100 px-3 text-xs font-bold text-gray-600">Fit</button>
+        <button type="button" onClick={()=>{setZoom(1.35);setPan({x:50,y:32})}} className="min-h-[36px] rounded-full bg-gray-100 px-3 text-xs font-bold text-gray-600">Fill</button>
+        <button type="button" onClick={()=>{setFrame('large');setZoom(1);setPan({x:50,y:32})}} className="min-h-[36px] rounded-full bg-gray-100 px-3 text-xs font-bold text-gray-600">Reset</button>
+        {zoom>1 && <span className="text-[11px] font-semibold text-gray-400">drag kore pan</span>}
+        <button type="button" onClick={()=>setCompare(c=>!c)} aria-pressed={compare} className={`min-h-[36px] rounded-full px-3 text-xs font-extrabold ${compare?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600'}`}>{compare?'Single view':'Compare · পাশাপাশি'}</button>
+      </div>
+
+      <div className={`flex ${compare?'flex-row items-start justify-center gap-2':'justify-center'}`}>
+        {compare && (
+          <figure className="min-w-0 flex-1">
+            <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">বামে মূল ভিডিও</figcaption>
+            <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
+              {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted={false} /> :
+              <div className="flex h-full items-center justify-center bg-gray-800 px-3 text-center text-xs font-bold text-gray-300">ভিডিও আপলোড করলে মূল ভিডিও এখানে</div>}
+            </div>
+          </figure>
+        )}
+        <figure className={compare?'min-w-0 flex-1':''}>
+        {compare && <figcaption className="mb-1 text-center text-xs font-extrabold text-[#FF8A50]">ডানে এডিট করা ভিডিও</figcaption>}
         <div ref={stageRef}
           className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
-          style={{
-            
-            containerType: 'inline-size',
-          }}
+          style={{ width: compare?'100%':frameWidth, containerType: 'inline-size', touchAction: zoom>1?'none':'auto' }}
+          onPointerDown={(e)=>{dragRef.current={x:e.clientX,y:e.clientY,moved:false}}}
+          onPointerMove={(e)=>{const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
+          onPointerUp={()=>{setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
           onClick={togglePlaying}
           role="button"
           tabIndex={0}
@@ -271,12 +366,18 @@ export default function Preview({
 
           {/* Always in the bottom band: below the face, above platform UI. */}
           <div
-            className={`pointer-events-none absolute bottom-[16%] left-1/2 z-30 -translate-x-1/2 text-center ${subtitleWidth}`}
-            style={{ fontFamily: FONT }}
+            className={`absolute z-30 -translate-x-1/2 text-center ${subtitleWidth} ${selText?'outline-dashed outline-2 outline-[#FF8A50] rounded-lg':''}`}
+            style={{ fontFamily: textFont, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
+            onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:false,mode:'move'}}}
+            onPointerMove={(e)=>{const d=textDrag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;if(d.moved){if(d.mode==='resize'&&onSubtitleChange){onSubtitleChange({...subtitle,size:Math.min(90,Math.max(24,heroSize+dx*0.3))})}else{setTextPos(p=>({x:Math.min(85,Math.max(15,p.x+dx*0.12)),y:Math.min(70,Math.max(4,p.y-dy*0.12))}))}d.x=e.clientX;d.y=e.clientY}}}
+            onPointerUp={()=>{setTimeout(()=>textDrag.current=null,0)}}
+            onClick={(e)=>e.stopPropagation()}
           >
+            {selText && <span aria-hidden="true" title="Resize" className="absolute -bottom-2 -right-2 z-40 flex h-6 w-6 cursor-nwse-resize items-center justify-center rounded-full bg-[#FF8A50] text-[10px] font-extrabold text-white"
+              onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:true,mode:'resize'}}}>↘</span>}
             {cues && cues.length ? (
               activeCue ? (
-                <p key={activeCue.id} className="animate-sabbir-pop font-extrabold leading-[1.15]"
+                <p key={activeCue.id} title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('cue',activeCue.text||activeCue.words.map(w=>w.word).join(' '))}} className="animate-sabbir-pop cursor-text font-extrabold leading-[1.15]"
                   style={{ fontSize: `clamp(20px, ${(heroSize * 0.13).toFixed(2)}cqw, 46px)`, textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 1px 3px rgba(0,0,0,0.9)' }}>
                   {activeCue.words.map((w, i) => {
                     const state = safeTime >= w.end ? 'done' : safeTime >= w.start ? 'now' : 'next';
@@ -299,8 +400,8 @@ export default function Preview({
               className="animate-sabbir-pop"
             >
               {subtitle.small ? (
-                <p
-                  className="font-semibold leading-snug text-white"
+                <p title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('small',subtitle.small)}}
+                  className="cursor-text font-semibold leading-snug text-white"
                   style={{
                     fontSize: `clamp(13px, ${(heroSize * 0.07).toFixed(2)}cqw, 24px)`,
                     textShadow: '0 2px 10px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,0.85)',
@@ -310,11 +411,11 @@ export default function Preview({
                 </p>
               ) : null}
               {heroWords.length ? (
-                <p
-                  className="mt-1 font-extrabold leading-[1.05] tracking-tight"
+                <p title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('hero',subtitle.hero)}}
+                  className="mt-1 cursor-text font-extrabold leading-[1.05] tracking-tight"
                   style={{
                     fontSize: `clamp(26px, ${(heroSize * 0.19).toFixed(2)}cqw, 68px)`,
-                    color: '#F97316',
+                    ...(subtitle.gradient?{backgroundImage:`linear-gradient(90deg, ${subtitle.heroColor||'#F97316'}, #FCD46C)`,WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent'}:{color:subtitle.heroColor||'#F97316'}),
                     textShadow: '0 3px 16px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.9)',
                   }}
                 >
@@ -329,13 +430,52 @@ export default function Preview({
             </div>
             )}
           </div>
+          {overlay && (overlay.start===undefined || (safeTime>=overlay.start-0.01 && safeTime<=(overlay.end??overlay.start+4)+0.01)) && (
+            <div className="animate-icon-pop absolute z-30 -translate-x-1/2 cursor-move rounded-2xl bg-white/95 px-4 py-3 text-center shadow-xl ring-1 ring-black/10"
+              style={{left:`${overlay.x}%`,top:`${overlay.y}%`,transform:`translateX(-50%) scale(${overlay.size})`,fontFamily:textFont}}
+              title="Click kore edit, drag kore move"
+              onClick={(e)=>{e.stopPropagation();const v=prompt('লেখা এডিট করুন',overlay.title);if(v)setOverlay({...overlay,title:v})}}
+              onPointerDown={(e)=>e.stopPropagation()}>
+              {overlay.videoUrl && <video src={overlay.videoUrl} autoPlay muted loop playsInline className="mb-2 aspect-video w-56 max-w-[60cqw] rounded-xl object-cover" />}
+              {overlay.glyph && <span className="mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FF8A50] text-lg font-extrabold text-white">{overlay.glyph}</span>}
+              <span className="font-extrabold text-gray-900">{overlay.title}</span>
+              <span className="mt-1 block text-[10px] font-bold text-gray-400">{overlay.anim} · SFX {overlay.sfx}</span>
+              <span className="mt-1 flex justify-center gap-1">
+                <button type="button" aria-label="Overlay smaller" onClick={(e)=>{e.stopPropagation();setOverlay({...overlay,size:Math.max(0.6,overlay.size-0.1)})}} className="h-6 w-6 rounded-full bg-gray-100 font-extrabold">−</button>
+                <button type="button" aria-label="Overlay bigger" onClick={(e)=>{e.stopPropagation();setOverlay({...overlay,size:Math.min(1.8,overlay.size+0.1)})}} className="h-6 w-6 rounded-full bg-gray-100 font-extrabold">+</button>
+                <button type="button" aria-label="Remove overlay" onClick={(e)=>{e.stopPropagation();setOverlay(null)}} className="h-6 w-6 rounded-full bg-gray-100 font-extrabold">×</button>
+              </span>
+            </div>
+          )}
           {/* Auto-edit progress: fills with the real video time. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[8px] bg-black/45">
             <div className="h-full bg-[#FF8A50]" style={{ width: `${safeDuration ? Math.min(100, (safeTime / safeDuration) * 100) : 0}%` }} />
           </div>
         </div>
+        </figure>
       </div>
-
+      {selText && (
+        <div className="mx-auto mt-2 flex w-full max-w-[720px] flex-wrap items-center gap-2 rounded-xl bg-[#14161A] p-2.5" aria-label="Text edit লেখা এডিট">
+          <span className="text-xs font-extrabold text-[#FF8A50]">{selText==='hero'?'বড় লেখা':selText==='small'?'ছোট লেখা':'সাবটাইটেল'}</span>
+          {editText!==null ? <>
+            <input autoFocus value={editText} onChange={e=>setEditText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')commitText();if(e.key==='Escape')setEditText(null)}}
+              className="min-h-[40px] min-w-[160px] flex-1 rounded-lg bg-white px-3 text-sm font-bold text-gray-900" style={{fontFamily:textFont}} aria-label="Edit text" />
+            <button type="button" onClick={commitText} className="min-h-[40px] rounded-full bg-[#FF8A50] px-4 text-xs font-extrabold text-[#20140D]">Save</button>
+          </> : <button type="button" onClick={()=>openEdit(selText,selText==='hero'?subtitle.hero:selText==='small'?subtitle.small:(activeCue?.text||''))} className="min-h-[40px] rounded-full bg-white/10 px-3 text-xs font-bold text-white">Edit text</button>}
+          <label className="flex items-center gap-1 text-[11px] font-bold text-gray-300">Size
+            <input type="range" min={28} max={90} value={Math.round(heroSize)} onChange={e=>onSubtitleChange?.({...subtitle,size:Number(e.target.value)})} className="w-20 accent-[#FF8A50]" /></label>
+          {['#F97316','#FFFFFF','#FCD46C','#793CD5','#22C55E','#C81E1E'].map(c=>(
+            <button key={c} type="button" aria-label={'Colour '+c} onClick={()=>onSubtitleChange?.({...subtitle,heroColor:c})} className="h-7 w-7 rounded-full ring-2 ring-white/30" style={{background:c}} />
+          ))}
+          <button type="button" aria-pressed={subtitle.gradient} onClick={()=>onSubtitleChange?.({...subtitle,gradient:!subtitle.gradient})} className={`min-h-[40px] rounded-full px-3 text-xs font-extrabold ${subtitle.gradient?'bg-gradient-to-r from-violet-500 to-amber-400 text-white':'bg-white/10 text-white'}`}>Gradient</button>
+          <select value={textFont} onChange={e=>setTextFont(e.target.value)} aria-label="Font" className="min-h-[40px] rounded-lg bg-white px-2 text-xs font-bold text-gray-900">
+            <option value="'Hind Siliguri', sans-serif">Hind Siliguri</option>
+            <option value="'Baloo Da 2', 'Hind Siliguri', sans-serif">Baloo Da</option>
+            <option value="'Manrope', 'Hind Siliguri', sans-serif">Manrope</option>
+          </select>
+          <button type="button" onClick={()=>{setSelText(null);setEditText(null)}} className="min-h-[40px] rounded-full bg-white/10 px-3 text-xs font-bold text-white">Done</button>
+        </div>
+      )}
       <div className="preview-transport mx-auto mt-3 flex h-[56px] w-full shrink-0 items-center gap-2.5 rounded-md bg-[#14161A] px-3 shadow-lg ring-1 ring-white/10">
         <button
           type="button"
@@ -357,7 +497,7 @@ export default function Preview({
 
         <button
           type="button"
-          onClick={() => setTime(Math.max(0, safeTime - 5))}
+          onClick={() => seekBoth(Math.max(0, safeTime - 5))}
           aria-label="Back 5 seconds"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
         >
@@ -377,14 +517,14 @@ export default function Preview({
           step={0.1}
           value={safeTime}
           disabled={safeDuration === 0}
-          onChange={(event) => setTime(Number(event.target.value))}
+          onChange={(event) => seekBoth(Number(event.target.value))}
         />
         <span className="w-12 shrink-0 text-xs font-semibold tabular-nums text-gray-400">
           {formatTime(safeDuration)}
         </span>
         <button
           type="button"
-          onClick={() => setTime(Math.min(safeDuration, safeTime + 5))}
+          onClick={() => seekBoth(Math.min(safeDuration, safeTime + 5))}
           aria-label="Forward 5 seconds"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
         >

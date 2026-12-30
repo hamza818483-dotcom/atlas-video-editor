@@ -15,15 +15,16 @@ interface LayoutOption {
   id: LayoutId;
   name: string;
   use: string;
+  ref: string;
 }
 
 const LAYOUTS: LayoutOption[] = [
-  { id: "full-speaker", name: "Full Speaker", use: "Hook and direct talk" },
-  { id: "mobile-tab-zoom-out", name: "Mobile Tab Zoom-Out", use: "Reveal inside a device" },
-  { id: "left-square-right-content", name: "Square + Content", use: "Icon, box and key text" },
-  { id: "cream-motion-cards", name: "Cream Motion Cards", use: "Points on moving cards" },
-  { id: "speaker-stock-split", name: "Speaker + Stock Split", use: "Voice over supporting footage" },
-  { id: "closing-lower-third", name: "Closing Lower-Third", use: "Name, title and final line" },
+  { id: "full-speaker", name: "Full Speaker · পুরো ভিডিও", use: "Hook, direct talk, Sabbir punch", ref: "Sabbir / CutMaster" },
+  { id: "mobile-tab-zoom-out", name: "Mobile Layer Frame", use: "Phone frame-e zoom-out reveal", ref: "Hero+stock ref" },
+  { id: "left-square-right-content", name: "Left Square + Right Text", use: "Bam choto square, dan icon/text/box", ref: "Hero+stock ref" },
+  { id: "cream-motion-cards", name: "Cream Motion Cards", use: "Point card-e, soft cream bg", ref: "CutMaster Studio" },
+  { id: "speaker-stock-split", name: "Speaker + Stock Split", use: "Upor stock, niche speaker", ref: "Hero+stock" },
+  { id: "closing-lower-third", name: "Closing Lower-Third", use: "Name/title/logo final line", ref: "ATLAS closing" },
 ];
 
 /** Simple speaker silhouette built from two CSS shapes. */
@@ -190,16 +191,21 @@ function Diagram({ id }: { id: LayoutId }) {
   }
 }
 
+const ALIAS: Record<string, LayoutId> = {
+  full: "full-speaker", "mobile-tab": "mobile-tab-zoom-out",
+  "left-square-right-panel": "left-square-right-content", "cream-cards": "cream-motion-cards",
+};
 export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
-  const selected = LAYOUTS.find((option) => option.id === layout);
+  const current: LayoutId = (LAYOUTS.some((o) => o.id === layout) ? layout : ALIAS[layout] || "full-speaker") as LayoutId;
+  const selected = LAYOUTS.find((option) => option.id === current);
 
   return (
     <section className="card p-4" aria-label="Layouts">
       <div className="mb-1 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[13px] font-semibold text-ink-primary">Layouts</h2>
+          <h2 className="text-[13px] font-semibold text-ink-primary">Layouts · লেআউট সিস্টেম</h2>
           <p className="mt-0.5 text-xs text-ink-secondary">
-            Scene composition for the selected clip.
+            Reference style onujayi scene sajan — tap korlei preview-te boshe.
           </p>
         </div>
         {selected ? (
@@ -211,7 +217,7 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
 
       <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Choose a layout">
         {LAYOUTS.map((option) => {
-          const isSelected = option.id === layout;
+          const isSelected = option.id === current;
           return (
             <button
               key={option.id}
@@ -238,6 +244,7 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
                   <span className="mt-0.5 block text-[11px] leading-snug text-ink-secondary">
                     {option.use}
                   </span>
+                  <span className="mt-1 inline-block rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-[#FF8A50]">{option.ref}</span>
                 </span>
                 <span
                   aria-hidden="true"

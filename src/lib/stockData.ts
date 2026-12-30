@@ -21,6 +21,8 @@ export interface StockItem {
   source: string;
   /** Present for clips already on disk in ~/workspace/stock-library. */
   localFile?: string;
+  r2Url?: string;
+  thumb?: string;
 }
 
 export const STOCK_CATEGORIES: StockCategory[] = ['Chemistry', 'Biology', 'Physics', 'Study', 'Motivation', 'Medical'];
@@ -1919,3 +1921,6 @@ export function searchStock(topic: string): StockItem[] {
   scored.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title));
   return scored.map((s) => s.item);
 }
+
+const R2='https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev';
+for(const item of STOCK){ if(item.localFile){ const f=item.localFile.split('/').pop(); item.r2Url=`${R2}/clips/${f}`; item.thumb=`${R2}/thumbs/${f?.replace('.mp4','.jpg')}`; item.source='R2 ready'; } }

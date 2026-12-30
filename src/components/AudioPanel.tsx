@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MUSIC_CATALOG, type MusicMood, type MusicTrack } from '../lib/musicCatalog';
 
 /**
  * AudioPanel — music bed, SFX and mix levels for the ATLAS video editor.
@@ -15,23 +16,8 @@ export interface AudioPanelProps {
   setMusicVolume: (value: number) => void;
   sfxVolume: number;
   setSfxVolume: (value: number) => void;
-  onAdd: (t: string) => void;
+  onAdd: (t: any) => void;
 }
-
-interface MusicBed {
-  id: string;
-  name: string;
-  mood: string;
-  bpm: number;
-}
-
-const MUSIC_BEDS: MusicBed[] = [
-  { id: 'music-epic', name: 'Motivational Epic', mood: 'Cinematic build, admission stories', bpm: 90 },
-  { id: 'music-piano', name: 'Calm Piano', mood: 'Soft, study and guideline voiceover', bpm: 72 },
-  { id: 'music-upbeat', name: 'Upbeat Corporate', mood: 'Bright, course promo and offers', bpm: 120 },
-  { id: 'music-strings', name: 'Emotional Strings', mood: 'Warm, success and comeback stories', bpm: 80 },
-  { id: 'music-lofi', name: 'Lo-fi Chill', mood: 'Relaxed, tips and routine content', bpm: 76 },
-];
 
 interface SfxItem {
   id: string;
@@ -144,22 +130,34 @@ export default function AudioPanel({
   const toPercent = (value: number) => clampPercent((value / unitRef.current) * 100);
   const fromPercent = (percent: number) => (clampPercent(percent) / 100) * unitRef.current;
 
-  const [selectedBed, setSelectedBed] = useState<string>(MUSIC_BEDS[0].id);
+  const [mood, setMood] = useState<'all'|MusicMood>('all');
+  const [selectedBed, setSelectedBed] = useState<string>(MUSIC_CATALOG[0].id);
+  const [playingId, setPlayingId] = useState<string|null>(null);
+  const audioRef = useRef<HTMLAudioElement|null>(null);
+  useEffect(()=>()=>{audioRef.current?.pause()},[]);
+  const togglePreview=(track:MusicTrack)=>{
+    if(playingId===track.id){audioRef.current?.pause();setPlayingId(null);return}
+    if(!audioRef.current) audioRef.current=new Audio();
+    audioRef.current.src=track.url; audioRef.current.volume=Math.min(1,Math.max(0.05,toPercent(musicVolume)/100||0.25));
+    audioRef.current.onended=()=>setPlayingId(null);
+    void audioRef.current.play().catch(()=>setPlayingId(null)); setPlayingId(track.id);
+  };
   const [ducking, setDucking] = useState(true);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
-  const handleAdd = (id: string, label: string) => {
+  const handleAdd = (id: any, label: string) => {
     onAdd(id);
     setLastAdded(label);
   };
 
-  const selected = MUSIC_BEDS.find((bed) => bed.id === selectedBed) ?? MUSIC_BEDS[0];
+  const tracks = mood==='all'?MUSIC_CATALOG:MUSIC_CATALOG.filter(t=>t.mood===mood);
+  const selected = MUSIC_CATALOG.find((bed) => bed.id === selectedBed) ?? MUSIC_CATALOG[0];
 
   return (
     <section className="card w-full max-w-md p-5" aria-label="Audio panel">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Audio</h2>
+          <h2 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Music · ব্যাকগ্রাউন্ড মিউজিক</h2>
           <p className="mt-0.5 text-[12px] text-gray-500 dark:text-gray-400">Music bed, sound effects and mix levels</p>
         </div>
         <span className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
@@ -173,50 +171,36 @@ export default function AudioPanel({
           <MusicIcon />
           Music bed
         </h3>
-        <ul className="mt-2 space-y-1.5" role="radiogroup" aria-label="Music bed options">
-          {MUSIC_BEDS.map((bed) => {
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Music mood">
+          {([['all','সব'],['motivational','Motivational'],['teaching','Teaching'],['calm','Calm']] as const).map(([id,label])=>(
+            <button key={id} type="button" onClick={()=>setMood(id)} aria-pressed={mood===id}
+              className={`min-h-[36px] rounded-full px-3 text-xs font-bold ${mood===id?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600'}`}>{label}</button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[11px] text-gray-500">13 ready BG track · ATLAS own, rights-cleared · ▶ preview, + timeline</p>
+        <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1" role="radiogroup" aria-label="Music bed options">
+          {tracks.map((bed) => {
             const active = bed.id === selectedBed;
             return (
-              <li key={bed.id}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setSelectedBed(bed.id)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                    active
-                      ? 'border-green-600 bg-green-50'
-                      : 'border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#181A1F]'
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className={`block truncate text-[13px] font-semibold ${active ? 'text-green-800' : 'text-gray-900 dark:text-gray-100'}`}>
-                      {bed.name}
-                    </span>
-                    <span className="block truncate text-[11px] text-gray-500 dark:text-gray-400">{bed.mood}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="text-[11px] font-medium tabular-nums text-gray-400">{bed.bpm} BPM</span>
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${
-                        active ? 'border-green-600' : 'border-gray-300'
-                      }`}
-                    >
-                      {active && <span className="h-2 w-2 rounded-full bg-green-600" />}
-                    </span>
-                  </span>
+              <li key={bed.id} className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${active?'border-[#FF8A50] bg-orange-50':'border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A]'}`}>
+                <button type="button" onClick={()=>togglePreview(bed)} aria-label={`Preview ${bed.title}`}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#14161A] text-white">{playingId===bed.id?'❚❚':'▶'}</button>
+                <button type="button" role="radio" aria-checked={active} onClick={() => setSelectedBed(bed.id)} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-[13px] font-semibold text-gray-900 dark:text-gray-100">{bed.title}</span>
+                  <span className="block truncate text-[11px] text-gray-500">{bed.mood} · {bed.bpm} BPM · {bed.key} · 90s</span>
                 </button>
+                <button type="button" onClick={()=>handleAdd({title:'BG: '+bed.title,url:bed.url,trackId:bed.id},bed.title)}
+                  aria-label={`Add ${bed.title} to timeline`} className="min-h-[40px] shrink-0 rounded-full bg-[#FF8A50] px-3 text-xs font-extrabold text-[#20140D]">+ Add</button>
               </li>
             );
           })}
         </ul>
         <button
           type="button"
-          onClick={() => handleAdd(selected.id, selected.name)}
+          onClick={() => handleAdd({title:'BG: '+selected.title,url:selected.url,trackId:selected.id}, selected.title)}
           className="btn mt-2.5 w-full transition-colors hover:bg-gray-800"
         >
-          Add {selected.name} to timeline
+          Add {selected.title} to timeline
         </button>
       </div>
 

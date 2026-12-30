@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "licence": "ATLAS own procedural beds, rights-cleared",
+  "tracks": [
+    {
+      "id": "bed_inspire_84_C",
+      "file": "bed_inspire_84_C.mp3",
+      "mood": "motivational",
+      "bpm": 84,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_inspire_84_C.mp3"
+    },
+    {
+      "id": "bed_inspire_92_D",
+      "file": "bed_inspire_92_D.mp3",
+      "mood": "motivational",
+      "bpm": 92,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_inspire_92_D.mp3"
+    },
+    {
+      "id": "bed_inspire_76_G",
+      "file": "bed_inspire_76_G.mp3",
+      "mood": "motivational",
+      "bpm": 76,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_inspire_76_G.mp3"
+    },
+    {
+      "id": "bed_upbeat_104_C",
+      "file": "bed_upbeat_104_C.mp3",
+      "mood": "teaching",
+      "bpm": 104,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_upbeat_104_C.mp3"
+    },
+    {
+      "id": "bed_upbeat_96_G",
+      "file": "bed_upbeat_96_G.mp3",
+      "mood": "teaching",
+      "bpm": 96,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_upbeat_96_G.mp3"
+    },
+    {
+      "id": "bed_upbeat_112_D",
+      "file": "bed_upbeat_112_D.mp3",
+      "mood": "teaching",
+      "bpm": 112,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_upbeat_112_D.mp3"
+    },
+    {
+      "id": "bed_warm_72_Am",
+      "file": "bed_warm_72_Am.mp3",
+      "mood": "calm",
+      "bpm": 72,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_warm_72_Am.mp3"
+    },
+    {
+      "id": "bed_warm_66_F",
+      "file": "bed_warm_66_F.mp3",
+      "mood": "calm",
+      "bpm": 66,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_warm_66_F.mp3"
+    },
+    {
+      "id": "bed_warm_78_C",
+      "file": "bed_warm_78_C.mp3",
+      "mood": "calm",
+      "bpm": 78,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_warm_78_C.mp3"
+    },
+    {
+      "id": "bed_dramatic_58_Am",
+      "file": "bed_dramatic_58_Am.mp3",
+      "mood": "calm",
+      "bpm": 58,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_dramatic_58_Am.mp3"
+    },
+    {
+      "id": "bed_dramatic_62_Dm",
+      "file": "bed_dramatic_62_Dm.mp3",
+      "mood": "calm",
+      "bpm": 62,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_dramatic_62_Dm.mp3"
+    },
+    {
+      "id": "bed_dramatic_54_Gm",
+      "file": "bed_dramatic_54_Gm.mp3",
+      "mood": "calm",
+      "bpm": 54,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_dramatic_54_Gm.mp3"
+    },
+    {
+      "id": "bed_emotional_dhoni_feel",
+      "file": "bed_emotional_dhoni_feel.mp3",
+      "mood": "calm",
+      "bpm": 70,
+      "duration": 90,
+      "url": "https://pub-b4694b65380f466b92b1406ed375dc7b.r2.dev/music/bed_emotional_dhoni_feel.mp3"
+    }
+  ]
+}

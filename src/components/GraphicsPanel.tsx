@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GRAPHICS_LIBRARY } from "../lib/graphicsLibrary";
 
 interface GraphicsPanelProps {
   onAdd: (title: string) => void;
@@ -277,6 +278,7 @@ function Preview({ kind }: { kind: PreviewKind }) {
 }
 
 export default function GraphicsPanel({ onAdd, setLayout }: GraphicsPanelProps) {
+  const [gq,setGq]=useState(''); const [gcat,setGcat]=useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addedTitle, setAddedTitle] = useState<string | null>(null);
 
@@ -383,6 +385,27 @@ export default function GraphicsPanel({ onAdd, setLayout }: GraphicsPanelProps) 
             </article>
           );
         })}
+      </div>
+      <div className="mt-5 border-t border-neutral-200 pt-4">
+        <h3 className="text-sm font-bold text-neutral-900">Cards / Icons / Animations · কার্ড আইকন অ্যানিমেশন</h3>
+        <p className="mt-0.5 text-xs text-neutral-500">{GRAPHICS_LIBRARY.length} ready item — one-tap add, playhead-e boshe, click kore edit.</p>
+        <input value={gq} onChange={e=>setGq(e.target.value)} placeholder="Search খুঁজুন — card, icon, pop…" className="mt-2 min-h-[44px] w-full rounded-xl border border-neutral-300 px-3 text-sm" aria-label="Search graphics" />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {['all',...Array.from(new Set(GRAPHICS_LIBRARY.map(i=>i.category)))].map(c=>(
+            <button key={c} type="button" onClick={()=>setGcat(c)} aria-pressed={gcat===c} className={`min-h-[36px] rounded-full px-3 text-xs font-bold ${gcat===c?'bg-[#FF8A50] text-[#20140D]':'bg-neutral-100 text-neutral-600'}`}>{c==='all'?'সব':c}</button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {GRAPHICS_LIBRARY.filter(i=>(gcat==='all'||i.category===gcat)&&(`${i.title} ${i.bn} ${i.anim}`.toLowerCase().includes(gq.toLowerCase()))).map(item=>(
+            <button key={item.id} type="button" title={`${item.title} · ${item.anim} · SFX ${item.sfx}`}
+              onClick={()=>{onAdd(item.bn==='অ্যানিমেশন'?item.title:item.title);window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title:item.kind==='icon'?item.title:item.bn,glyph:item.glyph||'✦',anim:item.anim,sfx:item.sfx}}))}}
+              className="min-h-[72px] rounded-xl border border-neutral-200 bg-white p-2 text-center transition hover:border-[#FF8A50]">
+              <span className="block text-xl font-extrabold text-[#FF8A50]">{item.glyph||'▣'}</span>
+              <span className="mt-1 block truncate text-[11px] font-bold text-neutral-800">{item.title}</span>
+              <span className="block truncate text-[10px] text-neutral-400">{item.bn} · {item.anim}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

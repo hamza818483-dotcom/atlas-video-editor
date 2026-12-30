@@ -1,6 +1,8 @@
+import { PRESETS as ALL_PRESETS, type Preset } from '../presets/presets';
 export interface PresetsPanelProps {
   preset: string;
   setPreset: (preset: string) => void;
+  onApply?: (preset: Preset) => void;
 }
 
 interface PresetOption {
@@ -21,62 +23,21 @@ interface PresetOption {
  * subtitle style, or any other setting. A template is only ever locked
  * with the user's explicit permission.
  */
-const PRESETS: PresetOption[] = [
-  {
-    id: 'motivational',
-    name: 'Motivational',
-    tagline: 'CutMaster gradient',
-    description:
-      'High-energy motivational reel built on the CutMaster gradient treatment.',
-    details: ['Gradient subtitles', 'Centred speaker', 'Punchy cuts'],
-    previewClassName:
-      'bg-gradient-to-br from-violet-700 via-fuchsia-600 to-amber-400',
-  },
-  {
-    id: 'teaching',
-    name: 'Teaching',
-    tagline: 'Hero + stock',
-    description:
-      'Lesson-first layout pairing a hero line with supporting stock visuals.',
-    details: ['Hero headline', 'Stock support', 'Clear pacing'],
-    previewClassName: 'bg-slate-900',
-    previewInnerClassName:
-      'bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-600',
-  },
-  {
-    id: 'hero-stock',
-    name: 'Hero+Stock',
-    tagline: 'Hero line over stock',
-    description:
-      'A bold hero statement carried by full-frame stock footage underneath.',
-    details: ['Full-frame stock', 'Bold hero text', 'Scrim for legibility'],
-    previewClassName:
-      'bg-gradient-to-b from-sky-400 via-cyan-500 to-emerald-600',
-    previewInnerClassName: 'bg-black/35',
-  },
-  {
-    id: 'cutmaster',
-    name: 'CutMaster',
-    tagline: 'Fast-cut speaker reel',
-    description:
-      'Tight, fast-cut speaker reel with word-by-word subtitle emphasis.',
-    details: ['Word emphasis', 'Tight cuts', 'Speaker centred'],
-    previewClassName:
-      'bg-gradient-to-br from-neutral-900 via-neutral-800 to-violet-900',
-  },
-  {
-    id: 'faceless',
-    name: 'Faceless',
-    tagline: 'Voiceover + visuals',
-    description:
-      'No on-camera speaker: voiceover drives stock, graphics, and text.',
-    details: ['Voiceover-led', 'Stock + graphics', 'No speaker'],
-    previewClassName:
-      'bg-gradient-to-br from-indigo-600 via-blue-600 to-slate-800',
-  },
-];
+const SWATCH: Record<string,string> = {
+  motivational:'bg-gradient-to-br from-violet-700 via-fuchsia-600 to-amber-400', teaching:'bg-slate-900',
+  'hero-stock':'bg-gradient-to-b from-sky-400 to-emerald-600', cutmaster:'bg-gradient-to-br from-neutral-900 to-violet-900',
+  faceless:'bg-gradient-to-br from-indigo-600 to-slate-800', sabbir:'bg-gradient-to-br from-green-900 to-orange-700',
+  'smartboard-class':'bg-gradient-to-b from-emerald-700 to-slate-900', 'cutmaster-gradient':'bg-gradient-to-br from-violet-900 to-amber-400',
+  'mohai-card-wipe':'bg-gradient-to-br from-amber-100 to-orange-300', 'matro-2-mark-v4':'bg-gradient-to-br from-neutral-900 to-amber-600',
+  'small-left-text-right':'bg-gradient-to-r from-slate-700 to-amber-100', 'mobile-layer-frame':'bg-gradient-to-b from-slate-200 to-slate-500',
+};
+const PRESETS: PresetOption[] = ALL_PRESETS.map(p=>({
+  id:p.id, name:p.name, tagline:p.screenChange, description:p.description,
+  details:[p.font,p.gradientCss,p.animation,'SFX: '+p.sfx,'Layout: '+p.layout,'Transition: '+p.transition],
+  previewClassName:SWATCH[p.id]||'bg-slate-800',
+}));
 
-export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
+export default function PresetsPanel({ preset, setPreset, onApply }: PresetsPanelProps) {
   const active = PRESETS.find((option) => option.id === preset);
 
   return (
@@ -85,7 +46,7 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
         <div>
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Presets</h2>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            Each preset is separate. Pick one to start from.
+            Reference style sob ready — one-click apply, font/colour/animation/SFX shoho, pore editable.
           </p>
         </div>
         {active ? (
@@ -104,7 +65,7 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
               type="button"
               data-preset-id={option.id}
               aria-pressed={selected}
-              onClick={() => setPreset(option.id)}
+              onClick={() => { setPreset(option.id); const full=ALL_PRESETS.find(p=>p.id===option.id); if(full) onApply?.(full); }}
               className={
                 'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ' +
                 (selected

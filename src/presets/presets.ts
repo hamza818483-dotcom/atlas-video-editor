@@ -22,11 +22,11 @@ export interface Preset {
   subtitle: SubtitleStyle;
   /** Default background-music volume (0-1) copied into Project.musicVolume. */
   musicVolume: number;
-  /** Default sound-effect volume (0-1) copied into Project.sfxVolume. */
   sfxVolume: number;
+  font: string; gradientCss: string; screenChange: string; animation: string; sfx: string;
 }
 
-export const PRESETS: Preset[] = [
+const BASE_PRESETS: Omit<Preset,'font'|'gradientCss'|'screenChange'|'animation'|'sfx'>[] = [
   {
     id: "motivational",
     name: "Motivational",
@@ -157,6 +157,25 @@ export const PRESETS: Preset[] = [
     sfxVolume: 0,
   },
 ];
+
+
+const META: Record<string,Pick<Preset,'font'|'gradientCss'|'screenChange'|'animation'|'sfx'>> = {
+  motivational:{font:'Hind Siliguri Bold',gradientCss:'violet→gold',screenChange:'hard cut + punch',animation:'word pop',sfx:'whoosh/thud voice gap-e'},
+  teaching:{font:'Hind Siliguri Bold',gradientCss:'none',screenChange:'board replace',animation:'slide-up',sfx:'tick step-e'},
+  'hero-stock':{font:'Hind Siliguri Bold',gradientCss:'purple spoken word',screenChange:'speaker→stock',animation:'karaoke pop',sfx:'pop keyword-e'},
+  cutmaster:{font:'Baloo Da ExtraBold',gradientCss:'gold #FCD46C→#F2B93D',screenChange:'scene card replace',animation:'card pop/wipe',sfx:'pop/whoosh/ding per scene'},
+  faceless:{font:'Hind Siliguri Bold',gradientCss:'teal',screenChange:'stock crossfade',animation:'fade-rise',sfx:'soft whoosh'},
+  sabbir:{font:'Hind Siliguri Bold',gradientCss:'none, orange #F97316',screenChange:'punch 1.6-2x, graphic replace',animation:'fade-rise-blur karaoke',sfx:'whoosh/thud, music bed na'},
+  'smartboard-class':{font:'Hind Siliguri',gradientCss:'none, green list',screenChange:'board hard cut',animation:'hand annotation',sfx:'none, voice only'},
+};
+const MORE: Preset[] = [
+ {id:'cutmaster-gradient',name:'CutMaster Gradient Subtitle',description:'Gradient subtitle, scene animation, SFX per change.',layout:'full',transition:'zoom-blur',subtitle:{small:'কথা শুনে subtitle',hero:'অটো এডিট',heroColor:'#F2B93D',gradient:true,scrimOpacity:0.42,size:64,entrance:'pop',sfx:true},musicVolume:0.25,sfxVolume:0.7,font:'Baloo Da ExtraBold',gradientCss:'gold #FCD46C→#F2B93D',screenChange:'Message/Number/Steps scene',animation:'word-sync pop',sfx:'pop/whoosh/ding/tick'},
+ {id:'mohai-card-wipe',name:'Mohai Card-Wipe',description:'Card wipe-up motion blur, punch, keyword 4-5x cream glow.',layout:'full',transition:'card-wipe',subtitle:{small:'আগে ছোট সাদা',hero:'বড় কীওয়ার্ড',heroColor:'#FFF7E8',gradient:false,scrimOpacity:0.4,size:72,entrance:'letter-stagger',sfx:true},musicVolume:0,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'cream glow',screenChange:'card wipe-up rotate 2-4°',animation:'letter stagger scale 95→100',sfx:'riser + thud scene-e'},
+ {id:'matro-2-mark-v4',name:'মাত্র ২ মার্ক V4',description:'Faint blur bg, black-glass gold pill, Hind Siliguri Bold.',layout:'full',transition:'hard-cut',subtitle:{small:'মাত্র ২ মার্ক',hero:'নিশ্চিত',heroColor:'#FCD46C',gradient:true,scrimOpacity:0.55,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.6,font:'Hind Siliguri Bold',gradientCss:'gold pill',screenChange:'hard cut',animation:'pop',sfx:'ding keyword-e'},
+ {id:'small-left-text-right',name:'Small Video Left + Text Right',description:'Bam choto square video, dan icon/text/box.',layout:'left-square-right-content',transition:'slide',subtitle:{small:'মূল পয়েন্ট',hero:'কেমিস্ট্রি ২০+',heroColor:'#F97316',gradient:false,scrimOpacity:0.35,size:56,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'square→card',animation:'icon pop',sfx:'pop icon-e'},
+ {id:'mobile-layer-frame',name:'Mobile Layer Frame',description:'Phone layer frame, zoom-out reveal, corner guides.',layout:'mobile-tab-zoom-out',transition:'zoom-out',subtitle:{small:'মোবাইলে দেখো',hero:'অ্যাপে শেখো',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.42,size:56,entrance:'fade-blur-drift',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'orange',screenChange:'zoom-out frame reveal',animation:'blur-zoom',sfx:'whoosh reveal-e'},
+];
+export const PRESETS: Preset[] = [...BASE_PRESETS.map(p=>({...p,...(META[p.id]||{font:'Hind Siliguri Bold',gradientCss:'',screenChange:'',animation:p.subtitle.entrance,sfx:p.subtitle.sfx?'pop':'none'})})),...MORE];
 
 /** Preset applied to a brand-new project when none is chosen. */
 export const DEFAULT_PRESET: Preset = PRESETS[0];
