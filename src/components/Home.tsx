@@ -15,7 +15,7 @@ const groups:{bn:string;en:string;items:{bn:string;en:string;tab:EditorTab}[]}[]
 ];
 function Icon({d}:{d:string}){return <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>}
 
-export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:EditorTab)=>void;onAllTools:()=>void;onVideo:(url:string,name:string)=>void;onSample:()=>void}){
+export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:EditorTab)=>void;onAllTools:()=>void;onVideo:(url:string,name:string,file?:File)=>void;onSample:()=>void}){
  const inputRef=useRef<HTMLInputElement>(null);
  const [dragging,setDragging]=useState(false);
  const [error,setError]=useState('');
@@ -23,7 +23,7 @@ export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:Edi
   if(!file)return;
   if(!file.type.startsWith('video/')){setError('শুধু ভিডিও ফাইল দিন · Please choose a video file');return}
   setError('');
-  onVideo(URL.createObjectURL(file),file.name);
+  onVideo(URL.createObjectURL(file),file.name,file);
  };
  const onChange=(e:ChangeEvent<HTMLInputElement>)=>{pick(e.target.files?.[0]);e.target.value=''};
  const onDrop=(e:DragEvent<HTMLDivElement>)=>{e.preventDefault();setDragging(false);pick(e.dataTransfer.files?.[0])};
@@ -49,7 +49,7 @@ export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:Edi
      <button type="button" className="home-secondary" onClick={onSample}>স্যাম্পল দিয়ে ট্রাই করুন · Try sample</button>
      <button type="button" className="home-secondary" onClick={()=>onOpen('CutMaster')}>অটো এডিট · Auto edit</button>
     </div>
-    <p className="home-note">ভিডিও দিলেই পরের ধাপে স্টাইল বেছে এডিট শুরু হবে।</p>
+    <p className="home-note">ভিডিও দিলেই কথা শুনে subtitle বসে অটো এডিট শুরু হবে।</p>
    </div>
    <div className="home-phone" aria-hidden="true">
     <div className="home-phone-screen">

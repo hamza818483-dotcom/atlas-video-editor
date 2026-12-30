@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import type { SubtitleStyle } from '../types';
+import type { CaptionCue } from '../auto/captions';
 
 export interface PreviewProps {
   playing: boolean;
@@ -10,6 +11,8 @@ export interface PreviewProps {
   subtitle: SubtitleStyle;
   layout: string;
   videoSrc?: string | null;
+  cues?: CaptionCue[];
+  onDuration?: (d: number) => void;
 }
 
 const FONT = "'Hind Siliguri', 'Inter', system-ui, sans-serif";
@@ -36,6 +39,8 @@ export default function Preview({
   subtitle,
   layout,
   videoSrc,
+  cues,
+  onDuration,
 }: PreviewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -45,7 +50,8 @@ export default function Preview({
   const rawSize = Number.isFinite(subtitle.size) && subtitle.size > 0 ? subtitle.size : 64;
   const heroSize = rawSize <= 3 ? rawSize * 64 : rawSize;
   // Sabbir punch-in: jump-cut scale alternates every ~2.4s of playhead time.
-  const punchSegment = Math.floor(safeTime / 2.4);
+  const activeCue = cues?.find((c) => safeTime >= c.start && safeTime < c.end + 0.08) || null;
+  const punchSegment = activeCue ? activeCue.id : Math.floor(safeTime / 2.4);
   const punchScale = punchSegment % 2 === 0 ? 1.03 : 1.16;
   const mediaStyle: CSSProperties = {
     transform: `scale(${punchScale})`,
@@ -68,13 +74,23 @@ export default function Preview({
     }
   }, [playing, videoSrc]);
 
+  const timeRef = useRef(safeTime); timeRef.current = safeTime;
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !Number.isFinite(video.currentTime)) return;
-    if (Math.abs(video.currentTime - safeTime) > 0.6) {
-      video.currentTime = safeTime;
+    const video: any = videoRef.current;
+    if (!video) return;
+    if (Math.abs(video.currentTime - timeRef.current) > 0.6) video.currentTime = timeRef.current;
+    // Frame-exact subtitle clock: mediaTime of each presented frame.
+    let handle = 0; let alive = true;
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const tick = (_now: number, meta: any) => {
+        if (!alive) return;
+        if (Number.isFinite(meta?.mediaTime)) setTime(meta.mediaTime);
+        handle = video.requestVideoFrameCallback(tick);
+      };
+      handle = video.requestVideoFrameCallback(tick);
     }
-  }, [safeTime]);
+    return () => { alive = false; if (handle && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(handle); };
+  }, [videoSrc]);
 
   const togglePlaying = () => {
     if (!playing && safeDuration > 0 && safeTime >= safeDuration) setTime(0);
@@ -91,7 +107,8 @@ export default function Preview({
         className="h-full w-full object-cover"
         playsInline
         preload="metadata"
-        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+        onTimeUpdate={(event) => { if (!(event.currentTarget as any).requestVideoFrameCallback) setTime(event.currentTarget.currentTime); }}
+        onLoadedMetadata={(event) => { const d = event.currentTarget.duration; if (Number.isFinite(d) && d > 0) onDuration?.(d); }}
         onEnded={() => setPlaying(false)}
       />
     ) : (
@@ -287,6 +304,26 @@ export default function Preview({
             className={`pointer-events-none absolute bottom-[16%] left-1/2 z-30 -translate-x-1/2 text-center ${subtitleWidth}`}
             style={{ fontFamily: FONT }}
           >
+            {cues && cues.length ? (
+              activeCue ? (
+                <p key={activeCue.id} className="animate-sabbir-pop font-extrabold leading-[1.15]"
+                  style={{ fontSize: `clamp(20px, ${(heroSize * 0.13).toFixed(2)}cqw, 46px)`, textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 1px 3px rgba(0,0,0,0.9)' }}>
+                  {activeCue.words.map((w, i) => {
+                    const state = safeTime >= w.end ? 'done' : safeTime >= w.start ? 'now' : 'next';
+                    return (
+                      <span key={i} className="inline-block transition-all duration-100"
+                        style={{
+                          color: state === 'now' ? '#FF8A50' : '#fff',
+                          opacity: state === 'next' ? 0.45 : 1,
+                          transform: state === 'now' ? 'scale(1.14)' : 'scale(1)',
+                        }}>
+                        {w.word}{i < activeCue.words.length - 1 ? '\u00A0' : ''}
+                      </span>
+                    );
+                  })}
+                </p>
+              ) : null
+            ) : (
             <div
               key={`${subtitle.small}-${subtitle.hero}-${subtitle.entrance}`}
               className="animate-sabbir-pop"
@@ -308,30 +345,23 @@ export default function Preview({
                   style={{
                     fontSize: `clamp(26px, ${(heroSize * 0.19).toFixed(2)}cqw, 68px)`,
                     color: '#F97316',
-                    textShadow:
-                      '0 3px 16px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.9)',
+                    textShadow: '0 3px 16px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.9)',
                   }}
                 >
                   {heroWords.map((word, index) => (
-                    <span
-                      key={`${word}-${index}`}
-                      className="inline-block transition-all duration-150"
-                      style={{
-                        opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34,
-                        transform: index === activeWord ? 'scale(1.07)' : 'scale(1)',
-                        filter:
-                          index === activeWord
-                            ? 'drop-shadow(0 0 14px rgba(249,115,22,0.55))'
-                            : undefined,
-                      }}
-                    >
-                      {word}
-                      {index < heroWords.length - 1 ? '\u00A0' : ''}
+                    <span key={`${word}-${index}`} className="inline-block transition-all duration-150"
+                      style={{ opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34, transform: index === activeWord ? 'scale(1.07)' : 'scale(1)' }}>
+                      {word}{index < heroWords.length - 1 ? '\u00A0' : ''}
                     </span>
                   ))}
                 </p>
               ) : null}
             </div>
+            )}
+          </div>
+          {/* Auto-edit progress: fills with the real video time. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[5px] bg-white/20">
+            <div className="h-full bg-[#FF8A50]" style={{ width: `${safeDuration ? Math.min(100, (safeTime / safeDuration) * 100) : 0}%` }} />
           </div>
         </div>
       </div>
