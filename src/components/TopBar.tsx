@@ -6,6 +6,8 @@ interface TopBarProps {
   onExport: () => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 const secondaryButtonClass =
@@ -85,12 +87,29 @@ export default function TopBar({
   onExport,
   theme = "light",
   onToggleTheme,
+  sidebarOpen = false,
+  onToggleSidebar,
 }: TopBarProps) {
   const isDark = theme === "dark";
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#14161A]/95">
-      <div className="mx-auto flex h-[52px] w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+      <div className="mx-auto flex h-[52px] w-full max-w-[1600px] items-center gap-2 px-2 sm:gap-3 sm:px-3">
+        {onToggleSidebar && (
+          <button
+            aria-controls="atlas-sidebar-drawer"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 transition-colors [transform:none] hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] active:[transform:none] dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:hover:text-white"
+            onClick={onToggleSidebar}
+            title={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+            type="button"
+          >
+            <svg aria-hidden="true" className="block h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" viewBox="0 0 24 24">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        )}
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"

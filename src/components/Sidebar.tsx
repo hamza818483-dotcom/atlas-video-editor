@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'StudioPro'|'Canvas'|'Thumbnail'|'Export';
 
@@ -29,7 +29,6 @@ const sections:{title:string;items:Item[]}[]=[
   {tab:'Thumbnail',label:'Thumbnail',hint:'FB / YouTube',path:'M4 5h16v14H4zM8 15l3-3 2 2 3-4 4 5'},
   {tab:'Tools',label:'Tools',hint:'ATLAS systems',path:'M14.7 6.3a4 4 0 0 0-5.4 5L4 16.6V20h3.4l5.3-5.3a4 4 0 0 0 5-5.4l-2.6 2.6-2.1-.7-.7-2.1 2.4-2.8Z'},
   {tab:'Export',label:'Export',hint:'Download video',path:'M12 3v12M7 10l5 5 5-5M5 21h14'}]}];
-const allItems=sections.flatMap(s=>s.items);
 
 function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
  return <svg aria-hidden="true" className={`${className} block shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
@@ -37,7 +36,7 @@ function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
 
 function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:EditorTab)=>void}){
  return <button type="button" title={item.hint} onClick={()=>onPick(item.tab)} aria-current={active?'page':undefined}
-  className={`relative flex h-[42px] w-full shrink-0 items-center gap-3 rounded-md px-3 py-0 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
+  className={`relative flex h-[42px] w-full shrink-0 items-center gap-3 rounded-md px-3 py-0 text-left text-sm transition-colors [transform:none] active:[transform:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
    ?'bg-[#FF8A50]/10 font-semibold text-[#C25E2E] dark:bg-[#FF8A50]/15 dark:text-[#FF8A50]'
    :'font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-[#c6cdd8] dark:hover:bg-[#181A1F] dark:hover:text-white'}`}>
   {active&&<span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#FF8A50]"/>}
@@ -65,76 +64,44 @@ function Brand({onClose}:{onClose?:()=>void}){
  </div>;
 }
 
-export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJson}:{tab:string;setTab:(t:EditorTab)=>void;onCopyJson:()=>void;onDownloadJson:()=>void;onImportJson:(f:File)=>void}){
- const [drawer,setDrawer]=useState(false);
+export default function Sidebar({open,onClose,tab,setTab,onCopyJson,onDownloadJson,onImportJson}:{open:boolean;onClose:()=>void;tab:string;setTab:(t:EditorTab)=>void;onCopyJson:()=>void;onDownloadJson:()=>void;onImportJson:(f:File)=>void}){
+ const drawer=open;
  const [shown,setShown]=useState(false);
- const bottomRef=useRef<HTMLDivElement>(null);
 
  useEffect(()=>{
   if(!drawer){setShown(false);return;}
   const raf=requestAnimationFrame(()=>setShown(true));
-  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setDrawer(false);};
+  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};
   document.addEventListener('keydown',onKey);
   const prev=document.body.style.overflow;
   document.body.style.overflow='hidden';
   return ()=>{cancelAnimationFrame(raf);document.removeEventListener('keydown',onKey);document.body.style.overflow=prev;};
- },[drawer]);
+ },[drawer,onClose]);
 
- useEffect(()=>{
-  const box=bottomRef.current;const el=box?.querySelector('[aria-current="page"]') as HTMLElement|null;
-  if(!box||!el)return;
-  const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();
-  if(r.left<b.left||r.right>b.right)el.scrollIntoView({behavior:'auto',block:'nearest',inline:'nearest'});
- },[tab]);
-
- const pick=(x:EditorTab)=>{setTab(x);setDrawer(false);};
+ const pick=(x:EditorTab)=>{setTab(x);onClose();};
  const projectBtn='flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-[#c6cdd8] dark:hover:border-[#333b47] dark:hover:bg-[#222833] dark:hover:text-white';
 
- return <>
-  <aside className="sidebar-desktop hidden overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(16,24,40,.06)] dark:border-[#26282E] dark:bg-[#14161A] dark:shadow-[0_8px_24px_rgba(0,0,0,.28)] lg:sticky lg:top-[52px] lg:block lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto">
-   <Brand/>
-   <NavSections tab={tab} onPick={setTab}/>
-   <div className="sidebar-project border-t border-gray-100 p-3 dark:border-[#26282E]">
-    <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">Project</p>
-    <div className="grid grid-cols-2 gap-2">
-     <button type="button" onClick={onCopyJson} className={projectBtn}>
-      <Icon path="M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" className="h-4 w-4"/>Copy JSON</button>
-     <button type="button" onClick={onDownloadJson} className={projectBtn}>
-      <Icon path="M12 3v12M7 10l5 5 5-5M5 21h14" className="h-4 w-4"/>Download</button>
-     <label className={`${projectBtn} col-span-2 cursor-pointer`}>
-      <Icon path="M12 15V3M7 8l5-5 5 5M5 21h14" className="h-4 w-4"/>Import JSON
-      <input type="file" accept="application/json,.json" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f)onImportJson(f);e.target.value='';}}/>
-     </label>
-    </div>
-   </div>
-  </aside>
-
-  <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={()=>setDrawer(true)}
-   className="fixed left-3 top-[60px] z-50 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white/95 text-gray-700 shadow-md backdrop-blur transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:border-[#26282E] dark:bg-[#14161A]/95 dark:text-[#c6cdd8] dark:hover:text-white lg:hidden">
-   <Icon path="M4 7h16M4 12h16M4 17h16"/></button>
-
-  {drawer&&<div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Editor menu">
-   <button type="button" aria-label="Close menu" onClick={()=>setDrawer(false)}
+ return drawer ? <div className="fixed inset-x-0 bottom-0 top-[52px] z-[60]" role="dialog" aria-modal="true" aria-label="Editor menu">
+   <button type="button" aria-label="Close sidebar" onClick={onClose}
     className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-150 ${shown?'opacity-100':'opacity-0'}`}/>
-   <aside className={`absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-150 ease-out dark:bg-[#14161A] ${shown?'translate-x-0':'-translate-x-full'}`}>
-    <Brand onClose={()=>setDrawer(false)}/>
-    <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+   <aside id="atlas-sidebar-drawer" className={`sidebar-drawer absolute bottom-0 left-0 top-0 flex w-[280px] max-w-[85vw] flex-col overflow-hidden border-r border-gray-200 bg-white shadow-2xl transition-transform duration-150 ease-out dark:border-[#26282E] dark:bg-[#14161A] ${shown?'translate-x-0':'-translate-x-full'}`}>
+    <Brand onClose={onClose}/>
+    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
      <NavSections tab={tab} onPick={pick}/>
+     <div className="sidebar-project border-t border-gray-100 p-3 dark:border-[#26282E]">
+      <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">Project</p>
+      <div className="grid grid-cols-2 gap-2">
+       <button type="button" onClick={onCopyJson} className={projectBtn}>
+        <Icon path="M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" className="h-4 w-4"/>Copy JSON</button>
+       <button type="button" onClick={onDownloadJson} className={projectBtn}>
+        <Icon path="M12 3v12M7 10l5 5 5-5M5 21h14" className="h-4 w-4"/>Download</button>
+       <label className={`${projectBtn} col-span-2 cursor-pointer`}>
+        <Icon path="M12 15V3M7 8l5-5 5 5M5 21h14" className="h-4 w-4"/>Import JSON
+        <input type="file" accept="application/json,.json" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f)onImportJson(f);e.target.value='';}}/>
+       </label>
+      </div>
+     </div>
     </div>
    </aside>
-  </div>}
-
-  <nav aria-label="Editor" className="sidebar-mobile fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,24,40,.08)] backdrop-blur dark:border-[#26282E] dark:bg-[#14161A]/95 dark:shadow-[0_-2px_12px_rgba(0,0,0,.4)] lg:hidden">
-   <div ref={bottomRef} className="flex snap-x overflow-x-auto px-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-    {allItems.map(it=>{const active=tab===it.tab;return <button key={it.tab} type="button" title={it.hint} onClick={()=>setTab(it.tab)} aria-current={active?'page':undefined}
-     className={`flex h-[60px] w-[68px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A50]/60 ${active
-      ?'font-semibold text-[#C25E2E] dark:text-[#FF8A50]'
-      :'font-medium text-gray-500 hover:text-gray-900 dark:text-[#9aa3b2] dark:hover:text-white'}`}>
-     <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active?'bg-[#FF8A50]/12 text-[#FF8A50] dark:bg-[#FF8A50]/20':'text-gray-400 dark:text-[#9aa3b2]'}`}>
-      <Icon path={it.path}/></span>
-     <span className="h-[14px] max-w-full truncate leading-[14px]">{it.label}</span>
-    </button>;})}
-   </div>
-  </nav>
- </>;
+  </div> : null;
 }

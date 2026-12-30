@@ -36,15 +36,8 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
  .preview-stage{width:min(100%,440px,calc((100dvh - var(--topbar-h) - var(--timeline-h) - 132px)*.5625));min-width:min(100%,200px)}
 }
 @media (max-width:1023px){button,label{min-height:44px}input,select,textarea{font-size:16px;max-width:100%}}
-/* Desktop shell: top52 / rail56 / assets260 / preview / inspector304 / timeline300 */
-.mode-desktop .editor-grid{grid-template-columns:var(--rail-w) var(--assets-w) minmax(0,1fr) var(--inspector-w)!important;max-width:none!important;gap:0!important;padding:0!important;height:calc(100dvh - var(--topbar-h));overflow:hidden}
-.mode-desktop .sidebar-desktop{display:block!important;width:var(--rail-w);border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;background:var(--surface)}
-.mode-desktop .sidebar-desktop .brand-title,.mode-desktop .sidebar-desktop .nav-section-title,.mode-desktop .sidebar-desktop .nav-label,.mode-desktop .sidebar-desktop .sidebar-project{display:none}
-.mode-desktop .sidebar-desktop nav{padding:6px 8px}
-.mode-desktop .sidebar-desktop nav button{justify-content:center;padding:0;min-height:40px;border-radius:var(--radius)}
-.mode-desktop .sidebar-desktop>div:first-child{justify-content:center;padding:10px 8px}
-.mode-desktop .sidebar-desktop>div:first-child img{width:32px;height:32px;border-radius:var(--radius)}
-.mode-desktop .sidebar-mobile{display:none!important}
+/* Desktop shell: top52 (sidebar toggle in header corner) / assets260 / preview / inspector304 / timeline300 */
+.mode-desktop .editor-grid{grid-template-columns:var(--assets-w) minmax(0,1fr) var(--inspector-w)!important;max-width:none!important;gap:0!important;padding:0!important;height:calc(100dvh - var(--topbar-h));overflow:hidden}
 .mode-desktop .editor-panel{position:sticky!important;top:var(--topbar-h);height:calc(100dvh - var(--topbar-h));max-height:calc(100dvh - var(--topbar-h));overflow-y:auto;border:0;border-right:1px solid var(--border);border-radius:0;padding:12px;background:var(--surface)}
 .mode-desktop .editor-main{display:flex;flex-direction:column;min-height:0;height:calc(100dvh - var(--topbar-h));background:var(--bg)}
 .mode-desktop .preview-panel{border:0;border-radius:0;background:transparent}
@@ -54,7 +47,6 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
 .mode-desktop .editor-inspector>.card{border:0;border-top:1px solid var(--border);border-radius:0}
 /* Mobile shell (behaviour unchanged) */
 .mode-mobile .editor-grid{grid-template-columns:minmax(0,1fr)!important;max-width:500px!important;padding-bottom:7.5rem!important}
-.mode-mobile .sidebar-desktop{display:none!important}.mode-mobile .sidebar-mobile{display:block!important}
 .mode-mobile .editor-main{order:1!important}.mode-mobile .editor-panel{order:2!important;position:static!important;max-height:none!important}
 .mode-mobile .editor-inspector{order:3!important;grid-column:auto!important}.mode-mobile .preview-stage{width:min(100%,400px)!important}
 .mode-mobile .editor-timeline{height:300px}
@@ -63,14 +55,9 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
 .animate-sabbir-pop{animation:sabbir-pop .38s cubic-bezier(.2,1.4,.3,1) both}
 .animate-icon-pop{animation:icon-pop .34s cubic-bezier(.2,1.4,.3,1) both}
 
-/* Stable rail fix (2026-12-30): icons never move on hover/active/scroll.
-   Root cause was 56px rail + 6px scrollbar + 16px nav padding < 40px button. */
-.mode-desktop .sidebar-desktop{width:var(--rail-w)!important;min-width:var(--rail-w);max-width:var(--rail-w);flex:0 0 var(--rail-w);overflow-x:hidden!important;overflow-y:auto;scrollbar-gutter:stable}
-.mode-desktop .sidebar-desktop nav{padding:6px 0;width:100%}
-.mode-desktop .sidebar-desktop nav>div{margin-top:2px!important}
-.mode-desktop .sidebar-desktop nav button{width:40px;height:40px;min-height:40px;margin:0 auto;padding:0;gap:0;justify-content:center;transform:none!important}
-.mode-desktop .sidebar-desktop nav button:hover,.mode-desktop .sidebar-desktop nav button:active{transform:none!important}
-.mode-desktop .sidebar-desktop nav button .nav-icon,.mode-desktop .sidebar-desktop nav button svg{width:20px;height:20px;flex:0 0 20px}
-.mode-desktop .sidebar-desktop>div:first-child{height:52px;padding:0;justify-content:center}
-.sidebar-mobile button{transform:none!important}
-.sidebar-mobile button:active{transform:none!important}
+/* Sidebar in header corner (2026-12-30): fixed 40x40 toggle, drawer below header,
+   icons never move on hover/active/scroll (stable gutter, no transforms). */
+.sidebar-drawer{scrollbar-gutter:stable}
+.sidebar-drawer nav button{transform:none!important}
+.sidebar-drawer nav button:hover,.sidebar-drawer nav button:active{transform:none!important}
+.sidebar-drawer nav button .nav-icon,.sidebar-drawer nav button svg{width:20px;height:20px;flex:0 0 20px}
