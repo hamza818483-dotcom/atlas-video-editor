@@ -1,0 +1,30 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{background:#EBEBEB;color:#111827;font-family:Inter,system-ui,sans-serif}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.btn{padding:8px 14px;border-radius:10px;font-weight:600;font-size:13px;background:#111827;color:#fff}
+.btn2{padding:8px 14px;border-radius:10px;font-weight:600;font-size:13px;background:#fff;border:1px solid #e5e7eb;color:#111827}
+input[type=range]{accent-color:#16a34a}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:8px}
+html,body{overflow-x:hidden;max-width:100%}
+*{box-sizing:border-box}
+.preview-stage{width:min(100%,400px)}
+@media (min-width:1024px){.preview-stage{width:min(100%,440px,calc((100dvh - 300px)*.5625));min-width:min(100%,280px)}}
+@media (max-width:1023px){
+ button,label{min-height:44px}
+ input,select,textarea{font-size:16px;max-width:100%}
+ .card{border-radius:14px;max-width:100%}
+}
+/* Mobile / Desktop optimized modes (auto by width, manual override) */
+.mode-mobile .editor-grid{grid-template-columns:minmax(0,1fr)!important;max-width:500px!important;padding-bottom:7.5rem!important}
+.mode-mobile .sidebar-desktop{display:none!important}
+.mode-mobile .sidebar-mobile{display:block!important}
+.mode-mobile .editor-main{order:1!important}.mode-mobile .editor-panel{order:2!important;position:static!important;max-height:none!important}
+.mode-mobile .editor-inspector{order:3!important;grid-column:auto!important}
+.mode-mobile .preview-stage{width:min(100%,400px)!important}
+.mode-desktop .editor-grid{grid-template-columns:232px 320px minmax(430px,1fr) 300px!important;max-width:1680px!important;overflow-x:auto;padding-bottom:1rem!important}
+.mode-desktop .sidebar-desktop{display:block!important}
+.mode-desktop .sidebar-mobile{display:none!important}
+.mode-desktop .editor-main,.mode-desktop .editor-panel,.mode-desktop .editor-inspector{order:0!important}
+.mode-desktop .editor-inspector{grid-column:auto!important}
+.mode-desktop .editor-panel{position:sticky!important;top:84px;max-height:calc(100vh - 100px);overflow-y:auto}
+.mode-desktop .preview-stage{width:min(100%,440px,calc((100dvh - 300px)*.5625))!important}

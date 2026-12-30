@@ -1,0 +1,1 @@
+{"name":"atlas-video-editor-mcp","version":"1.0.0","private":true,"type":"module","bin":{"atlas-video-editor-mcp":"./server.mjs"},"scripts":{"start":"node server.mjs"}}

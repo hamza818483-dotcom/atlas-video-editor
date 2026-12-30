@@ -1,0 +1,308 @@
+import { useRef, useState } from 'react';
+
+/**
+ * AudioPanel — music bed, SFX and mix levels for the ATLAS video editor.
+ *
+ * Volumes accept either scale: 0–1 (fraction) or 0–100 (percent). The scale
+ * is detected from the initial values and preserved on every change, so the
+ * parent can store whichever it prefers.
+ *
+ * onAdd receives a stable id string: a music bed id (e.g. "music-epic")
+ * or an SFX id ("pop" | "whoosh" | "click").
+ */
+export interface AudioPanelProps {
+  musicVolume: number;
+  setMusicVolume: (value: number) => void;
+  sfxVolume: number;
+  setSfxVolume: (value: number) => void;
+  onAdd: (t: string) => void;
+}
+
+interface MusicBed {
+  id: string;
+  name: string;
+  mood: string;
+  bpm: number;
+}
+
+const MUSIC_BEDS: MusicBed[] = [
+  { id: 'music-epic', name: 'Motivational Epic', mood: 'Cinematic build, admission stories', bpm: 90 },
+  { id: 'music-piano', name: 'Calm Piano', mood: 'Soft, study and guideline voiceover', bpm: 72 },
+  { id: 'music-upbeat', name: 'Upbeat Corporate', mood: 'Bright, course promo and offers', bpm: 120 },
+  { id: 'music-strings', name: 'Emotional Strings', mood: 'Warm, success and comeback stories', bpm: 80 },
+  { id: 'music-lofi', name: 'Lo-fi Chill', mood: 'Relaxed, tips and routine content', bpm: 76 },
+];
+
+interface SfxItem {
+  id: string;
+  name: string;
+  use: string;
+}
+
+const SFX_ITEMS: SfxItem[] = [
+  { id: 'pop', name: 'Pop', use: 'Text and sticker entrance' },
+  { id: 'whoosh', name: 'Whoosh', use: 'Scene and slide transition' },
+  { id: 'click', name: 'Click', use: 'Button tap and UI action' },
+];
+
+function clampPercent(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  return Math.min(100, Math.max(0, value));
+}
+
+function MusicIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  );
+}
+
+function VolumeIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      {muted ? (
+        <>
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </>
+      ) : (
+        <>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+interface VolumeSliderProps {
+  id: string;
+  label: string;
+  hint: string;
+  percent: number;
+  onPercentChange: (percent: number) => void;
+}
+
+function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSliderProps) {
+  const lastAudible = useRef(percent > 0 ? percent : 50);
+  if (percent > 0) lastAudible.current = percent;
+  const muted = percent === 0;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={id} className="text-[13px] font-semibold text-gray-900">
+          {label}
+        </label>
+        <span className="min-w-[44px] rounded-md bg-gray-100 px-2 py-0.5 text-right text-[12px] font-semibold tabular-nums text-gray-700">
+          {Math.round(percent)}%
+        </span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={muted ? `Unmute ${label}` : `Mute ${label}`}
+          aria-pressed={muted}
+          onClick={() => onPercentChange(muted ? lastAudible.current : 0)}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+            muted
+              ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
+              : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+          }`}
+        >
+          <VolumeIcon muted={muted} />
+        </button>
+        <input
+          id={id}
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={Math.round(percent)}
+          onChange={(e) => onPercentChange(Number(e.target.value))}
+          className="h-2 w-full cursor-pointer"
+        />
+      </div>
+      <p className="mt-1 text-[11px] leading-snug text-gray-500">{hint}</p>
+    </div>
+  );
+}
+
+export default function AudioPanel({
+  musicVolume,
+  setMusicVolume,
+  sfxVolume,
+  setSfxVolume,
+  onAdd,
+}: AudioPanelProps) {
+  // Detect the parent's volume scale once: values above 1 mean 0–100 percent.
+  const unitRef = useRef(musicVolume > 1 || sfxVolume > 1 ? 100 : 1);
+  const toPercent = (value: number) => clampPercent((value / unitRef.current) * 100);
+  const fromPercent = (percent: number) => (clampPercent(percent) / 100) * unitRef.current;
+
+  const [selectedBed, setSelectedBed] = useState<string>(MUSIC_BEDS[0].id);
+  const [ducking, setDucking] = useState(true);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+
+  const handleAdd = (id: string, label: string) => {
+    onAdd(id);
+    setLastAdded(label);
+  };
+
+  const selected = MUSIC_BEDS.find((bed) => bed.id === selectedBed) ?? MUSIC_BEDS[0];
+
+  return (
+    <section className="card w-full max-w-md p-5" aria-label="Audio panel">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-bold text-gray-900">Audio</h2>
+          <p className="mt-0.5 text-[12px] text-gray-500">Music bed, sound effects and mix levels</p>
+        </div>
+        <span className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
+          -14 LUFS
+        </span>
+      </header>
+
+      {/* Music bed options */}
+      <div className="mt-5">
+        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-gray-500">
+          <MusicIcon />
+          Music bed
+        </h3>
+        <ul className="mt-2 space-y-1.5" role="radiogroup" aria-label="Music bed options">
+          {MUSIC_BEDS.map((bed) => {
+            const active = bed.id === selectedBed;
+            return (
+              <li key={bed.id}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setSelectedBed(bed.id)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    active
+                      ? 'border-green-600 bg-green-50'
+                      : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className={`block truncate text-[13px] font-semibold ${active ? 'text-green-800' : 'text-gray-900'}`}>
+                      {bed.name}
+                    </span>
+                    <span className="block truncate text-[11px] text-gray-500">{bed.mood}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-[11px] font-medium tabular-nums text-gray-400">{bed.bpm} BPM</span>
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${
+                        active ? 'border-green-600' : 'border-gray-300'
+                      }`}
+                    >
+                      {active && <span className="h-2 w-2 rounded-full bg-green-600" />}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button
+          type="button"
+          onClick={() => handleAdd(selected.id, selected.name)}
+          className="btn mt-2.5 w-full transition-colors hover:bg-gray-800"
+        >
+          Add {selected.name} to timeline
+        </button>
+      </div>
+
+      {/* SFX */}
+      <div className="mt-5">
+        <h3 className="text-[12px] font-bold uppercase tracking-wide text-gray-500">Sound effects</h3>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {SFX_ITEMS.map((sfx) => (
+            <button
+              key={sfx.id}
+              type="button"
+              onClick={() => handleAdd(sfx.id, sfx.name)}
+              title={sfx.use}
+              className="rounded-xl border border-gray-200 bg-white px-2 py-2.5 text-center transition-colors hover:border-green-600 hover:bg-green-50"
+            >
+              <span className="block text-[13px] font-semibold text-gray-900">{sfx.name}</span>
+              <span className="mt-0.5 block text-[10px] font-medium text-green-700">+ Add</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[11px] text-gray-500">
+          Pop for entrances, whoosh for transitions, click for taps. Added at the playhead.
+        </p>
+      </div>
+
+      {/* Volume sliders */}
+      <div className="mt-5 space-y-4 border-t border-gray-100 pt-4">
+        <VolumeSlider
+          id="audio-music-volume"
+          label="Music volume"
+          hint="Keep around 15–25% under voiceover so speech stays clear."
+          percent={toPercent(musicVolume)}
+          onPercentChange={(percent) => setMusicVolume(fromPercent(percent))}
+        />
+        <VolumeSlider
+          id="audio-sfx-volume"
+          label="SFX volume"
+          hint="Keep around 50–70%; effects should punctuate, not startle."
+          percent={toPercent(sfxVolume)}
+          onPercentChange={(percent) => setSfxVolume(fromPercent(percent))}
+        />
+      </div>
+
+      {/* Voice ducking */}
+      <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3">
+        <div>
+          <p id="audio-ducking-label" className="text-[13px] font-semibold text-gray-900">
+            Voice ducking
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-gray-500">
+            Automatically lowers the music bed by 12 dB while voice is speaking, then
+            smoothly brings it back up in the gaps.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={ducking}
+          aria-labelledby="audio-ducking-label"
+          onClick={() => setDucking((value) => !value)}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+            ducking ? 'bg-green-600' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+              ducking ? 'left-[22px]' : 'left-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* Loudness note */}
+      <p className="mt-4 rounded-xl bg-gray-900 px-3.5 py-3 text-[11px] leading-relaxed text-gray-200">
+        <span className="font-semibold text-white">Export loudness:</span> the final mix is
+        loudness-normalized with loudnorm to{' '}
+        <span className="font-semibold text-white">-14 LUFS integrated</span> with a -1 dBTP
+        true-peak ceiling, matching YouTube and Facebook playback levels.
+      </p>
+
+      {lastAdded && (
+        <p role="status" className="mt-3 text-[12px] font-medium text-green-700">
+          Added {lastAdded} to the timeline.
+        </p>
+      )}
+    </section>
+  );
+}

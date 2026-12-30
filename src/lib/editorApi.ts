@@ -1,0 +1,49 @@
+import type {Clip,Project,SubtitleStyle,TrackKind} from '../types';
+export const EDITOR_API_VERSION='1.0.0';
+const tracks:TrackKind[]=['video','audio','text','stock','graphic'];
+let seq=1000; export const newClipId=()=>'c'+(++seq)+Date.now().toString(36);
+export function normalizeClip(raw:any,fallbackStart=0):Clip{
+ const track=tracks.includes(raw?.track)?raw.track:'stock';
+ return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
+  start:Math.max(0,Number(raw?.start??fallbackStart)||0),duration:Math.max(.1,Number(raw?.duration??4)||4),
+  color:String(raw?.color||(track==='audio'?'#2563eb':track==='text'?'#ea580c':'#16a34a')),
+  ...(raw?.src?{src:String(raw.src)}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
+}
+export function normalizeProject(raw:any,current:Project):Project{
+ if(!raw||typeof raw!=='object')throw new Error('Project JSON object lagbe');
+ const sub={...current.subtitle,...(raw.subtitle||{})} as SubtitleStyle;
+ return {name:String(raw.name||current.name),
+  clips:Array.isArray(raw.clips)?raw.clips.map((c:any)=>normalizeClip(c)):current.clips,
+  subtitle:{small:String(sub.small||''),hero:String(sub.hero||''),heroColor:String(sub.heroColor||'#F05623'),
+   gradient:!!sub.gradient,scrimOpacity:Math.min(.85,Math.max(0,Number(sub.scrimOpacity??.42))),
+   size:Number(sub.size||1),entrance:String(sub.entrance||'fade-blur-drift'),sfx:sub.sfx!==false},
+  preset:String(raw.preset||current.preset),layout:String(raw.layout||current.layout),
+  transition:String(raw.transition||current.transition),
+  musicVolume:Number(raw.musicVolume??current.musicVolume),sfxVolume:Number(raw.sfxVolume??current.sfxVolume)};
+}
+export function encodeProjectParam(p:Project):string{
+ const bytes=new TextEncoder().encode(JSON.stringify(p));let bin='';
+ bytes.forEach(b=>bin+=String.fromCharCode(b));
+ return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+export function decodeProjectParam(s:string):any{
+ const b64=s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4);
+ const bin=atob(b64);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+ return JSON.parse(new TextDecoder().decode(bytes));
+}
+export function projectFromUrl():any|null{
+ const q=new URLSearchParams(location.search);
+ const h=new URLSearchParams(location.hash.replace(/^#/,''));
+ const raw=h.get('project')||q.get('project');
+ if(raw){try{return decodeProjectParam(raw)}catch{try{return JSON.parse(raw)}catch{return null}}}
+ const patch:any={};
+ if(q.get('name'))patch.name=q.get('name');
+ if(q.get('preset'))patch.preset=q.get('preset');
+ if(q.get('layout'))patch.layout=q.get('layout');
+ if(q.get('transition'))patch.transition=q.get('transition');
+ if(q.get('small')||q.get('hero'))patch.subtitle={small:q.get('small')||'',hero:q.get('hero')||''};
+ return Object.keys(patch).length?patch:null;
+}
+export function editorUrlForProject(p:Project,base=location.origin+location.pathname):string{
+ return base+'#project='+encodeProjectParam(p);
+}

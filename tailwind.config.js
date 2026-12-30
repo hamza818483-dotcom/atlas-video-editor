@@ -1,0 +1,1 @@
+export default {content:['./index.html','./src/**/*.{ts,tsx}'],theme:{extend:{colors:{primary:'#16a34a'},fontFamily:{sans:['Inter','system-ui','sans-serif'],bangla:['"Hind Siliguri"','sans-serif']}}},plugins:[]}
