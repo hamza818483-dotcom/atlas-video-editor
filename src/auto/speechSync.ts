@@ -156,15 +156,17 @@ export interface WhisperProgress { status: string; file?: string; progress?: num
 
 /**
  * Transcribe the file's real audio with Whisper word timestamps.
- * Lazy CDN import keeps the editor bundle small; model downloads once
- * and is cached by the browser. Throws on failure — caller falls back
- * to transcript alignment and says so (no fake captions).
+ * OPT-IN ONLY (user order 2026-12-30): model download default OFF —
+ * subtitle Muse nije bosabe. Throws unless caller passes explicit
+ * optIn=true from the advanced toggle; never auto-downloads.
  */
 export async function whisperWords(
   samples: Float32Array,
   lang: 'bn' | 'en',
   onProgress?: (p: WhisperProgress) => void,
+  optIn = false,
 ): Promise<TimedWord[]> {
+  if (!optIn) throw new Error('model-download-off');
   const cdns = [
     'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js',
     'https://unpkg.com/@huggingface/transformers@3.5.2/dist/transformers.min.js',

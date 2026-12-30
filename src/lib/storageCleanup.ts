@@ -1,17 +1,16 @@
-// storageCleanup.ts — cache bloat fix (297MB lesson).
-// Ekta-i model cache thakbe: Xenova/whisper-small quantized (q8).
-// Purono base model / fp32 file / onno cache load-ei delete.
+// storageCleanup.ts — model download OFF by default (user order 2026-12-30).
+// Subtitle Muse nije bosabe; phone-e Whisper model lagbe na.
+// Load-ei purono model cache (297MB lesson) delete — opt-in toggle
+// session-only, tai protibar load-e default off + cache clear.
 import {clearVideoFile} from './mediaStore';
-const KEEP=/whisper-small/i;
-const DROP_FILE=/(whisper-(base|tiny|medium|large)|encoder_model\.onnx$|decoder_model(_merged)?\.onnx$)/i;
+const MODEL_CACHE=/(whisper|transformers|huggingface|xenova|\.onnx($|\?)|tokenizer|model)/i;
 export async function cleanupOldCaches():Promise<number>{
  let removed=0;
  try{
   for(const name of await caches.keys()){
    const cache=await caches.open(name);
    for(const req of await cache.keys()){
-    const url=req.url;
-    if(!KEEP.test(url)||DROP_FILE.test(url)){await cache.delete(req);removed++;}
+    if(MODEL_CACHE.test(req.url)||MODEL_CACHE.test(name)){await cache.delete(req);removed++;}
    }
    if(!(await cache.keys()).length)await caches.delete(name);
   }

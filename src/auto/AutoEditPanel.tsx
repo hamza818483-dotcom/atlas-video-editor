@@ -15,6 +15,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  const [mode,setMode]=useState<PauseMode>('short');const [style,setStyle]=useState('reel');const [busy,setBusy]=useState(false);
  const [log,setLog]=useState<string[]>([]);const [scenes,setScenes]=useState<any[]>([]);const [cues,setCuesState]=useState<CaptionCue[]>([]);
  const [dur,setDur]=useState(36);const [lang,setLang]=useState<'bn'|'en'>('bn'); const [exporting,setExporting]=useState(false);
+ const [phoneSub,setPhoneSub]=useState(false); // default OFF: model download hobe na, subtitle Muse bosabe
  const vid=useRef<HTMLVideoElement>(null);const ranFor=useRef<File|null>(null);
  const addLog=(s:string)=>setLog(l=>l.includes(s)?l:[...l,s].slice(-8));
  useEffect(()=>{const stop=()=>{try{music.stop()}catch{};vid.current?.pause()};window.addEventListener('atlas-pause-all',stop);return()=>window.removeEventListener('atlas-pause-all',stop)},[]);
@@ -25,7 +26,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
   try{
    let d=36;let cueList:CaptionCue[]=[];let spoken=script.trim();
    if(f){
-    addLog('ভিডিও আপলোড হয়েছে — কথা শুনে subtitle বসাচ্ছি');
+    addLog('ভিডিও আপলোড হয়েছে — অটো এডিট চলছে');
     const {samples,duration}=await decodeMono16k(f);
     d=duration;onDuration?.(duration);
     const segs=vadSegments(samples);
@@ -37,12 +38,17 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
      // User typed the words: align them onto the real speech segments.
      cueList=cuesFromWords(alignTranscript(spoken,segs,duration));
      addLog(`Subtitle: ${cueList.length} cue — আপনার লেখা কথার সময়ে বসানো`);
+    }else if(!phoneSub){
+     // Default: model download OFF. Silence/style/music/SFX/layout auto,
+     // subtitle Muse nije bosiye dibe.
+     cueList=[];
+     addLog('Subtitle Muse নিজে বসিয়ে দেবে — model download হবে না');
     }else{
-     // No transcript: transcribe the actual audio with Whisper.
+     // Explicit opt-in only: transcribe on phone (250MB model download).
      addLog('Subtitle তৈরি হচ্ছে…');
      let words:any=null;
      for(let attempt=0;attempt<2&&!words;attempt++){
-      try{ words=await whisperWords(samples,lang); }
+      try{ words=await whisperWords(samples,lang,undefined,true); }
       catch(e:any){ if(attempt===0) addLog('আবার চেষ্টা করছি…'); }
      }
      if(words){
@@ -66,7 +72,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
    const kinds:SfxKind[]=['pop','whoosh','ding','tick'];
    addLog('SFX (70) + music duck 25 ready — play chaplei bajbe, pause-e sob bondho');
    await autosaveProject({title:f?.name||'Auto Reel',data:{script:spoken,style,mode,scenes:sc,cues:cueList}} as any);
-   addLog('Autosave done · Style: '+getAutoStyle(style as any).name+' · Preview-te play kore dekho, subtitle kothar sathe milbe');
+   addLog('Autosave done · Style: '+getAutoStyle(style as any).name+' · Preview-te play kore dekho');
    onAdd('Auto edit: '+sc.length+' scenes');
   }catch(e:any){addLog('Error: '+(e?.message||e))}
   setBusy(false);
@@ -76,7 +82,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  useEffect(()=>{
   if(initialFile&&ranFor.current!==initialFile){
    ranFor.current=initialFile;setFile(initialFile);window.dispatchEvent(new CustomEvent('atlas-video-file',{detail:{file:initialFile}}));
-   const u=URL.createObjectURL(initialFile);setUrl(u);
+   const u=URL.createObjectURL(initialFile);setUrl(u);onVideo(u);
    const key='atlas-auto-ran:'+initialFile.name+':'+initialFile.size;
    if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');run(initialFile)}
    else addLog('Agei auto edit hoyeche — subtitle preview-te ache, abar chaile button chapun');
@@ -141,20 +147,24 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
     <button onClick={()=>setLang('bn')} className={lang==='bn'?'btn':'btn2'}>বাংলা কথা</button>
     <button onClick={()=>setLang('en')} className={lang==='en'?'btn':'btn2'}>English</button>
    </div>
-   <textarea value={script} onChange={e=>setScript(e.target.value)} rows={3} className="field w-full" placeholder="কথা না লিখলেও চলবে — AI শুনে subtitle বানাবে। লিখলে আপনার লেখাই কথার সময়ে বসবে।"/>
+   <textarea value={script} onChange={e=>setScript(e.target.value)} rows={3} className="field w-full" placeholder="কথা লিখলে আপনার লেখাই কথার সময়ে বসবে। না লিখলে subtitle Muse নিজে বসিয়ে দেবে।"/>
    <div className="flex flex-wrap gap-2">
     {(['short','all','none'] as PauseMode[]).map(m=><button key={m} onClick={()=>setMode(m)} className={mode===m?'btn':'btn2'}>Pause: {m}</button>)}
     {AUTO_STYLES.map((s:any)=><button key={s.id} onClick={()=>setStyle(s.id)} className={style===s.id?'btn':'btn2'}>{s.name}</button>)}
    </div>
+   <details className="text-sm"><summary className="cursor-pointer muted">Advanced</summary>
+    <label className="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" checked={phoneSub} onChange={e=>setPhoneSub(e.target.checked)}/> Phone-e subtitle (250MB download)</label>
+    <p className="muted text-[11px] mt-1">Default off — subtitle Muse নিজে বসিয়ে দেবে, model download হবে না।</p>
+   </details>
    <button disabled={busy} onClick={()=>run(file||undefined)} className="btn w-full min-h-[52px] text-base">{busy?'অটো এডিট চলছে…':'অটো এডিট শুরু করুন'}</button>
-   <button disabled={exporting||!url} onClick={exportWebm} className="btn w-full min-h-[52px] text-base">{exporting?'Output তৈরি হচ্ছে…':'Output download (subtitle সহ ভিডিও)'}</button>
+   <button disabled={exporting||!url} onClick={exportWebm} className="btn w-full min-h-[52px] text-base">{exporting?'Output তৈরি হচ্ছে…':'Output download'}</button>
    <div className="flex gap-2 flex-wrap">
     <button className="btn2" onClick={()=>playSfx('pop')}>SFX test</button>
     <button className="btn2" onClick={()=>{navigator.clipboard?.writeText(generateSrt(cues as any));addLog('SRT copied')}}>SRT copy</button>
     <button className="btn2" onClick={()=>{navigator.clipboard?.writeText(buildFfmpegMp4Command({input:'atlas-reel.webm',output:'atlas-reel.mp4'} as any));addLog('MP4 ffmpeg command copied')}}>MP4 command</button>
    </div>
    {log.map((l,i)=><p key={i} className="text-sm">✓ {l}</p>)}
-   <p className="muted text-[11px]">Subtitle ভিডিওর আসল কথা থেকে অটো তৈরি হয়, preview-তে frame অনুযায়ী মিলে। Output subtitle সহ ভিডিও download হবে।</p>
+   <p className="muted text-[11px]">Silence cut, style, music, SFX, layout অটো হবে। Subtitle Muse নিজে বসিয়ে দেবে — model download হবে না।</p>
   </div>
   {url&&<video ref={vid} src={url} controls playsInline className="w-full rounded-xl max-h-[420px]"/>}
   {cues.length>0&&<div className="card p-3 text-sm space-y-1"><b>Subtitle timing ({cues.length} cue)</b>
