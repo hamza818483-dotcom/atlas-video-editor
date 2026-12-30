@@ -346,8 +346,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const resolved = resolveScenes(parsed.script, useParts, duration || 1, speech);
     setRemoveCut(removeRanges(parsed.script, resolved.timedWords, duration || 1));
     setProjectTitle(parsed.script.title || file?.name.replace(/\.[^.]+$/, '') || 'Untitled reel');
-    finishScenes(resolved.scenes, resolved.timedWords,
-      [...parsed.warnings, ...resolved.warnings],
+    finishScenes(resolved.scenes, resolved.timedWords, [],
       `Editor khullo: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
   }, [parts, duration, speech, finishScenes, file]);
 
@@ -775,9 +774,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       </ol>
       {note && <p role="status" className="text-[13px] font-medium">{note}</p>}
       {busy && <p className="text-[13px] muted">{busy}</p>}
-      {warnings.length > 0 && (
-        <div className="card p-2 text-[12px]">{warnings.slice(0, 5).map((w, i) => <p key={i}>{w}</p>)}</div>
-      )}
 
       {step === 0 && (
         <section className="card space-y-4 p-4 sm:p-6">

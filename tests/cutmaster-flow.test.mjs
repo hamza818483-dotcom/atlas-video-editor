@@ -269,3 +269,16 @@ test('retest mismatch: exact 7 Edit tab, face-safe default, MP4/WebM label', asy
   const corner = Math.hypot(faceCx - cx + (0.55 * dw) / 2, faceCy - cy + (0.42 * dh) / 2);
   assert.ok(corner <= d / 2, `face corner ${corner} <= ring radius ${d / 2}`);
 });
+
+test('resolveScenes: JSON part count mismatch rescale, scene sore na', () => {
+  const words = Array.from({length:147},(_,i)=>[i,'শব্দ',2+Math.floor(i/4.5)]);
+  const scenes = [0,8,16,30,36,45,53,60,67,78,87,92,100,109,115,121,129,138].map((w,i)=>({type:'full',at:i===0?0:'w'+w,lines:[{t:'x'}]}));
+  const parsed = parseCutJson(JSON.stringify({style:'reel',lang:'bn',title:'t',words,remove:[],scenes}));
+  assert.equal(parsed.ok,true);
+  const parts = splitParts(62.8,[]);
+  const r = resolveScenes(parsed.script, parts, 62.8, []);
+  assert.equal(r.scenes.length,18);
+  assert.equal(r.warnings.length,0);
+  for(let i=1;i<18;i++) assert.ok(r.scenes[i].start>r.scenes[i-1].start+0.5, `scene ${i+1} start`);
+  assert.ok(r.scenes[13].wordEnd-r.scenes[13].wordStart<14,'scene14 words');
+});

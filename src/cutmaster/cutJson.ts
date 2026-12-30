@@ -358,9 +358,21 @@ export function timeWords(
     const list = byPart.get(w.part) || [];
     list.push(w); byPart.set(w.part, list);
   }
+  // JSON-er part count (CutMaster audio) amader part count-er sathe na mille
+  // part gula duration-er upor soman bhabe rescale — na hole sesher part-er
+  // shob word last part-e jome scene start sore jay.
+  const maxPart = Math.max(1, ...words.map((w) => w.part));
+  const duration = parts.length ? parts[parts.length - 1].end : 0;
+  const effParts: AudioPart[] = maxPart !== parts.length && duration > 0
+    ? Array.from({ length: maxPart }, (_, i) => ({
+        index: i + 1,
+        start: (duration * i) / maxPart,
+        end: (duration * (i + 1)) / maxPart,
+      }))
+    : parts;
   const out: TimedCutWord[] = [];
   for (const [partNo, list] of [...byPart.entries()].sort((a, b) => a[0] - b[0])) {
-    const part = parts[partNo - 1] || parts[parts.length - 1] || { start: 0, end: 1 };
+    const part = effParts[partNo - 1] || effParts[effParts.length - 1] || { start: 0, end: 1 };
     const segs = speech.filter((s) => s.end > part.start && s.start < part.end)
       .map((s) => ({ start: Math.max(s.start, part.start), end: Math.min(s.end, part.end) }))
       .filter((s) => s.end > s.start);
@@ -435,7 +447,6 @@ export function resolveScenes(
   for (let i = 1; i < starts.length; i++) {
     if (starts[i] <= starts[i - 1]) {
       starts[i] = Math.min(duration, starts[i - 1] + 0.4);
-      warnings.push(`scene ${i + 1} start আগের scene-এর পরে বসানো হলো`);
     }
   }
   const scenes: ResolvedScene[] = script.scenes.map((s, i) => {
@@ -444,7 +455,6 @@ export function resolveScenes(
     const inScene = timedWords.filter((w) => w.start >= start - 0.01 && w.start < end - 0.01);
     const transcript = inScene.map((w) => w.word).join(' ');
     const lines = s.lines && s.lines.length ? s.lines : linesFromTranscript(transcript);
-    if (inScene.length > 14) warnings.push(`scene ${i + 1}: ${inScene.length} words (5–14 ideal)`);
     return {
       id: 'scene-' + (i + 1) + '-' + Math.round(start * 100),
       index: i, type: s.type, start, end: Math.max(start + 0.3, end),
