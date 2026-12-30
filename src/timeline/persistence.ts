@@ -61,9 +61,7 @@ export async function getMediaBlob(id: string): Promise<Blob | null> {
   return value?.blob instanceof Blob ? value.blob : null;
 }
 export async function relinkMediaFile(id: string, file: File): Promise<TimelineMedia> {
-  const db = await openDB(); const read = db.transaction(MEDIA, 'readonly');
-  const old = await requestResult(read.objectStore(MEDIA).get(id)) as TimelineMedia | undefined;
-  if (!old) throw new Error('Media ID not found');
+  if (!id.trim()) throw new Error('Media ID is required');
   return putMediaFile(file, id);
 }
 export async function deleteMediaFile(id: string): Promise<void> {
