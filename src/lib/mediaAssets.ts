@@ -46,3 +46,13 @@ export async function restoreAsset(id:string):Promise<MediaAsset|null>{
     req.onerror=()=>reject(req.error);
   })}finally{db.close()}
 }
+
+/** Restore a browser-local library independently from timeline references. */
+export async function listStoredAssets():Promise<MediaAsset[]>{
+  const db=await openMediaDB();
+  try{return await new Promise((resolve,reject)=>{
+    const req=db.transaction('assets','readonly').objectStore('assets').getAll();
+    req.onsuccess=()=>resolve(req.result.filter(v=>v?.file instanceof Blob).map(v=>({...v,url:URL.createObjectURL(v.file)})));
+    req.onerror=()=>reject(req.error);
+  })}finally{db.close()}
+}

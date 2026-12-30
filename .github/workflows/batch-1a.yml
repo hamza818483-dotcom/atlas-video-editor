@@ -29,5 +29,7 @@ jobs:
         run: python tests/composition.browser.py
       - name: Visual controls and caption regression
         run: python tests/visuals.browser.py
+      - name: Media library and relink regression
+        run: python tests/media-library.browser.py
       - name: Workspace responsive regression
         run: python tests/workspace.browser.py

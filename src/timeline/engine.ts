@@ -118,15 +118,18 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
       if (!c || !unlocked(state, c)) return state;
       const requested = command.snap === false ? frame(command.toFrame) : snapFrame(state, command.toFrame, c.id);
       let next = c;
+      const staticClip=!c.compound&&(c.mediaKind==='image'||c.track==='text');
       if (command.edge === 'start') {
-        const newStart = Math.min(end(c) - 1, Math.max(0, c.startFrame - Math.floor(c.sourceInFrame / c.rate), requested));
+        const newStart = Math.min(end(c) - 1, Math.max(0, staticClip?0:c.startFrame - Math.floor(c.sourceInFrame / c.rate), requested));
         const delta = newStart - c.startFrame;
-        next = withClip(c, { startFrame: newStart, sourceInFrame: c.sourceInFrame + Math.round(delta * c.rate), durationFrames: c.durationFrames - delta }, state.fps);
+        const sourceInFrame=Math.max(0,c.sourceInFrame+Math.round(delta*c.rate)),durationFrames=c.durationFrames-delta,sourceOutFrame=sourceInFrame+Math.max(1,Math.round(durationFrames*c.rate));
+        next = withClip(c, { startFrame: newStart, sourceInFrame, durationFrames, sourceOutFrame,sourceDurationFrames:Math.max(c.sourceDurationFrames,sourceOutFrame) }, state.fps);
       } else {
-        const maxEnd = c.startFrame + Math.floor((c.sourceDurationFrames - c.sourceInFrame) / c.rate);
+        const maxEnd = staticClip?Math.max(requested,c.startFrame+1):c.startFrame + Math.floor((c.sourceDurationFrames - c.sourceInFrame) / c.rate);
         const newEnd = Math.min(maxEnd, Math.max(c.startFrame + 1, requested));
         const durationFrames = newEnd - c.startFrame;
-        next = withClip(c, { durationFrames, sourceOutFrame: c.sourceInFrame + Math.round(durationFrames * c.rate) }, state.fps);
+        const sourceOutFrame=c.sourceInFrame+Math.max(1,Math.round(durationFrames*c.rate));
+        next = withClip(c, { durationFrames, sourceOutFrame,sourceDurationFrames:Math.max(c.sourceDurationFrames,sourceOutFrame) }, state.fps);
       }
       return same(c, next) ? state : { ...state, clips: state.clips.map(x => x.id === c.id ? next : x) };
     }

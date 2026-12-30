@@ -117,11 +117,12 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     if(d.mode==='move'){const first=d.clip.groupId?Math.min(...clips.filter(c=>c.groupId===d.clip.groupId).map(c=>c.start)):d.origStart;return{id:d.id,start:Math.max(d.origStart-first,snapTime(d.origStart+dt,d.id)),duration:d.origDuration}};
     const end=d.origStart+d.origDuration;
     if(d.mode==='trim-start'){
-      const minStart=Math.max(0,d.origStart-(clip?.sourceInFrame??0)/(fps*rate));
+      const unbounded=!clip?.compound&&(clip?.mediaKind==='image'||clip?.track==='text');
+      const minStart=unbounded?0:Math.max(0,d.origStart-(clip?.sourceInFrame??0)/(fps*rate));
       const start=clamp(snapTime(d.origStart+dt,d.id),minStart,end-1/fps);
       return{id:d.id,start,duration:end-start};
     }
-    const maxEnd=clip?.sourceDurationFrames!==undefined?d.origStart+(clip.sourceDurationFrames-(clip.sourceInFrame??0))/(fps*rate):Math.max(total,end);
+    const maxEnd=!clip?.compound&&(clip?.mediaKind==='image'||clip?.track==='text')?Math.max(total,end+dt):clip?.sourceDurationFrames!==undefined?d.origStart+(clip.sourceDurationFrames-(clip.sourceInFrame??0))/(fps*rate):Math.max(total,end);
     const newEnd=clamp(snapTime(end+dt,d.id),d.origStart+1/fps,maxEnd);
     return{id:d.id,start:d.origStart,duration:newEnd-d.origStart};
   }

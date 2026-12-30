@@ -128,7 +128,7 @@ export class TimelineRenderer {
     if(comp.layout==='closing-lower-third'&&frame.visual.length){ctx.fillStyle='#fff';ctx.fillRect(0,h*.66,w,h*.1);text(ctx,s.hero||'ATLAS',w/2,h*.71,w*.045,'#222',w*.9)}
 
     const primary=frame.visual[frame.visual.length-1];
-    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&trackChannels(c,comp.tracks).visual&&(c.mediaKey===comp.cueSource||c.mediaId===comp.cueSource||c.src===comp.cueSource)):undefined;
+    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&trackChannels(c,comp.tracks).visual&&(c.mediaKey===comp.cueSource||c.mediaId===comp.cueSource||c.captionSourceId===comp.cueSource||c.src===comp.cueSource)):undefined;
     const cueTime=comp.cueSource?(source?sourceTime(source,time):-1):time;
     const cue=comp.cues?.find(c=>cueTime>=c.start&&cueTime<c.end);
     // Source-timed auto captions follow a moved/trimmed/split source.

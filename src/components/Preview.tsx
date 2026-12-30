@@ -88,7 +88,7 @@ export default function Preview({
   const safeTime = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), safeDuration || 0);
   const rawClip=composition?frameAt(composition.clips,safeTime,composition.tracks).visual.filter(c=>kindOf(c)==='video').slice(-1)[0]:undefined;
   const videoSrc=rawClip?.src;
-  const cueClip=composition?.cueSource?composition.clips.find(c=>activeAt(c,safeTime)&&(c.mediaKey===composition.cueSource||c.src===composition.cueSource)):undefined;
+  const cueClip=composition?.cueSource?composition.clips.find(c=>activeAt(c,safeTime)&&(c.mediaKey===composition.cueSource||c.mediaId===composition.cueSource||c.captionSourceId===composition.cueSource||c.src===composition.cueSource)):undefined;
   const cueClock=composition?.cueSource?(cueClip?sourceTime(cueClip,safeTime):-1):safeTime;
   useEffect(()=>{onViewChange?.({zoom,pan,captionPosition:textPos,captionFont:textFont,beat:beatCfg})},[zoom,pan,textPos,textFont,beatCfg,onViewChange]);
   const scrim = normalizeOpacity(subtitle.scrimOpacity);

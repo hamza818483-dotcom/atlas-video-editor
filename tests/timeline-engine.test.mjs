@@ -146,3 +146,10 @@ test('nested clips keep source ranges, render leaves after moving and trimming, 
  assert.deepEqual(h.present.clips.map(c=>[c.start,c.duration,c.sourceOffset]),flat.map(c=>[c.start,c.duration,c.sourceOffset]));
  h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.clips[0].compound.children.length,2);
 });
+
+test('static text and image durations can extend while real video remains source bounded',()=>{
+ let s=migrateTimeline([{id:'t',track:'text',title:'Title',text:'abc',start:2,duration:2},{id:'image',track:'stock',mediaKind:'image',title:'Image',start:2,duration:2},{id:'v',track:'video',mediaKind:'video',title:'Video',start:2,duration:2,sourceDuration:2}]);
+ s=cmd(s,{type:'trimClip',clipId:'t',edge:'end',toFrame:180,snap:false});assert.equal(s.clips[0].duration,4);
+ s=cmd(s,{type:'trimClip',clipId:'image',edge:'start',toFrame:0,snap:false});assert.equal(s.clips[1].duration,4);
+ assert.equal(cmd(s,{type:'trimClip',clipId:'v',edge:'end',toFrame:180,snap:false}),s);
+});
