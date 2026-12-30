@@ -130,7 +130,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
     );
   }
 
-  const visual=!!(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio';
+  const visual=!selected.compound&&(selected.track==='text'||!!(selected.src||selected.mediaKey||selected.mediaId)&&kindOf(selected)!=='audio');
   const point=Math.max(selected.start,Math.min(time,selected.start+selected.duration));
   const transform=transformAt(selected,point);
   const keyAt=sourceTime(selected,point);

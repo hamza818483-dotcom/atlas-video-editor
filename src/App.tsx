@@ -169,7 +169,8 @@ export default function App(){
   const rebind=(c:Clip):Clip=>c.compound?{...c,compound:{children:c.compound.children.map(rebind)}}:(c.mediaKey||c.mediaId)===oldKey?{...c,src:a.url,mediaKey:a.id,mediaId:undefined,captionSourceId:c.captionSourceId??oldKey,sourceDurationFrames:undefined,sourceDuration:a.kind==='image'?undefined:a.duration}:c;
   setClips(prev=>prev.map(rebind));setApiStatus('Media relinked — Undo restores previous source')
  }catch(e){setApiStatus(String(e))}};
- const updateSelected=(patch:Partial<Clip>)=>{if(!selected)return;setClips(prev=>prev.map(c=>{if(c.id!==selected.id)return c;const updated={...c,...patch};if(patch.rate!==undefined&&!c.compound){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
+ const updateClip=(id:string,patch:Partial<Clip>)=>{setClips(prev=>prev.map(c=>{if(c.id!==id)return c;const updated={...c,...patch};if(patch.rate!==undefined&&!c.compound){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
+ const updateSelected=(patch:Partial<Clip>)=>{if(selected)updateClip(selected.id,patch)};
  const addSoundEffect=async(id:string)=>{try{const a=await makeAsset(createSfxFile(id));registerAssets([a]);addClip({title:id,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',duration:a.duration,sourceDuration:a.duration,start:time,audioRole:'sfx',volume:1});setApiStatus('Sound effect added')}catch(e){setApiStatus(String(e))}};
  const applyCuts=(segments:KeepSegment[],file:File)=>{if(file!==videoFile||!cueSource)return false;
    if(clips.some(c=>c.compound&&walkLeafClips([c]).some(x=>x.mediaKey===cueSource))){setApiStatus('Unnest the source before silence cutting');return false}
@@ -293,7 +294,7 @@ export default function App(){
     {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>
    <main className="editor-main min-h-0 min-w-0">
-    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={realMode?composition:undefined} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues} onViewChange={setCompositionView}/>
+    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={realMode?composition:undefined} selectedClip={selected} selectedLocked={!!selected&&nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} onSelectClip={id=>{const root=clips.find(c=>c.id===id||id.startsWith(c.id+'::'));if(root)setSelectedId(root.id)}} onUpdateClip={updateClip} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues} onViewChange={setCompositionView}/>
    </main>
    <section aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
      <Timeline clips={resolvedClips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={activeSelectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={canSplit} onDelete={deleteSelected} onRippleDelete={ripple} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></section>

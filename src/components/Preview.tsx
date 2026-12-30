@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { SubtitleStyle } from '../types';
-import {TimelineRenderer,type Composition,type CompositionView} from '../lib/timelineRenderer';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Clip, ClipTransform, SubtitleStyle } from '../types';
+import {TimelineRenderer,type Composition,type CompositionView,type HitRegion} from '../lib/timelineRenderer';
 import {frameAt,kindOf,sourceTime,rateOf,activeAt} from '../lib/composition';
 import type { CaptionCue } from '../auto/captions';
 import ColorWheel from './ColorWheel';
+import {transformAt,writeKeyframe,normalizeTransform} from '../lib/clipVisuals';
 
 export interface PreviewProps {
   playing: boolean;
@@ -15,6 +16,10 @@ export interface PreviewProps {
   layout: string;
   composition?:Composition;
   onViewChange?:(view:CompositionView)=>void;
+  selectedClip?:Clip|null;
+  selectedLocked?:boolean;
+  onSelectClip?:(id:string)=>void;
+  onUpdateClip?:(id:string,patch:Partial<Clip>)=>void;
   cues?: CaptionCue[];
 
   onSubtitleChange?: (s: SubtitleStyle) => void;
@@ -45,6 +50,7 @@ export default function Preview({
   subtitle,
   layout,
   composition,
+  selectedClip,selectedLocked,onSelectClip,onUpdateClip,
   onViewChange,
   cues,
 
@@ -54,6 +60,17 @@ export default function Preview({
   const canvasRef=useRef<HTMLCanvasElement|null>(null);
   const rendererRef=useRef<TimelineRenderer|null>(null);
   const [mediaIssue,setMediaIssue]=useState('');
+  const [hitRegion,setHitRegion]=useState<HitRegion|null>(null);
+  const [draftTransform,setDraftTransform]=useState<{id:string;value:ClipTransform}|null>(null);
+  const [inlineEdit,setInlineEdit]=useState<{id:string;text:string}|null>(null);
+  const clipGesture=useRef<{id:string;mode:'move'|'scale'|'rotate';x:number;y:number;cx:number;cy:number;w:number;h:number;initial:ClipTransform;value:ClipTransform}|null>(null);
+  const selectedRef=useRef(selectedClip?.id);selectedRef.current=selectedClip?.id;
+  useEffect(()=>{setInlineEdit(null);setDraftTransform(null);clipGesture.current=null},[selectedClip?.id]);
+  const syncRegion=()=>{
+    const next=selectedRef.current?rendererRef.current?.regionFor(selectedRef.current)??null:null;
+    setHitRegion(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
+  };
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   // Frame resize + media zoom/pan (persisted): user/Muse dujonei frame choto-boro, zoom in/out korte parbe.
   const [frame, setFrame] = useState<'small'|'medium'|'large'|'full'>(() => { try { return (JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').frame) || 'large'; } catch { return 'large'; } });
@@ -113,18 +130,43 @@ export default function Preview({
   const heroWords = (subtitle.hero || '').trim().split(/\s+/).filter(Boolean);
   const activeWord = heroWords.length ? Math.floor(safeTime / 0.45) % heroWords.length : 0;
 
-  const latest=useRef({composition,time:safeTime,playing});latest.current={composition,time:safeTime,playing};
+  const previewComposition=useMemo(()=>{
+    if(!composition||!draftTransform)return composition;
+    return {...composition,clips:composition.clips.map(c=>c.id===draftTransform.id?{...c,...(c.keyframes?.length?{keyframes:writeKeyframe(c,safeTime,draftTransform.value)}:{transform:draftTransform.value})}:c)};
+  },[composition,draftTransform,safeTime]);
+  const latest=useRef({composition:previewComposition,time:safeTime,playing});latest.current={composition:previewComposition,time:safeTime,playing};
+  const startGesture=(event:React.PointerEvent,mode:'move'|'scale'|'rotate')=>{
+    const canvas=canvasRef.current;if(!canvas||!selectedClip||selectedClip.compound||selectedLocked||!hitRegion)return;
+    event.preventDefault();event.stopPropagation();event.currentTarget.setPointerCapture(event.pointerId);setPlaying(false);
+    const r=canvas.getBoundingClientRect(),initial=transformAt(selectedClip,safeTime);
+    clipGesture.current={id:selectedClip.id,mode,x:event.clientX,y:event.clientY,cx:r.left+hitRegion.x/canvas.width*r.width,cy:r.top+hitRegion.y/canvas.height*r.height,w:r.width,h:r.height,initial,value:initial};
+  };
+  const updateGesture=(event:React.PointerEvent)=>{
+    const g=clipGesture.current;if(!g)return;event.stopPropagation();
+    const dx=event.clientX-g.x,dy=event.clientY-g.y;
+    const patch=g.mode==='move'?{x:g.initial.x+dx/g.w*100,y:g.initial.y+dy/g.h*100}:g.mode==='scale'?{scale:g.initial.scale*Math.hypot(event.clientX-g.cx,event.clientY-g.cy)/Math.max(8,Math.hypot(g.x-g.cx,g.y-g.cy))}:{rotation:((g.initial.rotation+(Math.atan2(event.clientY-g.cy,event.clientX-g.cx)-Math.atan2(g.y-g.cy,g.x-g.cx))*180/Math.PI+540)%360)-180};
+    g.value=normalizeTransform({...g.initial,...patch});setDraftTransform({id:g.id,value:g.value});
+  };
+  const finishGesture=(event:React.PointerEvent,commit:boolean)=>{
+    const g=clipGesture.current;if(!g)return;event.stopPropagation();clipGesture.current=null;setDraftTransform(null);
+    if(commit&&selectedClip?.id===g.id&&JSON.stringify(g.initial)!==JSON.stringify(g.value))onUpdateClip?.(g.id,selectedClip.keyframes?.length?{keyframes:writeKeyframe(selectedClip,safeTime,g.value)}:{transform:g.value});
+  };
+  const hitAt=(event:React.MouseEvent<HTMLCanvasElement>)=>{
+    const canvas=event.currentTarget,r=canvas.getBoundingClientRect();return rendererRef.current?.hitTest((event.clientX-r.left)/r.width*canvas.width,(event.clientY-r.top)/r.height*canvas.height);
+  };
+  const commitInline=()=>{if(inlineEdit){onUpdateClip?.(inlineEdit.id,{text:inlineEdit.text,title:inlineEdit.text||'Text'});setInlineEdit(null)}};
+
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas||!composition)return;
     const renderer=new TimelineRenderer(canvas);rendererRef.current=renderer;
     let raf=0,last=0,lastComp:Composition|undefined;
     const tick=(now:number)=>{const state=latest.current;if(state.composition){
       if(lastComp!==state.composition){renderer.reconcile(state.composition.clips);lastComp=state.composition}
-      if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);setMediaIssue(renderer.issue(state.composition,state.time));last=now}
+      if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);syncRegion();setMediaIssue(renderer.issue(state.composition,state.time));last=now}
     }raf=requestAnimationFrame(tick)};
     raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);renderer.dispose();rendererRef.current=null;setMediaIssue('')}
   },[!!composition]);
-  useEffect(()=>{if(composition){rendererRef.current?.render(composition,safeTime,playing);if(!playing)rendererRef.current?.pause()}},[composition,safeTime,playing]);
+  useEffect(()=>{if(previewComposition){rendererRef.current?.render(previewComposition,safeTime,playing);syncRegion();if(!playing)rendererRef.current?.pause()}},[previewComposition,safeTime,playing,selectedClip?.id]);
   useEffect(()=>{
     const raw=rawRef.current;if(!raw||!rawClip)return;const target=sourceTime(rawClip,safeTime);
     raw.muted=true;raw.playbackRate=rateOf(rawClip);
@@ -346,7 +388,17 @@ export default function Preview({
             }
           }}
         >
-          {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" aria-label="Timeline composition"/>{mediaIssue&&<div role="status" className="absolute inset-x-2 top-2 z-40 rounded bg-black/80 p-2 text-white">{mediaIssue}</div>}</>:renderStageContent()}
+          {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" aria-label="Timeline composition"
+          onClick={e=>{const region=hitAt(e);if(region){e.stopPropagation();setPlaying(false);onSelectClip?.(region.clipId)}}}
+          onDoubleClick={e=>{const region=hitAt(e);const clip=composition.clips.find(c=>c.id===region?.clipId);if(clip?.track==='text'&&!clip.id.includes('::')&&!selectedLocked){e.stopPropagation();setPlaying(false);onSelectClip?.(clip.id);setInlineEdit({id:clip.id,text:clip.text??''})}}}/>
+          {hitRegion&&selectedClip&&hitRegion.clipId===selectedClip.id&&!selectedLocked&&!playing&&<div data-testid="preview-selection" className="pointer-events-none absolute z-40 border border-[#FF8A50]" style={{left:`${hitRegion.x/540*100}%`,top:`${hitRegion.y/960*100}%`,width:`${hitRegion.width/540*100}%`,height:`${hitRegion.height/960*100}%`,transform:`translate(-50%,-50%) rotate(${hitRegion.rotation}deg)`}}>
+            {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} className={`pointer-events-auto absolute h-6 w-6 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-move':mode==='scale'?'-bottom-3 -right-3 cursor-nwse-resize':'-top-3 left-1/2 -translate-x-1/2 cursor-crosshair'}`} onClick={e=>e.stopPropagation()} onPointerDown={e=>startGesture(e,mode)} onPointerMove={updateGesture} onPointerUp={e=>finishGesture(e,true)} onPointerCancel={e=>finishGesture(e,false)} onLostPointerCapture={e=>finishGesture(e,false)}>{mode==='move'?'✥':mode==='scale'?'↘':'↻'}</button>)}
+            {selectedClip.track==='text'&&<button type="button" className="pointer-events-auto absolute -bottom-8 left-0 rounded bg-black/90 px-2 py-1 text-xs text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setInlineEdit({id:selectedClip.id,text:selectedClip.text??''})}}>Edit text</button>}
+          </div>}
+          {inlineEdit&&selectedClip?.id===inlineEdit.id&&!selectedLocked&&<div className="absolute inset-x-2 top-1/3 z-50 space-y-2 rounded-lg border border-[#FF8A50] bg-[#181a1f] p-2 text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+            <textarea autoFocus aria-label="Inline clip text" value={inlineEdit.text} onChange={e=>setInlineEdit({...inlineEdit,text:e.target.value})} className="field w-full" rows={3}/>
+            <div className="flex justify-end gap-2"><button type="button" className="btn2" onClick={()=>setInlineEdit(null)}>Cancel</button><button type="button" className="btn" onClick={commitInline}>Apply text</button></div>
+          </div>}{mediaIssue&&<div role="status" className="absolute inset-x-2 top-2 z-40 rounded bg-black/80 p-2 text-white">{mediaIssue}</div>}</>:renderStageContent()}
 
           {/* Halka black shadow scrim behind the subtitle, fading upward. */}
           <div
@@ -360,7 +412,7 @@ export default function Preview({
           {/* Always in the bottom band: below the face, above platform UI. */}
           <div
             className={`absolute z-30 -translate-x-1/2 text-center ${subtitleWidth} ${selText?'outline-dashed outline-2 outline-[#FF8A50] rounded-lg':''}`}
-            style={{ fontFamily: textFont, opacity: composition&&!selText?0:1, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
+            style={{ fontFamily: textFont, pointerEvents:composition&&frameAt(composition.clips,safeTime,composition.tracks).text.length?'none':undefined, opacity: composition&&!selText?0:1, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
             onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:false,mode:'move'}}}
             onPointerMove={(e)=>{const d=textDrag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;if(d.moved){if(d.mode==='resize'&&onSubtitleChange){onSubtitleChange({...subtitle,size:Math.min(90,Math.max(24,heroSize+dx*0.3))})}else{setTextPos(p=>({x:Math.min(85,Math.max(15,p.x+dx*0.12)),y:Math.min(70,Math.max(4,p.y-dy*0.12))}))}d.x=e.clientX;d.y=e.clientY}}}
             onPointerUp={()=>{setTimeout(()=>textDrag.current=null,0)}}

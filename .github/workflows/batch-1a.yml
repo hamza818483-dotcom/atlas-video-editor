@@ -31,5 +31,7 @@ jobs:
         run: python tests/visuals.browser.py
       - name: Media library and relink regression
         run: python tests/media-library.browser.py
+      - name: Preview selection and inline editing
+        run: python tests/preview-edit.browser.py
       - name: Workspace responsive regression
         run: python tests/workspace.browser.py
