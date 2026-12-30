@@ -1,0 +1,33 @@
+name: Editor regression validation
+on:
+  push:
+    branches: [main, batch-1a-timeline-engine, atlas-integrated-timeline]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Install browser and media test runtime
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+      - name: Timeline browser test
+        run: python tests/timeline.browser.py
+      - name: Real media composition and export
+        run: python tests/composition.browser.py
+      - name: Visual controls and caption regression
+        run: python tests/visuals.browser.py
+      - name: Workspace responsive regression
+        run: python tests/workspace.browser.py

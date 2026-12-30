@@ -356,3 +356,11 @@ a img{-webkit-user-drag:none;user-drag:none}
  .mode-desktop.view-home{overflow-y:auto}
  .mode-desktop .editor-grid{width:100%!important;max-width:none!important;margin:0 0 92px!important;padding:0!important;min-height:0;overflow:hidden}
 }
+
+/* Bound desktop panels to their grid cells so they cannot intercept timeline gestures. */
+@media(min-width:1024px){
+ .mode-desktop.view-editor .editor-grid>.editor-panel,
+ .mode-desktop.view-editor .editor-grid>.editor-inspector,
+ .mode-desktop.view-editor .editor-grid>.editor-main{position:relative;inset:auto;height:100%;max-height:100%;min-height:0;min-width:0}
+ .mode-desktop.view-editor .editor-grid>.editor-timeline{position:relative;z-index:1;min-height:0}
+}

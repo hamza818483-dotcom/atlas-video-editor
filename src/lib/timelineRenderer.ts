@@ -160,7 +160,7 @@ export class TimelineRenderer {
     });
   }
   issue(comp:Composition,time:number){
-    for(const c of comp.clips){if(!c.src&&c.mediaKey)return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
+    for(const c of comp.clips){if(!c.src&&(c.mediaKey||c.mediaId))return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
       const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.error:el.complete&&!el.naturalWidth))return `Cannot decode ${c.title}`;
     }return '';
   }

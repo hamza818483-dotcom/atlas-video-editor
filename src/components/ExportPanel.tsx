@@ -14,10 +14,10 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
   const width=ratio==='16:9'?Math.round(resolution*16/9/2)*2:resolution;
   const height=ratio==='9:16'?Math.round(resolution*16/9/2)*2:resolution;
   const duration=timelineEnd(composition.clips),mime=mimeFor(format);
-  const missing=composition.clips.filter(c=>c.mediaKey&&!c.src);
+  const missing=composition.clips.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
   const hasContent=composition.clips.some(c=>c.src||c.text||c.hero);
   // Unsupported placeholder effect tokens cannot silently become a claimed effect render.
-  const placeholders=composition.clips.filter(c=>!c.src&&!c.mediaKey&&!c.text&&!c.hero);
+  const placeholders=composition.clips.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;abortRef.current?.abort();if(resultRef.current)URL.revokeObjectURL(resultRef.current)}},[]);
   const exportTimeline=async()=>{
     const canvas=canvasRef.current;if(!canvas||busy||!mime||missing.length||!hasContent||duration<=0)return;
