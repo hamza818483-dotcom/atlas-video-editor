@@ -49,9 +49,9 @@ const SAMPLE = { small: 'মাত্র ২ মার্ক', hero: 'নিশ�
 /** CutMaster style card hubuhu: Reel Edit FREE + Gold/Lime/Neon/Studio Premium. */
 export const BUILTIN_STYLES: StyleConfig[] = [
   {
-    id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — dark stage, bold lines', tier: 'free', variant: 'classic',
-    colors: { bg: '#101114', surface: '#1B1D22', fg: '#FFFFFF', muted: '#B9BDC7', accent: '#E11D48', onAccent: '#FFFFFF', hero: '#FFFFFF', border: 'rgba(255,255,255,0.14)', correct: '#22C55E', wrong: '#EF4444' },
-    gradient: { from: '#1E2026', to: '#0B0C0F', angle: 165 },
+    id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — light stage, bold lines', tier: 'free', variant: 'classic',
+    colors: { bg: '#F2F5E6', surface: '#FFFFFF', fg: '#1A1C14', muted: '#6B705C', accent: '#E11D48', onAccent: '#FFFFFF', hero: '#1A1C14', border: 'rgba(0,0,0,0.08)', correct: '#22C55E', wrong: '#EF4444' },
+    gradient: { from: '#F5F7EA', to: '#EEF2DC', angle: 165 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 18 },
     animation: { entrance: 'pop', sceneMs: 320, wordPop: true, beatHoldMs: 80 },

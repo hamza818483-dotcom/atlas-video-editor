@@ -155,13 +155,28 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 
 /** Area where scene graphics live, per framing mode. */
 function sceneArea(mode: VideoMode, ringSize: number) {
-  if (mode === 'ring') {
-    const { ry, cy } = ringGeometry(ringSize);
-    const top = Math.min(760, cy + ry + 36); return { x: 48, y: top, w: STAGE_W - 96, h: Math.max(180, STAGE_H - top - 210) };
-  }
+  if (mode === 'ring') return { x: 48, y: 486, w: STAGE_W - 96, h: 560 };
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
   return { x: 48, y: 640, w: STAGE_W - 96, h: 430 }; // full: lower stage over video
+}
+
+/** CutMaster head crop: ring defines head position/size in source;
+ *  render shows that crop in a small rounded box / circle. No ring
+ *  stroke in edit/render — ring is framing-step only. */
+function drawHeadCrop(ctx: CanvasRenderingContext2D, src: FrameSource, framing: Framing, x: number, y: number, w: number, h: number) {
+  const vw = srcW(src), vh = srcH(src);
+  const cover = Math.max(STAGE_W / vw, STAGE_H / vh);
+  const dw = vw * cover, dh = vh * cover;
+  const dx0 = (STAGE_W - dw) / 2, dy0 = (STAGE_H - dh) / 2;
+  const g = ringGeometry(framing.ringSize, framing.ringX, framing.ringY);
+  const cx = (g.cx - dx0) / cover, cy = (g.cy - dy0) / cover;
+  let cw = Math.min(vw, (g.d / cover) * 1.35);
+  let ch = cw * (h / w);
+  if (ch > vh) { ch = vh; cw = ch * (w / h); }
+  const sx = Math.min(Math.max(0, cx - cw / 2), Math.max(0, vw - cw));
+  const sy = Math.min(Math.max(0, cy - ch / 2), Math.max(0, vh - ch));
+  ctx.drawImage(src, sx, sy, cw, ch, x, y, w, h);
 }
 
 export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): void {
@@ -204,22 +219,26 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   const frameSrc: FrameSource | null = s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null);
   if (frameSrc) {
     if (mode === 'full') {
-      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, effFraming);
+      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, { ...effFraming, zoom: Math.max(1, effFraming.zoom), offsetX: 0, offsetY: 0 });
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     } else if (mode === 'ring') {
-      const g = ringGeometry(ringSize, s.framing.ringX, s.framing.ringY);
-      ctx.save();
-      ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2); ctx.clip();
-      drawVideoFixed(ctx, frameSrc, { ...effFraming, offsetX: 0, offsetY: 0 });
-      ctx.restore();
-      ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx + 3, g.ry + 3, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = accent; ctx.lineWidth = style.variant === 'premium' ? 7 : 5; ctx.stroke();
-      if (style.variant === 'premium') {
-        ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx + 14, g.ry + 14, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(245,197,66,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+      const isCircle = s.scene?.type === 'crowd' || s.scene?.type === 'network';
+      if (isCircle) {
+        const r = 118, ccx = STAGE_W / 2, ccy = s.scene?.type === 'network' ? 300 : 640;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2); ctx.clip();
+        drawHeadCrop(ctx, frameSrc, s.framing, ccx - r, ccy - r, r * 2, r * 2);
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
+      } else {
+        const bw = 320, bh = 360, bx = (STAGE_W - bw) / 2, by = 72;
+        ctx.save(); rr(ctx, bx, by, bw, bh, 28); ctx.clip();
+        drawHeadCrop(ctx, frameSrc, s.framing, bx, by, bw, bh);
+        ctx.restore();
       }
     } else if (mode === 'square-left') {
       const b = boxGeometry('square-left', ringSize);
@@ -270,8 +289,15 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const size = 40 * style.subtitle.size * s.textScale;
       ctx.font = `${style.font.weight} ${size}px ${style.font.subtitle}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const widths = slice.map((w) => ctx.measureText(w.word).width + 16);
-      const total = widths.reduce((a, b) => a + b, 0);
+      let widths = slice.map((w) => ctx.measureText(w.word).width + 16);
+      let total = widths.reduce((a, b) => a + b, 0);
+      const maxW = STAGE_W - 96;
+      if (total > maxW) {
+        const k = maxW / total;
+        ctx.font = `${style.font.weight} ${size * k}px ${style.font.subtitle}`;
+        widths = slice.map((w) => ctx.measureText(w.word).width + 16 * k);
+        total = widths.reduce((a, b) => a + b, 0);
+      }
       let x = STAGE_W / 2 - total / 2;
       slice.forEach((w, i) => {
         const current = from + i === idx;
@@ -322,9 +348,9 @@ function drawLines(
   const lines: import('./cutJson').CutLine[] = scene.lines.length ? scene.lines
     : scene.transcript ? [{ words: scene.transcript.split(/\s+/).slice(0, 4).map((t) => ({ t })) }] : [];
   if (!lines.length) return;
-  const base = 54 * style.font.heroScale * s.textScale * (scene.textScale || 1);
+  const base = (scene.type === 'full' ? 42 : 54) * style.font.heroScale * s.textScale * (scene.textScale || 1);
   let y = area.y + yOffset + base * 0.7;
-  const align = style.layout.textAlign;
+  const align = scene.type === 'full' && !scene.payload?.position ? 'left' : style.layout.textAlign;
   lines.forEach((line, li) => {
     const stagger = style.animation.entrance === 'word-stagger' ? li * 0.12 : 0;
     const e = easeBack((local - stagger) / 0.32);
@@ -342,7 +368,7 @@ function drawLines(
       const size = sizes[i] * fit * (style.animation.wordPop ? 0.7 + 0.3 * e : 1);
       ctx.font = `${style.font.weight} ${size}px ${font}`;
       ctx.textAlign = 'center';
-      ctx.fillStyle = w.x ? accent : style.colors.fg;
+      ctx.fillStyle = w.x ? accent : (scene.layout === 'full' || (!scene.layout && s.framing.mode === 'full') ? '#FFFFFF' : style.colors.fg);
       ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
       ctx.fillText(w.t, x + (widths[i] * fit) / 2, y);
       x += widths[i] * fit;
@@ -370,7 +396,11 @@ function drawSceneContent(
 
   switch (scene.type) {
     case 'full': {
-      drawLines(ctx, s, scene, area, local, font, Math.max(0, area.h / 2 - 120));
+      if (scene.payload?.position === 'top' || scene.payload?.position === 'middle') {
+        drawLines(ctx, s, scene, area, local, font, 0);
+      } else {
+        drawLines(ctx, s, scene, { x: 40, y: STAGE_H - 430, w: STAGE_W - 80, h: 260 }, local, font, 0);
+      }
       break;
     }
     case 'chat': {
