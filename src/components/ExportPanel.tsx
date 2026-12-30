@@ -31,7 +31,12 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
       const audio=needsAudio?await renderer.enableAudio():undefined;await renderer.prepare(snapshot,signal);
       if(signal.aborted)throw new Error('Cancelled');
       await document.fonts?.ready;renderer.render(snapshot,0,false);
-      const capture=canvas.captureStream(fps);
+      // Request a frame explicitly after drawing, including static or text-only
+      // compositions where automatic canvas capture may stop emitting frames.
+      const canRequest='CanvasCaptureMediaStreamTrack' in window&&'requestFrame' in CanvasCaptureMediaStreamTrack.prototype;
+      const capture=canvas.captureStream(canRequest?0:fps);
+      const videoTrack=capture.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+      const requestFrame=()=>{if(canRequest)videoTrack.requestFrame()};
       stream=new MediaStream([...capture.getVideoTracks(),...(audio?.getAudioTracks()??[])]);
       recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(Math.max(1_000_000,Math.min(24_000_000,(resolution===1080?12_000_000:6_000_000)*Math.pow(2,(17-quality)/6)))),audioBitsPerSecond:128000});
       const chunks:Blob[]=[];
@@ -43,14 +48,14 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
         rec.onerror=()=>stop(new Error('Recording failed'));
         rec.onstop=()=>{signal.removeEventListener('abort',cancel);failure?reject(failure):resolve(new Blob(chunks,{type:rec.mimeType}))};
         signal.addEventListener('abort',cancel,{once:true});
-        rec.start(200);setStatus('Rendering timeline…');const start=performance.now();
+        rec.start(200);setStatus('Rendering timeline…');const start=performance.now();let lastFrame=0;
         const tick=(now:number)=>{const t=(now-start)/1000;if(signal.aborted){cancel();return}
           const issue=renderer.issue(snapshot,t);if(issue){stop(new Error(issue));return}
           if(document.hidden){stop(new Error('Export interrupted: keep this tab visible'));return}
           if(t>=duration){stop();return}
-          renderer.render(snapshot,t,true);setProgress(Math.min(99,Math.floor(t/duration*100)));raf=requestAnimationFrame(tick);
+          const frame=Math.floor(t*fps);if(frame!==lastFrame){lastFrame=frame;renderer.render(snapshot,frame/fps,true);requestFrame()}setProgress(Math.min(99,Math.floor(t/duration*100)));raf=requestAnimationFrame(tick);
         };
-        renderer.render(snapshot,0,true);raf=requestAnimationFrame(tick);
+        renderer.render(snapshot,0,true);requestFrame();raf=requestAnimationFrame(tick);
       });
       if(signal.aborted)throw new Error('Cancelled');if(!blob.size)throw new Error('Empty export');
       const extension=blob.type.includes('mp4')?'mp4':'webm';

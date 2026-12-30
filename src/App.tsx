@@ -368,7 +368,7 @@ export default function App(){
     {tab==='LowerThird'&&<LowerThirdPanel onApply={(p:any)=>add(p?.title||p?.name||'Lower third','text')}/>}
     {tab==='Waveform'&&<WaveformPanel duration={duration} currentTime={time} onSeek={setTime}/>}
     {tab==='Shortcuts'&&<ShortcutsPanel/>}
-    {tab==='TextAnim'&&<TextAnimPanel sampleText={subtitle.hero} onApply={(a:any)=>{if(a?.id)setSubtitle(s=>({...s,entrance:a.id}));setApiStatus('Text animation applied')}}/>}
+    {tab==='TextAnim'&&(selected?.track==='text'&&!selected.compound&&!nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)?<><p className="muted p-2 text-xs">Apply to selected text clip. Canvas preview and export use the same timeline animation; card samples are illustrative.</p><TextAnimPanel key={selected.id} initialId={selected.textMotion?.id} sampleText={selected.text??subtitle.hero} onApply={a=>{updateSelected({textMotion:{id:a.id,duration:a.durationMs/1000*(selected.rate??1),sourceOrigin:selected.sourceOffset??0}});setPlaying(false);setTime(selected.start);setApiStatus('Text clip animation applied — play to preview')}}/></>:<div className="card p-3 text-xs">Select an unlocked text clip on the timeline to apply an animation.<button className="btn2 mt-2 block" onClick={()=>openTab('Text')}>Open text tools</button></div>)}
     {tab==='Background'&&<BackgroundPanel onChange={(cfg:any)=>setApiStatus('Background: '+(cfg?.kind||'updated'))}/>}
     {tab==='LogoWatermark'&&<LogoWatermarkPanel onChange={()=>setApiStatus('Logo watermark updated')}/>}
     {tab==='ProgressBar'&&<ProgressBarPanel onChange={()=>setApiStatus('Progress bar updated')}/>}

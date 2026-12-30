@@ -149,3 +149,25 @@ its MediaRecorder output. This is not play-through recording or AI enhancement.
 The voiceover browser regression uses a synthetic test signal and verifies
 microphone tracks stop, insertion at the original playhead (even after moving
 it), undo/redo, reload and actual exported audio.
+
+### Text clip typography and motion
+
+The Inspector exposes clip-specific weight, tracking (where canvas supports
+letterSpacing), leading, outline colour/width and background colour/opacity.
+The existing TextAnim preset library now applies to an unlocked selected text
+clip, not a global CSS subtitle setting. All sixteen presets render on the
+shared timeline canvas; animations are sourced from clip time rather than
+wall-clock time and are preserved in optional `textMotion` and `textStyle`
+properties. Preview seeks and MediaRecorder export evaluate the same renderer.
+Typewriter uses grapheme clusters where Intl.Segmenter is available; fallback
+uses whole words instead of splitting combining marks. Karaoke preset is a
+visual word sequence, not transcript-derived word timing (the caption track
+already has actual transcript timing). The flip preset is a 2D vertical-scale
+approximation rather than 3D perspective. Library CSS examples are illustrative.
+
+Export requests each rendered canvas frame explicitly where supported, fixing
+a Chromium text-only capture bug that produced files with only the opening
+frames. MediaRecorder remains a real-time recorder, not a deterministic
+offline frame encoder; keep the tab visible and avoid overloading the device.
+Tests check source-time continuity, all preset motion on the preview canvas,
+typography, undo/redo, reload and decoded early/middle/late export frames.

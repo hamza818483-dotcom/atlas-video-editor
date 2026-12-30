@@ -47,3 +47,5 @@ jobs:
         run: python tests/audio-effects.browser.py
       - name: Voiceover recording and export
         run: python tests/voiceover.browser.py
+      - name: Text animation typography and text-only export
+        run: python tests/text-motion.browser.py

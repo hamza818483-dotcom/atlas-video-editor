@@ -1,3 +1,4 @@
+import {normalizeTextStyle,normalizeTextMotion} from '../lib/textMotion.ts';
 import {normalizeAudioStyle} from '../lib/audioStyle.ts';
 import type { Clip, TrackKind } from '../types.ts';
 
@@ -105,6 +106,8 @@ export function normalizeTimelineClip(raw: unknown, fps: number, tracks: Timelin
   if (sourceOutFrame > sourceDurationFrames) { sourceOutFrame = sourceDurationFrames; durationFrames = Math.max(1, Math.floor((sourceOutFrame - sourceInFrame) / rate)); }
   return {
     ...(r as Partial<Clip>), renderTrackIds:undefined,
+    ...(r.textStyle?{textStyle:normalizeTextStyle(r.textStyle)}:{}),
+    ...(r.textMotion?{textMotion:normalizeTextMotion(r.textMotion)}:{}),
     ...(r.audioStyle?{audioStyle:normalizeAudioStyle(r.audioStyle)}:{}),
     id: string(r.id, 'clip-' + Math.random().toString(36).slice(2)),
     track, trackId, title: string(r.title, 'Clip'),

@@ -1,3 +1,4 @@
+import {TextStyleControls} from './TextStyleControls';
 import {AudioControls} from './AudioControls';
 import {ColorScopes} from './ColorScopes';
 import {LayerControls} from './LayerControls';
@@ -211,6 +212,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           <PropertyRow label="Position"><select className="field" aria-label="Text clip position" value={selected.textPosition??'bottom'} onChange={e=>onUpdate?.({textPosition:e.target.value as Clip['textPosition']})}><option value="bottom">Bottom</option><option value="center">Center</option><option value="lower-third">Lower third</option></select></PropertyRow>
           <PropertyRow label="Color"><input className="field" aria-label="Text clip color" type="color" value={selected.textColor??'#ffffff'} onChange={e=>onUpdate?.({textColor:e.target.value})}/></PropertyRow>
         </section>}
+        {selected.track==='text'&&!selected.compound&&<TextStyleControls clip={selected} onUpdate={patch=>onUpdate?.(patch)} locked={locked}/>}
         {visual&&<section className="space-y-3 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between">
             <h3 className="label">Transform</h3>

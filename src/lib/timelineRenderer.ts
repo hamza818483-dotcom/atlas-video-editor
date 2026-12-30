@@ -1,3 +1,5 @@
+import {drawTextLines} from './drawTextMotion';
+import {motionPose,textMotionProgress} from './textMotion';
 import {ClipAudioGraph} from './clipAudioGraph';
 import {needsPixelEffects,processPixelEffects} from './pixelEffects';
 import {normalizeLayerStyle,hasLayerProcessing,processLayerPixels} from './layerStyle';
@@ -225,14 +227,13 @@ export class TimelineRenderer {
       const t=transformAt(c,time),px=(c.textSize??64)*scale,lines=(c.text||'').split(/\r?\n/);
       const baseX=w/2,baseY=y;
       ctx.save();ctx.translate(baseX+t.x*w/100,baseY+t.y*h/100);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale/100,t.scale/100);ctx.translate(-baseX,-baseY);ctx.globalAlpha=t.opacity/100;
-      ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
-      const width=Math.min(w*.9,Math.max(px,...lines.map(line=>ctx.measureText(line).width)));
-      if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
-      if(c.text)lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9));
+      const {width,leading}=drawTextLines(ctx,c,time,w/2,y,px,w*.9,scale,lines);
       if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9);
       ctx.restore();
-      const localY=-(lines.length-1)*px*.575+(c.hero?size*.5:0),a=t.rotation*Math.PI/180;
-      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100-localY*t.scale/100*Math.sin(a),y:baseY+t.y*h/100+localY*t.scale/100*Math.cos(a),width:Math.max(width,c.hero?w*.8:0)*t.scale/100,height:(lines.length*px*1.15+(c.hero?size:0))*t.scale/100,rotation:t.rotation});
+      const pose=motionPose(c.textMotion?.id,textMotionProgress(c,time)),a=t.rotation*Math.PI/180,localY=-(lines.length-1)*leading/2;
+      const dx=c.hero?0:pose.x*px-localY*pose.sy*Math.sin(pose.rotation);
+      const dy=c.hero?localY+size*.5:pose.y*px+localY*pose.sy*Math.cos(pose.rotation);
+      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100+(dx*Math.cos(a)-dy*Math.sin(a))*t.scale/100,y:baseY+t.y*h/100+(dx*Math.sin(a)+dy*Math.cos(a))*t.scale/100,width:Math.max(width*pose.sx,c.hero?w*.8:0)*t.scale/100,height:(lines.length*leading*pose.sy+(c.hero?size:0))*t.scale/100,rotation:t.rotation+pose.rotation*180/Math.PI});
     });
   }
   issue(comp:Composition,time:number){
