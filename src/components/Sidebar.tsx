@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
-export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'Canvas'|'Thumbnail'|'Export';
+export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'StudioPro'|'Canvas'|'Thumbnail'|'Export';
 
 type Item={tab:EditorTab;label:string;hint:string;path:string};
 const sections:{title:string;items:Item[]}[]=[
@@ -24,6 +24,7 @@ const sections:{title:string;items:Item[]}[]=[
   {tab:'Pro',label:'Pro',hint:'CapCut / Premiere',path:'M6 3h12l3 6-9 12L3 9l3-6ZM3 9h18M12 21 8 9l2.5-6M12 21l4-12-2.5-6'},
   {tab:'MotionPilot',label:'MotionPilot',hint:'Recorder, 32 transitions',path:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM10 8.5l6 3.5-6 3.5v-7Z'},
   {tab:'CutMaster',label:'CutMaster',hint:'Video AI Edit MP4',path:'M4 5h16v14H4zM4 9h16M8 5v14M16 5v14'},
+  {tab:'StudioPro',label:'Studio Pro',hint:'CapCut Premiere AE',path:'M12 3l9 5-9 5-9-5 9-5ZM3 13l9 5 9-5'},
   {tab:'Canvas',label:'Canvas',hint:'Drag, resize, layers',path:'M4 4h16v16H4zM4 12h16M12 4v16'},
   {tab:'Thumbnail',label:'Thumbnail',hint:'FB / YouTube',path:'M4 5h16v14H4zM8 15l3-3 2 2 3-4 4 5'},
   {tab:'Tools',label:'Tools',hint:'ATLAS systems',path:'M14.7 6.3a4 4 0 0 0-5.4 5L4 16.6V20h3.4l5.3-5.3a4 4 0 0 0 5-5.4l-2.6 2.6-2.1-.7-.7-2.1 2.4-2.8Z'},
