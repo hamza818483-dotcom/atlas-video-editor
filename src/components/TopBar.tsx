@@ -6,6 +6,9 @@ interface TopBarProps {
   onExport: () => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
+  onHome?: () => void;
 }
 
 const secondaryButtonClass = "btn2 h-8 shrink-0 whitespace-nowrap";
@@ -81,17 +84,36 @@ export default function TopBar({
   onExport,
   theme = "light",
   onToggleTheme,
+  sidebarOpen = false,
+  onToggleSidebar,
+  onHome,
 }: TopBarProps) {
   const isDark = theme === "dark";
 
   return (
-    <header className="atlas-topbar relative z-40">
-      <div className="atlas-topbar-inner flex h-[52px] w-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
+    <header className="atlas-topbar sticky top-0 z-[60]">
+      <div className="atlas-topbar-inner flex h-[52px] w-full items-center gap-2 px-2 sm:gap-3 sm:px-3">
+        {onToggleSidebar && (
+          <button
+            aria-controls="atlas-sidebar-drawer"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+            className="atlas-ghost atlas-icon shrink-0 h-10 w-10"
+            onClick={onToggleSidebar}
+            title={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+            type="button"
+          >
+            <svg aria-hidden="true" className="block h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" viewBox="0 0 24 24">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        )}
+        {onHome && <button type="button" onClick={onHome} aria-label="Home হোম" title="হোম · Home" className="atlas-ghost shrink-0 h-10">হোম <span className="hidden font-semibold text-gray-500 dark:text-gray-400 min-[560px]:inline">Home</span></button>}
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"
             className="h-7 w-7 shrink-0 rounded-control object-cover"
-            src="/logo-icon.png"
+            src="/logo-icon.webp" width={256} height={256} decoding="async"
           />
           <h1 className="hidden truncate text-[14px] font-semibold text-ink-primary min-[480px]:block">
             ATLAS <span className="font-medium text-ink-secondary">Video Editor</span>
@@ -100,7 +122,7 @@ export default function TopBar({
 
         <div className="mx-1 hidden h-6 w-px shrink-0 bg-border-subtle sm:block" aria-hidden="true" />
 
-        <div className="flex min-w-0 flex-1 items-center">
+        <div className="atlas-project-name flex min-w-0 flex-1 items-center">
           <label className="sr-only" htmlFor="atlas-project-name">
             Project name
           </label>
@@ -136,9 +158,9 @@ export default function TopBar({
             <LoadIcon />
             <span className="hidden sm:inline">Load</span>
           </button>
-          <button aria-label="Export" className={primaryButtonClass} onClick={onExport} type="button">
+          <button aria-label="ডাউনলোড Export" className={primaryButtonClass} onClick={onExport} type="button">
             <ExportIcon />
-            <span className="hidden min-[400px]:inline">Export</span>
+            <span className="hidden min-[400px]:inline">ডাউনলোড</span>
           </button>
         </div>
       </div>

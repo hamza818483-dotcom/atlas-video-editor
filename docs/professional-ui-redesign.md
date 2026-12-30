@@ -58,3 +58,13 @@ npm run build
 ```
 
 Use the branch as a complete set of files rather than mixing snippets with the old layout. Review the diff before merging.
+
+## Reconciliation after PR #2
+
+The current implementation is reconciled against main `79378bf` (including PR #2 at `6c65256`). The original rail and scrolling mobile tool strip described above are superseded by the newer main branch navigation: one grouped bottom dock and an accessible header-triggered tool drawer on both layouts. The three-column desktop workspace and full-width timeline are retained; the latest Home upload, caption timing and preview, project APIs, and all current panel callbacks remain intact.
+
+PR #2 provides the timeline history implementation: 100-entry bounded undo/redo for clip metadata; selection shared with Inspector; safe split, move, right-trim, add, duplicate and delete. The original undo limitation above describes the initial revision only. The merge intentionally retains PR #2 history and source timing limitations.
+
+Verification commands (Node 24; Python Playwright/Chromium required for browser tests): `npm run build`, `node --test tests/clipHistory.test.mjs`, `python tests/timeline.browser.py`, and `python tests/workspace.browser.py` (optionally set CHROMIUM_PATH). Browser emulation is not real-device or final video export testing.
+
+The subsequent performance/security update is retained, including WebP logos, lazy image decoding, HTML boot skeleton and metadata, and Cloudflare Pages cache/security headers.

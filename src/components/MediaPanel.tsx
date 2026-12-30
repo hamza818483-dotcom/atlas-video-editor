@@ -202,7 +202,7 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
                     />
                   )}
                   {item.kind === 'image' && (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={item.url}
                       alt={item.name}
                       className="h-full w-full object-cover"

@@ -1,0 +1,5 @@
+# CapCut / Premiere / After Effects gap audit (2026-12-30)
+Sources: capcut.com desktop tutorial, Adobe AE user guide, Premiere feature reviews (web search).
+Already had: multitrack timeline drag/trim/split, keyframes, masks, tracking, chroma, blend, speed ramp, freeze/reverse, auto captions, templates, stickers, filters/LUT, curves/HSL, adjustment, nested, markers, multicam basic, noise/voice, beat sync, MotionPilot 162, CutMaster scene system, stock, thumbnail, MCP.
+Gap implemented this pass (Studio Pro tab, 24 modules): text-based editing, scene detection, auto-reframe, Lumetri scopes, color match, Essential Sound, audio remix, proxy workflow, multicam sync/cut list, expressions, graph editor, shape trim/repeater, puppet pin, track matte, 2.5D camera, particles, paint/clone, roto mask, Keylight, warp stabilize, render queue, SRT tools, TTS/voice, optical-flow slow-mo.
+Honest browser limits: true AI BG remove/roto/object matte/content-aware fill, 3D camera tracker solve, planar tracking, generative extend, AI upscale, voice clone, full MP4 render — need server/GPU/ffmpeg; editor gives preview + ffmpeg command, never fake-claims.
