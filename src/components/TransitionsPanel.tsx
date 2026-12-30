@@ -10,7 +10,8 @@ export type TransitionType =
 
 export interface TransitionsPanelProps {
   transition: string;
-  setTransition: (transition: string) => void;
+  setTransition: (transition: string,duration:number) => void;
+  clipSelected?:boolean;
 }
 
 interface TransitionOption {
@@ -76,7 +77,7 @@ const TRANSITIONS: TransitionOption[] = [
   {
     id: 'fade',
     name: 'Fade',
-    description: 'Smooth dissolve from one clip to the next. Calm and unobtrusive.',
+    description: 'Fade into the clip over the underlying image or background.',
     defaultDuration: 0.5,
     minDuration: 0.2,
     maxDuration: 1.5,
@@ -89,12 +90,12 @@ const initialDurations = (): Record<TransitionType, number> =>
     TRANSITIONS.map((option) => [option.id, option.defaultDuration]),
   ) as Record<TransitionType, number>;
 
-export default function TransitionsPanel({ transition, setTransition }: TransitionsPanelProps) {
+export default function TransitionsPanel({ transition, setTransition,clipSelected }: TransitionsPanelProps) {
   const [durations, setDurations] = useState<Record<TransitionType, number>>(initialDurations);
 
   const updateDuration = (option: TransitionOption, value: number) => {
     setDurations((current) => ({ ...current, [option.id]: value }));
-    setTransition(option.id);
+    setTransition(option.id,value);
   };
 
   return (
@@ -103,7 +104,7 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
         <div>
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Transitions</h2>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            Applied between clips on the timeline.
+            {clipSelected?"Applied at the selected clip’s entrance and rendered on export.":"Select a visual clip to apply a transition. Otherwise this chooses the preset."}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
@@ -128,7 +129,7 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
             >
               <button
                 type="button"
-                onClick={() => setTransition(option.id)}
+                onClick={() => setTransition(option.id,duration)}
                 aria-pressed={selected}
                 className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
               >

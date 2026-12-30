@@ -12,6 +12,8 @@ import { MUSIC_CATALOG, type MusicMood, type MusicTrack } from '../lib/musicCata
  * or an SFX id ("pop" | "whoosh" | "click").
  */
 export interface AudioPanelProps {
+  ducking:boolean;
+  setDucking:(value:boolean)=>void;
   musicVolume: number;
   setMusicVolume: (value: number) => void;
   sfxVolume: number;
@@ -119,6 +121,7 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
 }
 
 export default function AudioPanel({
+  ducking,setDucking,
   musicVolume,
   setMusicVolume,
   sfxVolume,
@@ -142,7 +145,7 @@ export default function AudioPanel({
     audioRef.current.onended=()=>setPlayingId(null);
     void audioRef.current.play().catch(()=>setPlayingId(null)); setPlayingId(track.id);
   };
-  const [ducking, setDucking] = useState(true);
+
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
   const handleAdd = (id: any, label: string) => {
@@ -160,9 +163,7 @@ export default function AudioPanel({
           <h2 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Music · ব্যাকগ্রাউন্ড মিউজিক</h2>
           <p className="mt-0.5 text-[12px] text-gray-500 dark:text-gray-400">Music bed, sound effects and mix levels</p>
         </div>
-        <span className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
-          -14 LUFS
-        </span>
+
       </header>
 
       {/* Music bed options */}
@@ -251,8 +252,7 @@ export default function AudioPanel({
             Voice ducking
           </p>
           <p className="mt-0.5 text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-            Automatically lowers the music bed by 12 dB while voice is speaking, then
-            smoothly brings it back up in the gaps.
+            Lowers music by 12 dB while an original audio/video clip overlaps. This is clip-based, not speech detection.
           </p>
         </div>
         <button
@@ -260,7 +260,7 @@ export default function AudioPanel({
           role="switch"
           aria-checked={ducking}
           aria-labelledby="audio-ducking-label"
-          onClick={() => setDucking((value) => !value)}
+          onClick={() => setDucking(!ducking)}
           className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
             ducking ? 'bg-green-600' : 'bg-gray-300'
           }`}
@@ -276,10 +276,7 @@ export default function AudioPanel({
 
       {/* Loudness note */}
       <p className="mt-4 rounded-xl bg-gray-900 px-3.5 py-3 text-[11px] leading-relaxed text-gray-200">
-        <span className="font-semibold text-white">Export loudness:</span> the final mix is
-        loudness-normalized with loudnorm to{' '}
-        <span className="font-semibold text-white">-14 LUFS integrated</span> with a -1 dBTP
-        true-peak ceiling, matching YouTube and Facebook playback levels.
+        <span className="font-semibold text-white">Export loudness:</span> clip and bus volume, fades and ducking affect preview and export. Offline loudness normalization is not available yet.
       </p>
 
       {lastAdded && (

@@ -1,9 +1,10 @@
+import type {Clip} from '../types';
 import { useId, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import ColorWheel from './ColorWheel';
 
 export interface TextPanelProps {
-  onAdd: (text: string) => void;
+  onAdd: (text: string, style?:Partial<Clip>) => void;
 }
 
 type FontFamily = 'Hind Siliguri' | 'Inter';
@@ -109,7 +110,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!trimmed) return;
-    onAdd(trimmed);
+    onAdd(trimmed,{textFont:font,textSize:size,textColor:color,textGradient:gradient?gradientEnd:undefined,textShadow:shadow,textPosition:position});
     setText('');
   };
 
