@@ -732,6 +732,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   const framingControls = (
     <div className="space-y-3">
+      <div className="flex gap-2">{(['circular','rectangular'] as const).map((sh) => (
+        <button key={sh} type="button" className={framing.frameShape === sh || (!framing.frameShape && sh === 'circular') ? 'btn-primary' : 'btn-ghost'}
+          onClick={() => setFraming((f) => ({ ...f, frameShape: sh }))}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
+      </div>
       <label className="block text-xs">Ring size · {framing.ringSize}
         <input className="w-full" type="range" min={10} max={60} value={framing.ringSize} aria-label="Ring size"
           onChange={(e) => setFraming((f) => ({ ...f, ringSize: Number(e.target.value) }))} />

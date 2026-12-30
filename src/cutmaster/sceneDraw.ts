@@ -7,7 +7,7 @@
 import type { ResolvedScene, TimedCutWord } from './cutJson';
 import type { StyleConfig, VideoMode } from './styleRegistry';
 
-export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number; ringX?: number; ringY?: number }
+export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number; ringX?: number; ringY?: number; frameShape?: 'circular' | 'rectangular' }
 
 /** User-added text / picture / logo overlay (draggable in editor). */
 export interface SceneOverlay {
@@ -203,8 +203,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
     if (src) { const vw=srcW(src), vh=srcH(src); const sc=Math.min(STAGE_W/vw, STAGE_H/vh); const dw=vw*sc, dh=vh*sc; ctx.drawImage(src,(STAGE_W-dw)/2,(STAGE_H-dh)/2,dw,dh); }
     const g = ringGeometry(s.framing.ringSize, s.framing.ringX, s.framing.ringY);
-    ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#FFD400'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.strokeStyle = '#FFD400'; ctx.lineWidth = 8;
+    if (s.framing.frameShape === 'rectangular') { rr(ctx, g.cx - g.rx, g.cy - g.ry, g.rx * 2, g.ry * 2, 24); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2); ctx.stroke(); }
     ctx.beginPath(); ctx.arc(g.cx, g.cy, 10, 0, Math.PI * 2);
     ctx.fillStyle = '#FFD400'; ctx.fill();
     return;
@@ -225,7 +226,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     } else if (mode === 'ring') {
-      const isCircle = s.scene?.type === 'crowd' || s.scene?.type === 'network';
+      const isCircle = s.framing.frameShape !== 'rectangular' && (s.scene?.type === 'crowd' || s.scene?.type === 'network');
       if (isCircle) {
         const r = 105, ccx = STAGE_W / 2, ccy = 205;
         ctx.save();
