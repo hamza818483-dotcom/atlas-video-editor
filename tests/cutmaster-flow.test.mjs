@@ -192,7 +192,7 @@ test('ring/box resize: centre fixed, diameter changes, image fixed window', asyn
   for (const extra of ['Background override', 'SFX test', 'Voice volume', 'Word pop', 'Timeline-এ silence cut']) {
     assert.ok(!ui.includes(extra), 'extra control delete: ' + extra);
   }
-  for (const label of ['Copy only', 'Cut short pauses', 'How loud the effects are', 'Use a cleaned voice', 'fit this scene']) {
+  for (const label of ['Copy prompt', 'Read answer from clipboard', 'Making your video', 'Same style, arranged differently', 'Cut short pauses', 'How loud the effects are', 'Use a cleaned voice', 'fit this scene']) {
     assert.ok(ui.includes(label), label);
   }
 });

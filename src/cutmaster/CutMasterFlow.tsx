@@ -60,6 +60,7 @@ export interface CutMasterFlowProps {
   initialFile?: File | null;
   onApplyCuts?: (segments: KeepSegment[], file: File) => boolean;
   onExport?: () => void;
+  onStyleChange?: (name: string, accent: string) => void;
 }
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
@@ -127,6 +128,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [history, setHistory] = useState<ResolvedScene[][]>([]);
   const [removeCut, setRemoveCut] = useState<{ start: number; end: number }[]>([]);
   const [reshuffle, setReshuffle] = useState(0);
+  const [projectTitle, setProjectTitle] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const softTimerRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -219,6 +222,17 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     } catch { /* fresh start */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    // Theme accent = selected style/accent (CutMaster moto UI accent mile)
+    const root = document.documentElement;
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-hover', accent);
+    root.style.setProperty('--accent-pressed', accent);
+    root.style.setProperty('--accent-ink', accent);
+    root.style.setProperty('--playhead', accent);
+    props.onStyleChange?.(style.name, accent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accent, style.name]);
   useEffect(() => {
     try { localStorage.setItem('atlas-cutmaster-autosave', JSON.stringify({ styleId, framing, accent, scenes: scenes.length })); } catch { /* ignore */ }
   }, [styleId, framing, accent, scenes.length]);
@@ -331,10 +345,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const useParts = parts.length ? parts : splitParts(duration || 1, speech);
     const resolved = resolveScenes(parsed.script, useParts, duration || 1, speech);
     setRemoveCut(removeRanges(parsed.script, resolved.timedWords, duration || 1));
+    setProjectTitle(parsed.script.title || file?.name.replace(/\.[^.]+$/, '') || 'Untitled reel');
     finishScenes(resolved.scenes, resolved.timedWords,
       [...parsed.warnings, ...resolved.warnings],
       `Editor khullo: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
-  }, [parts, duration, speech, finishScenes]);
+  }, [parts, duration, speech, finishScenes, file]);
 
   const downloadAudio = useCallback(() => {
     if (!samples || !parts.length) return;
@@ -708,9 +723,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {styleId === s.id && <span className="cm-style-check" aria-hidden>✓</span>}
             <span className="cm-style-name">
               {s.name}
-              <span className={`cm-badge ${s.tier === 'free' ? 'cm-badge-free' : 'cm-badge-premium'}`}>
-                {s.tier === 'free' ? 'FREE' : 'Premium'}
-              </span>
+              <span className="cm-badge cm-badge-free">FREE</span>
             </span>
           </button>
         ))}
@@ -753,7 +766,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <li key={label}>
             <button className="cm-step"
               disabled={(i === 1 && !file) || (i >= 2 && scenes.length === 0)}
-              onClick={() => setStep(i)}
+              onClick={() => { if (i === 3) { setExportOpen(true); void makeMp4(); } else setStep(i); }}
               aria-current={step === i ? 'step' : undefined}>
               <span className="cm-step-no" aria-hidden>{i + 1}</span>{label}
             </button>
@@ -833,7 +846,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 setNote('Clipboard হয়নি — নিচের prompt select করে copy করুন');
               }
             }}>
-              Copy only
+              Copy prompt
             </button>
             <a className="btn2 flex min-h-[52px] flex-1 items-center justify-center text-base"
               href={provider.url} target="_blank" rel="noreferrer">
@@ -855,6 +868,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               placeholder='{"style":"reel","lang":"bn","title":"২৫টা ফ্রি মডেল টেস্ট","words":[[0,"এটলাসে",1],[1,"২৫টা",1],[2,"ফ্রি",1],[3,"মডেল",1],[4,"টেস্ট",1],[5,"আছে",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"২৫টা ফ্রি","k":"x"},{"t":"মডেল টেস্ট","k":"b"}]}]}'
               aria-label="The AI's answer" />
           </label>
+          <button className="btn2 min-h-[52px] w-full text-base" onClick={async () => {
+            try {
+              const text = await navigator.clipboard.readText();
+              if (!text.trim()) { setNote('Clipboard khali — AI answer copy kore abar try korun'); return; }
+              setJsonText(text); setWarnings([]);
+              applyAiJson(text);
+            } catch { setNote('Clipboard pora jayni — answer ta paste korun'); }
+          }}>
+            Read answer from clipboard
+          </button>
           <button className="btn min-h-[56px] w-full text-base" disabled={!jsonText.trim()}
             onClick={() => applyAiJson(jsonText)}>
             Open in editor
@@ -863,58 +886,40 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         </section>
       )}
 
-      {step === 3 && (
-        <section className="card space-y-4 p-4 sm:p-6">
-          <h3 className="text-xl font-extrabold">Your reel</h3>
-          <p className="muted text-sm">Made in your browser. No watermark.</p>
-          {preview}
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Export quality">
-            <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>
-              Full HD 1080×1920
-            </button>
-            <button className={exportRes === '720' ? 'btn' : 'btn2'} onClick={() => setExportRes('720')}>
-              HD 720×1280
-            </button>
+      {(exportOpen && (rendering || renderDone)) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Making your video">
+          <div className="card w-full max-w-[420px] space-y-4 p-5 text-center">
+            <h3 className="text-xl font-extrabold">{rendering ? 'Making your video' : 'Your reel is ready'}</h3>
+            {rendering ? (
+              <>
+                <div className="h-3 overflow-hidden rounded bg-black/20" role="progressbar" aria-valuenow={renderPct} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full" style={{ width: renderPct + '%', background: accent }} />
+                </div>
+                <p className="text-sm">Making the video. Keep this tab open. {renderPct}%{renderEta > 0 ? ` · About ${renderEta} seconds left` : ''}</p>
+                <button className="btn2 w-full" onClick={() => {
+                  const v = videoRef.current, rec = recorderRef.current;
+                  if (!v || !rec) return;
+                  if (renderPaused) { rec.resume(); void v.play().catch(() => {}); setRenderPaused(false); }
+                  else { rec.pause(); v.pause(); setRenderPaused(true); }
+                }}>{renderPaused ? 'Resume' : 'Pause'}</button>
+              </>
+            ) : (
+              <>
+                {renderDone && <p className="text-sm">Done in {renderDone.sec} seconds. {(renderDone.size / 1048576).toFixed(1)} MB, {renderDone.res}. No watermark.</p>}
+                {download && (
+                  <a className="btn flex min-h-[48px] items-center justify-center" href={download.url} download={download.name}>
+                    Download {download.kind}
+                  </a>
+                )}
+                <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="Export quality">
+                  <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>Full HD 1080×1920</button>
+                  <button className={exportRes === '720' ? 'btn' : 'btn2'} onClick={() => setExportRes('720')}>HD 720×1280</button>
+                </div>
+                <button className="btn2 w-full" onClick={() => { setExportOpen(false); setRenderDone(null); }}>Change it again</button>
+              </>
+            )}
           </div>
-          <p className="muted text-sm">
-            {scenes.length}টি scene · {fmt(outputDuration)} · sound সহ
-            {silence && !keepWhole ? ` · silence cut ${fmt(silence.duration)} → ${fmt(silence.outputDuration)}` : ''}
-          </p>
-          {rendering ? (
-            <div className="space-y-2">
-              <div className="h-3 overflow-hidden rounded bg-black/20" role="progressbar" aria-valuenow={renderPct} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full" style={{ width: renderPct + '%', background: accent }} />
-              </div>
-              <p className="text-sm">Making the video. Keep this tab open. {renderPct}%{renderEta > 0 ? ` · About ${renderEta} seconds left` : ''}</p>
-              <button className="btn2 w-full" onClick={() => {
-                const v = videoRef.current, rec = recorderRef.current;
-                if (!v || !rec) return;
-                if (renderPaused) { rec.resume(); void v.play().catch(() => {}); setRenderPaused(false); }
-                else { rec.pause(); v.pause(); setRenderPaused(true); }
-              }}>{renderPaused ? 'Resume' : 'Pause'}</button>
-            </div>
-          ) : (
-            <button className="btn min-h-[56px] w-full text-base" disabled={!file} onClick={() => void makeMp4()}>
-              Make {exportKind}
-            </button>
-          )}
-          {renderDone && (
-            <div className="space-y-2 text-sm">
-              <p>Done in {renderDone.sec} seconds. {(renderDone.size / 1048576).toFixed(1)} MB, {renderDone.res}.</p>
-              {download && (
-                <a className="btn flex min-h-[48px] items-center justify-center" href={download.url} download={download.name}>
-                  Download {download.kind}
-                </a>
-              )}
-              {exportRes === '720' && (
-                <button className="btn2 w-full" onClick={() => setExportRes('1080')}>
-                  Make Full HD (1080×1920), takes longer
-                </button>
-              )}
-            </div>
-          )}
-          <button className="btn2 w-full" onClick={() => setStep(2)}>Change it again</button>
-        </section>
+        </div>
       )}
 
       {step === 2 && (
@@ -922,14 +927,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
          <div className="cm-edit-grid">
           <div className="card space-y-3 p-4 cm-preview-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xl font-extrabold">Make it yours</h3>
+              <button className="btn2" onClick={() => setStep(1)}>Back</button>
+              <h3 className="min-w-0 flex-1 truncate text-xl font-extrabold">{projectTitle || 'Make it yours'}</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
               {scenes.some((s) => s.hidden) && (
                 <button className="btn2" onClick={() => setScenes((prev) => prev.map((s) => ({ ...s, hidden: false })))}>
                   Bring back hidden
                 </button>
               )}
-              <button className="btn min-h-[48px] px-5 text-base" disabled={!file} onClick={() => setStep(3)}>
+              <button className="btn min-h-[48px] px-5 text-base" disabled={!file || rendering}
+                onClick={() => { setExportOpen(true); void makeMp4(); }}>
                 Make {exportKind}
               </button>
             </div>

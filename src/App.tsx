@@ -8,6 +8,8 @@ import CutMasterFlow from './cutmaster/CutMasterFlow';
  * Gold/Lime/Neon/Studio Premium. Extra style/card/UI nai.
  */
 export default function App() {
+  const [styleName, setStyleName] = useState('Reel Edit');
+  const [styleAccent, setStyleAccent] = useState('#E11D48');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem('atlas-editor-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   });
@@ -23,7 +25,7 @@ export default function App() {
       >
         <img src="/logo-icon.webp" width={36} height={36} alt="" className="rounded-lg" />
         <h1 className="text-[16px] font-bold leading-tight">ATLAS Video Editor</h1>
-        <span className="chip" style={{ marginLeft: 'auto' }}>Reel Edit · FREE</span>
+        <span className="chip" style={{ marginLeft: 'auto', borderColor: styleAccent, color: styleAccent }}>{styleName} · FREE</span>
         <button className="btn2" aria-label="Day night toggle" aria-pressed={theme === 'light'}
           onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
           {theme === 'dark' ? 'Day' : 'Night'}
@@ -33,6 +35,7 @@ export default function App() {
         <CutMasterFlow
           onAdd={() => {}}
           onVideo={() => {}}
+          onStyleChange={(name, accent) => { setStyleName(name); setStyleAccent(accent); }}
         />
       </main>
     </div>
