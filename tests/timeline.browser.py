@@ -30,6 +30,35 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Delete selected',exact=True).click();expect(page.locator('[data-clip-id]')).to_have_count(1);undo.click();expect(page.locator('[data-clip-id]')).to_have_count(2);undo.click();expect(page.locator('[data-clip-id]')).to_have_count(1)
  # Empty list reload; selection and history clear on project load.
  page.evaluate('ATLAS_EDITOR.loadProject({clips:[]})');expect(page.locator('[data-clip-id]')).to_have_count(0);expect(undo).to_be_disabled();page.wait_for_timeout(450);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR');expect(page.locator('[data-clip-id]')).to_have_count(0)
+ # Multi-select and group across tracks, then move atomically and reload.
+ page.evaluate('ATLAS_EDITOR.loadProject({clips:[{id:"gv",track:"video",title:"Grouped video",start:2,duration:3},{id:"ga",track:"audio",title:"Grouped audio",start:1,duration:3}]})')
+ expect(page.locator('[data-clip-id]')).to_have_count(2)
+ page.get_by_role('button',name='Multi select',exact=True).click()
+ page.locator('[data-clip-id="gv"]').click(position={'x':20,'y':18})
+ page.locator('[data-clip-id="ga"]').click(position={'x':20,'y':18})
+ page.get_by_role('button',name='Group (2)',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.every(c=>!!c.groupId)')
+ page.evaluate('ATLAS_EDITOR.timelineCommand({type:"moveClip",clipId:"gv",toFrame:120,snap:false})')
+ page.wait_for_function('ATLAS_EDITOR.getProject().clips[0].start===4 && ATLAS_EDITOR.getProject().clips[1].start===3')
+ undo.click();page.wait_for_function('ATLAS_EDITOR.getProject().clips[0].start===2')
+ page.get_by_role('button',name='Lock Audio',exact=True).click()
+ page.evaluate('ATLAS_EDITOR.timelineCommand({type:"moveClip",clipId:"gv",toFrame:120,snap:false})')
+ assert state()[0]['start']==2
+ undo.click()
+ page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
+ assert len({c['groupId'] for c in state()})==1
+ page.locator('[data-clip-id="gv"]').click(position={'x':20,'y':18})
+ page.get_by_role('button',name='Ungroup',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getProject().clips.every(c=>!c.groupId)')
+ print('PASS cross-track group move, lock, undo, reload and ungroup')
+ page.get_by_role('button',name='Multi select',exact=True).click()
+ # The active selection is preselected. Select the other clip.
+ page.locator('[data-clip-id="ga"]').click(position={'x':20,'y':18})
+ page.get_by_role('button',name='Nest (2)',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===1 && ATLAS_EDITOR.getTimeline().clips[0].compound.children.length===2')
+ page.get_by_role('button',name='Unnest',exact=True).click()
+ page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===2')
+ print('PASS compound creation UI and unnest')
  assert not errors,errors
  print('PASS desktop selection, split, undo/redo, drag, trim, duplicate/delete, project reset, empty reload')
  mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)

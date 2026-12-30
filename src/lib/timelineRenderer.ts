@@ -1,6 +1,7 @@
 import type {Clip,SubtitleStyle} from '../types';
 import type {CaptionCue} from '../auto/captions';
-import {frameAt,kindOf,sourceTime,rateOf,activeAt} from './composition';
+import type {TimelineTrack} from '../timeline/schema';
+import {frameAt,kindOf,sourceTime,rateOf,activeAt,compositionHasSource,trackChannels} from './composition';
 import {transformAt,audioLevel} from './clipVisuals';
 export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
 export function readCompositionView():CompositionView{
@@ -8,7 +9,8 @@ export function readCompositionView():CompositionView{
  try{const f=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}'),p=JSON.parse(localStorage.getItem('atlas-text-pos')||'null');
  return {...fallback,zoom:Number.isFinite(f.zoom)?Math.max(.5,Math.min(2.5,f.zoom)):1,pan:f.pan&&Number.isFinite(f.pan.x)&&Number.isFinite(f.pan.y)?f.pan:fallback.pan,captionPosition:p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:fallback.captionPosition,captionFont:localStorage.getItem('atlas-text-font')||fallback.captionFont}}catch{return fallback}
 }
-export interface Composition {view?:CompositionView;clips:Clip[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
+export interface Composition {view?:CompositionView;clips:Clip[];tracks?:TimelineTrack[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
+export interface HitRegion {clipId:string;kind:'media'|'text';x:number;y:number;width:number;height:number;rotation:number}
 type Element=HTMLMediaElement|HTMLImageElement;
 interface Entry{source:string;el:Element;gain?:GainNode}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
@@ -46,6 +48,14 @@ export class TimelineRenderer {
   private audio?:AudioContext;
   private destination?:MediaStreamAudioDestinationNode;
   private disposed=false;
+  private regions:HitRegion[]=[];
+  regionFor(id:string){return this.regions.find(r=>r.clipId===id)}
+  hitTest(x:number,y:number){
+    for(const r of [...this.regions].reverse()){
+      const a=-r.rotation*Math.PI/180,dx=x-r.x,dy=y-r.y,localX=dx*Math.cos(a)-dy*Math.sin(a),localY=dx*Math.sin(a)+dy*Math.cos(a);
+      if(Math.abs(localX)<=r.width/2&&Math.abs(localY)<=r.height/2)return r;
+    }
+  }
   constructor(private canvas:HTMLCanvasElement){}
   async enableAudio(){
     this.audio=new AudioContext();this.destination=this.audio.createMediaStreamDestination();
@@ -76,7 +86,7 @@ export class TimelineRenderer {
     clips.forEach(c=>this.entry(c));
   }
   async prepare(comp:Composition,signal:AbortSignal){
-    this.reconcile(comp.clips);
+    this.reconcile(comp.clips.filter(c=>compositionHasSource(c,comp.tracks)));
     const wait=(el:Element,ready:()=>boolean)=>new Promise<void>((resolve,reject)=>{
       const done=(error?:Error)=>{clearInterval(timer);clearTimeout(timeout);signal.removeEventListener('abort',abort);error?reject(error):resolve()};
       const abort=()=>done(new Error('Cancelled'));
@@ -84,20 +94,21 @@ export class TimelineRenderer {
       const timeout=setTimeout(()=>done(new Error('Media load or seek timed out')),12000);
       signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();else if(ready())done();
     });
-    await Promise.all(comp.clips.filter(c=>c.src).map(async c=>{
+    await Promise.all(comp.clips.filter(c=>c.src&&compositionHasSource(c,comp.tracks)).map(async c=>{
       const e=this.entry(c)!;await wait(e.el,()=>isMedia(e.el)?e.el.readyState>=2:e.el.complete&&!!e.el.naturalWidth);
       if(isMedia(e.el)){const el=e.el;if(sourceTime(c,c.start+c.duration)>el.duration+.05)throw new Error('Clip exceeds source duration: '+c.title);el.currentTime=Math.min(Math.max(0,el.duration-.001),sourceTime(c,c.start));await wait(el,()=>!el.seeking&&el.readyState>=2)}
     }));
   }
   render(comp:Composition,time:number,playing:boolean){
     const ctx=this.canvas.getContext('2d');if(!ctx||this.disposed)return;
-    const frame=frameAt(comp.clips,time);
+    this.regions=[];
+    const frame=frameAt(comp.clips,time,comp.tracks);
     const audible=new Set(frame.audible.map(c=>c.id));
     const wanted=new Set([...frame.visual,...frame.audible].map(c=>c.id));
     // A single project clock drives every media element. Seek only to correct
     // material drift while playing; while paused seek to the exact source position.
     for(const c of comp.clips){
-      const e=this.entry(c);if(!e||!isMedia(e.el))continue;
+      const e=this.entries.get(c.id)??(compositionHasSource(c,comp.tracks)?this.entry(c):undefined);if(!e||!isMedia(e.el))continue;
       const el=e.el,active=wanted.has(c.id);
       const rawBus=c.audioRole==='music'?comp.musicVolume:c.audioRole==='sfx'?comp.sfxVolume:undefined;
       const unit=(comp.musicVolume??20)>1||(comp.sfxVolume??60)>1?100:1;
@@ -122,12 +133,18 @@ export class TimelineRenderer {
     if(comp.layout==='left-square-right-panel'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.05,h*.1,w*.46,w*.46];text(ctx,'ATLAS',w*.735,h*.12,w*.035,'#ff8a50',w*.41);text(ctx,comp.subtitle.hero,w*.735,h*.17,w*.045,'#222',w*.41)}
     if(comp.layout==='cream-cards'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.06,h*.05,w*.88,h*.47]}
     if(comp.layout==='speaker-stock-split'){ctx.fillStyle='#14532d';ctx.fillRect(0,0,w,h*.46);rect=[0,h*.46,w,h*.54]}
-    for(const c of frame.visual){const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))drawClip(ctx,el,c,time,rect[0],comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rect[2],comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],(comp.view?.zoom??1)*beatScale,comp.view?.pan)}
+    for(const c of frame.visual){
+      const el=this.entry(c)?.el;
+      if(!el||!(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))continue;
+      const [x,,rw]=rect,y=comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rh=comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],t=transformAt(c,time);
+      drawClip(ctx,el,c,time,x,y,rw,rh,(comp.view?.zoom??1)*beatScale,comp.view?.pan);
+      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'media',x:x+rw/2+t.x*rw/100,y:y+rh/2+t.y*rh/100,width:rw*t.scale/100,height:rh*t.scale/100,rotation:t.rotation});
+    }
     const s=comp.subtitle;
     if(comp.layout==='closing-lower-third'&&frame.visual.length){ctx.fillStyle='#fff';ctx.fillRect(0,h*.66,w,h*.1);text(ctx,s.hero||'ATLAS',w/2,h*.71,w*.045,'#222',w*.9)}
 
     const primary=frame.visual[frame.visual.length-1];
-    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&(c.mediaKey===comp.cueSource||c.src===comp.cueSource)):undefined;
+    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&trackChannels(c,comp.tracks).visual&&(c.mediaKey===comp.cueSource||c.mediaId===comp.cueSource||c.captionSourceId===comp.cueSource||c.src===comp.cueSource)):undefined;
     const cueTime=comp.cueSource?(source?sourceTime(source,time):-1):time;
     const cue=comp.cues?.find(c=>cueTime>=c.start&&cueTime<c.end);
     // Source-timed auto captions follow a moved/trimmed/split source.
@@ -153,14 +170,21 @@ export class TimelineRenderer {
     }
     overlays.forEach((c,i)=>{
       const y=h*(c.textPosition==='center'?.5:c.textPosition==='lower-third'?.67:.82)-i*size*1.2;
-      ctx.save();const px=(c.textSize??64)*scale;ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
+      const t=transformAt(c,time),px=(c.textSize??64)*scale,lines=(c.text||'').split(/\r?\n/);
+      const baseX=w/2,baseY=y;
+      ctx.save();ctx.translate(baseX+t.x*w/100,baseY+t.y*h/100);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale/100,t.scale/100);ctx.translate(-baseX,-baseY);ctx.globalAlpha=t.opacity/100;
+      ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
+      const width=Math.min(w*.9,Math.max(px,...lines.map(line=>ctx.measureText(line).width)));
       if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
-      if(c.text){const lines=c.text.split(/\r?\n/);lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9))}ctx.restore();
-      if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9)
+      if(c.text)lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9));
+      if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9);
+      ctx.restore();
+      const localY=-(lines.length-1)*px*.575+(c.hero?size*.5:0),a=t.rotation*Math.PI/180;
+      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100-localY*t.scale/100*Math.sin(a),y:baseY+t.y*h/100+localY*t.scale/100*Math.cos(a),width:Math.max(width,c.hero?w*.8:0)*t.scale/100,height:(lines.length*px*1.15+(c.hero?size:0))*t.scale/100,rotation:t.rotation});
     });
   }
   issue(comp:Composition,time:number){
-    for(const c of comp.clips){if(!c.src&&c.mediaKey)return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
+    for(const c of comp.clips){if(!compositionHasSource(c,comp.tracks))continue;if(!c.src&&(c.mediaKey||c.mediaId))return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
       const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.error:el.complete&&!el.naturalWidth))return `Cannot decode ${c.title}`;
     }return '';
   }

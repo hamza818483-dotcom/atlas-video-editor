@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {TimelineRenderer,type Composition} from '../lib/timelineRenderer';
-import {timelineEnd,kindOf} from '../lib/composition';
+import {timelineEnd,kindOf,compositionHasSource} from '../lib/composition';
 
 const mimeFor=(format:string)=>{
   const candidates=format==='MP4'?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4']:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -13,11 +13,12 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
   const canvasRef=useRef<HTMLCanvasElement>(null),abortRef=useRef<AbortController|null>(null),resultRef=useRef(''),mounted=useRef(true);
   const width=ratio==='16:9'?Math.round(resolution*16/9/2)*2:resolution;
   const height=ratio==='9:16'?Math.round(resolution*16/9/2)*2:resolution;
-  const duration=timelineEnd(composition.clips),mime=mimeFor(format);
-  const missing=composition.clips.filter(c=>c.mediaKey&&!c.src);
-  const hasContent=composition.clips.some(c=>c.src||c.text||c.hero);
+  const duration=Math.max(composition.duration,timelineEnd(composition.clips)),mime=mimeFor(format);
+  const enabled=composition.clips.filter(c=>compositionHasSource(c,composition.tracks));
+  const missing=enabled.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
+  const hasContent=enabled.some(c=>c.src||c.text||c.hero);
   // Unsupported placeholder effect tokens cannot silently become a claimed effect render.
-  const placeholders=composition.clips.filter(c=>!c.src&&!c.mediaKey&&!c.text&&!c.hero);
+  const placeholders=enabled.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;abortRef.current?.abort();if(resultRef.current)URL.revokeObjectURL(resultRef.current)}},[]);
   const exportTimeline=async()=>{
     const canvas=canvasRef.current;if(!canvas||busy||!mime||missing.length||!hasContent||duration<=0)return;
@@ -26,11 +27,12 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
     const renderer=new TimelineRenderer(canvas);let stream:MediaStream|undefined;let recorder:MediaRecorder|undefined;let raf=0;
     try{
       // Start AudioContext from the user's export gesture, before asynchronous preparation.
-      const audio=await renderer.enableAudio();await renderer.prepare(snapshot,signal);
+      const needsAudio=snapshot.clips.some(c=>!!c.src&&compositionHasSource(c,snapshot.tracks)&&kindOf(c)!=='image'&&c.track!=='text');
+      const audio=needsAudio?await renderer.enableAudio():undefined;await renderer.prepare(snapshot,signal);
       if(signal.aborted)throw new Error('Cancelled');
       await document.fonts?.ready;renderer.render(snapshot,0,false);
       const capture=canvas.captureStream(fps);
-      stream=new MediaStream([...capture.getVideoTracks(),...audio.getAudioTracks()]);
+      stream=new MediaStream([...capture.getVideoTracks(),...(audio?.getAudioTracks()??[])]);
       recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(Math.max(1_000_000,Math.min(24_000_000,(resolution===1080?12_000_000:6_000_000)*Math.pow(2,(17-quality)/6)))),audioBitsPerSecond:128000});
       const chunks:Blob[]=[];
       const blob=await new Promise<Blob>((resolve,reject)=>{

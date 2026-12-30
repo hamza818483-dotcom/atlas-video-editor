@@ -1,9 +1,11 @@
+import {TransformGraph} from './TransformGraph';
 import type { Clip,ClipTransform } from '../types';
 import {transformAt,writeKeyframe,DEFAULT_TRANSFORM} from '../lib/clipVisuals';
 import {sourceTime,kindOf} from '../lib/composition';
 
 export interface InspectorProps {
   selected: Clip | null;
+  locked?:boolean;
   time:number;
   onSeek:(time:number)=>void;
   onDelete: () => void;
@@ -97,7 +99,7 @@ function FineControl({
   );
 }
 
-export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate, onUpdate,missingMedia,onRelink }: InspectorProps) {
+export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate, onUpdate,missingMedia,onRelink,locked=false }: InspectorProps) {
   if (!selected) {
     return (
       <aside className="flex min-h-[180px] w-full flex-col bg-panel text-ink-primary">
@@ -130,7 +132,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
     );
   }
 
-  const visual=!!(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio';
+  const visual=!selected.compound&&(selected.track==='text'||!!(selected.src||selected.mediaKey||selected.mediaId)&&kindOf(selected)!=='audio');
   const point=Math.max(selected.start,Math.min(time,selected.start+selected.duration));
   const transform=transformAt(selected,point);
   const keyAt=sourceTime(selected,point);
@@ -145,9 +147,10 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
 
   return (
     <aside className="flex w-full min-w-0 flex-col bg-panel text-ink-primary">
-      <Header subtitle={`${selected.track} clip`} />
+      <Header subtitle={selected.compound?'Compound clip':`${selected.track} clip`} />
 
       <div className="space-y-3 px-3 py-3">
+        {selected.compound&&<p className="rounded border border-border-subtle p-2 text-xs">{selected.compound.children.length} nested clips. Edit individually with Unnest on the timeline.</p>}
         {missingMedia&&<label className="block rounded border border-amber-500 p-2 text-xs">Media missing — relink original file<input aria-label="Relink media" type="file" className="mt-2 w-full" accept={selected.mediaKind==='image'?'image/*':selected.mediaKind==='audio'?'audio/*':'video/*'} onChange={e=>{const f=e.target.files?.[0];if(f)onRelink?.(f);e.target.value=''}}/></label>}
 
         <section>
@@ -196,7 +199,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           <PropertyRow label="Audio bus"><select aria-label="Audio bus" className="field" value={selected.audioRole??''} onChange={e=>onUpdate?.({audioRole:e.target.value as Clip['audioRole']||undefined})}><option value="">Original</option><option value="music">Music</option><option value="sfx">SFX</option></select></PropertyRow>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.muted} onChange={e=>onUpdate?.({muted:e.target.checked})}/>Mute clip</label>
         </section>}
-        {selected.track==='text'&&<section className="space-y-2 border-t border-border-subtle pt-3">
+        {selected.track==='text'&&!selected.compound&&<section className="space-y-2 border-t border-border-subtle pt-3">
           <label className="label block">Text<textarea aria-label="Edit clip text" className="field" rows={3} value={selected.text??''} onChange={e=>onUpdate?.({text:e.target.value,title:e.target.value||'Text'})}/></label>
           <PropertyRow label="Text size"><input className="field" aria-label="Text clip size" type="number" min={12} max={160} value={selected.textSize??64} onChange={e=>onUpdate?.({textSize:Math.max(12,Math.min(160,+e.target.value))})}/></PropertyRow>
           <PropertyRow label="Font"><select className="field" aria-label="Text clip font" value={selected.textFont??'Hind Siliguri'} onChange={e=>onUpdate?.({textFont:e.target.value as Clip['textFont']})}><option>Hind Siliguri</option><option>Inter</option></select></PropertyRow>
@@ -216,6 +219,7 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           </div>
           <p className="text-xs muted">Adjust transform at the playhead to animate between keyframes.</p>
           {selected.keyframes?.filter(k=>k.at>=sourceTime(selected,selected.start)-.002&&k.at<=sourceTime(selected,selected.start+selected.duration)+.002).map(k=><div key={k.at} className="flex items-center gap-2"><button className="btn2 flex-1" onClick={()=>onSeek(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}>Go to {seconds(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}</button><button className="atlas-ghost" aria-label={'Remove keyframe '+k.at} onClick={()=>onUpdate?.({keyframes:selected.keyframes?.filter(v=>v.at!==k.at)})}>×</button></div>)}
+          {onUpdate&&<TransformGraph clip={selected} time={time} locked={locked} onUpdate={onUpdate} onSeek={onSeek}/>}
           {!!selected.effects?.length&&<div className="space-y-2"><h3 className="label">Applied effects</h3>{selected.effects.map(effect=><div className="flex justify-between items-center" key={effect.id}><span className="text-xs">{effect.id} · {effect.value}</span><button type="button" className="atlas-ghost text-xs" aria-label={'Remove '+effect.id} onClick={()=>onUpdate?.({effects:selected.effects?.filter(v=>v.id!==effect.id)})}>Remove</button></div>)}</div>}
         </section>}
 

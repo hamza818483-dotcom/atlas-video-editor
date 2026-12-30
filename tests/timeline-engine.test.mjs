@@ -91,3 +91,74 @@ test('rate-aware split preserves source timing', () => {
   s=cmd(s,{type:'splitClip',clipId:'r',atFrame:60,newClipId:'r2'});
   assert.equal(s.clips[0].sourceOutFrame,s.clips[1].sourceInFrame);assert.equal(s.clips[0].sourceOutFrame,150);
 });
+
+test('track mute hide and solo are shared by preview and export and undoable', async()=>{
+  const {frameAt}=await import('../src/lib/composition.ts');
+  let s=migrateTimeline([{id:'v',track:'video',title:'V',start:0,duration:3,src:'v.webm'},{id:'a',track:'audio',title:'A',start:0,duration:3,src:'a.wav'},{id:'t',track:'text',title:'T',text:'hello',start:0,duration:3}]);
+  const ids=key=>frameAt(s.clips,1,s.tracks)[key].map(c=>c.id);
+  assert.deepEqual(ids('visual'),['v']);assert.deepEqual(ids('audible'),['v','a']);assert.deepEqual(ids('text'),['t']);
+  s=cmd(s,{type:'updateTrack',trackId:'track-video-1',patch:{muted:true}});
+  assert.deepEqual(ids('visual'),['v']);assert.deepEqual(ids('audible'),['a']);
+  s=cmd(s,{type:'updateTrack',trackId:'track-video-1',patch:{muted:false,hidden:true}});
+  assert.deepEqual(ids('visual'),[]);assert.deepEqual(ids('audible'),['v','a']);
+  s=cmd(s,{type:'updateTrack',trackId:'track-text-1',patch:{solo:true}});
+  assert.deepEqual(ids('audible'),[]);assert.deepEqual(ids('text'),['t']);
+  const restored=migrateTimeline(JSON.parse(JSON.stringify(s)));assert.equal(restored.tracks.find(t=>t.kind==='text').solo,true);
+  let h=createTimelineHistory(s);h=timelineHistoryReducer(h,{type:'command',command:{type:'updateTrack',trackId:'track-text-1',patch:{solo:false}}});h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.tracks.find(t=>t.kind==='text').solo,true);
+});
+test('legacy copy and silence cuts update frame ranges instead of copying stale frame fields',()=>{
+  const s=migrateTimeline([{id:'a',track:'video',title:'A',start:0,duration:8,sourceDuration:8,sourceOffset:0,mediaKey:'asset'}]);
+  const c=s.clips[0];const next=cmd(s,{type:'replaceClips',clips:[{...c,duration:2},{...c,id:'b',start:2,duration:2,sourceOffset:4}]});
+  assert.deepEqual(next.clips.map(v=>[v.startFrame,v.durationFrames,v.sourceInFrame]),[[0,60,0],[60,60,120]]);
+});
+
+test('grouped clips move together across tracks, respect locks, delete and undo atomically',()=>{
+ let s=migrateTimeline([{id:'a',title:'Video',track:'video',start:2,duration:4},{id:'b',title:'Audio',track:'audio',start:1,duration:4}]);
+ s=cmd(s,{type:'groupClips',clipIds:['a','b'],groupId:'g'});
+ assert.deepEqual(s.clips.map(c=>c.groupId),['g','g']);
+ s=cmd(s,{type:'moveClip',clipId:'a',toFrame:0,snap:false});
+ assert.deepEqual(s.clips.map(c=>c.startFrame),[30,0]);
+ const locked=cmd(s,{type:'updateTrack',trackId:'track-audio-1',patch:{locked:true}});
+ assert.equal(cmd(locked,{type:'moveClip',clipId:'a',toFrame:120}),locked);
+ assert.equal(cmd(locked,{type:'deleteClip',clipId:'a'}),locked);
+ assert.equal(cmd(s,{type:'rippleDelete',clipId:'a'}),s);
+ let h=createTimelineHistory(s);h=timelineHistoryReducer(h,{type:'command',command:{type:'deleteClip',clipId:'a'}});
+ assert.equal(h.present.clips.length,0);h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.clips.length,2);
+ const ungrouped=cmd(h.present,{type:'ungroupClips',clipId:'b'});
+ assert.deepEqual(ungrouped.clips.map(c=>c.groupId),[undefined,undefined]);
+});
+
+test('nested clips keep source ranges, render leaves after moving and trimming, and unnest undoably',async()=>{
+ const {flattenCompoundClips,stripBlobUrls}=await import('../src/timeline/compound.ts');
+ let s=migrateTimeline([{id:'video',title:'V',track:'video',start:2,duration:4,sourceOffset:1,sourceDuration:8,src:'blob:test',mediaKey:'v'},{id:'audio',title:'A',track:'audio',start:3,duration:2,src:'a.wav'}]);
+ s=cmd(s,{type:'nestClips',clipIds:['video','audio'],clipId:'nest',title:'Nested'});
+ assert.equal(s.clips.length,1);assert.equal(s.clips[0].compound.children.length,2);
+ let flat=flattenCompoundClips(s.clips,s.fps);
+ assert.deepEqual(flat.map(c=>[c.start,c.duration,c.sourceOffset]),[[2,4,1],[3,2,0]]);
+ s=cmd(s,{type:'moveClip',clipId:'nest',toFrame:120,snap:false});
+ s=cmd(s,{type:'trimClip',clipId:'nest',edge:'start',toFrame:150,snap:false});
+ flat=flattenCompoundClips(s.clips,s.fps);
+ assert.deepEqual(flat.map(c=>[c.start,c.duration,c.sourceOffset]),[[5,3,2],[5,2,0]]);
+ const saved=migrateTimeline(JSON.parse(JSON.stringify({...s,clips:stripBlobUrls(s.clips)})));
+ assert.equal(saved.clips[0].compound.children[0].src,undefined);
+ assert.equal(saved.clips[0].compound.children[0].mediaKey,'v');
+ let h=createTimelineHistory(s);h=timelineHistoryReducer(h,{type:'command',command:{type:'unnestClip',clipId:'nest'}});
+ assert.deepEqual(h.present.clips.map(c=>[c.start,c.duration,c.sourceOffset]),flat.map(c=>[c.start,c.duration,c.sourceOffset]));
+ h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.clips[0].compound.children.length,2);
+});
+
+test('static text and image durations can extend while real video remains source bounded',()=>{
+ let s=migrateTimeline([{id:'t',track:'text',title:'Title',text:'abc',start:2,duration:2},{id:'image',track:'stock',mediaKind:'image',title:'Image',start:2,duration:2},{id:'v',track:'video',mediaKind:'video',title:'Video',start:2,duration:2,sourceDuration:2}]);
+ s=cmd(s,{type:'trimClip',clipId:'t',edge:'end',toFrame:180,snap:false});assert.equal(s.clips[0].duration,4);
+ s=cmd(s,{type:'trimClip',clipId:'image',edge:'start',toFrame:0,snap:false});assert.equal(s.clips[1].duration,4);
+ assert.equal(cmd(s,{type:'trimClip',clipId:'v',edge:'end',toFrame:180,snap:false}),s);
+});
+
+test('asynchronous media registration does not create an undo entry or discard media metadata',()=>{
+  let h=createTimelineHistory(migrateTimeline([]));
+  h=timelineHistoryReducer(h,{type:'command',command:{type:'addClip',clip:{id:'audio',track:'audio',title:'Imported',duration:1}}});
+  h=timelineHistoryReducer(h,{type:'command',command:{type:'registerMedia',media:{id:'asset',name:'Audio',mime:'audio/wav',size:10,lastModified:0}}});
+  assert.equal(h.past.length,1);
+  h=timelineHistoryReducer(h,{type:'undo'});assert.equal(h.present.clips.length,0);assert.equal(h.present.media[0].id,'asset');
+  h=timelineHistoryReducer(h,{type:'redo'});assert.equal(h.present.clips.length,1);assert.equal(h.present.media[0].id,'asset');
+});

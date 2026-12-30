@@ -340,13 +340,8 @@ export interface TransitionsPanelProps {
   initialDuration?: number;
 }
 
-const CATEGORIES: Array<'All' | TransitionCategory> = [
-  'All',
-  'Cut & Fade',
-  'Wipe & Slide',
-  'Zoom & Motion',
-  'Light & Glitch',
-];
+const RENDERED = new Set<TransitionName>(['hard-cut','fade','white-flash','blur-whip','punch-zoom','light-leak']);
+const CATEGORIES: Array<'All' | TransitionCategory> = ['All','Cut & Fade','Zoom & Motion','Light & Glitch'];
 
 const initialDurations = (): Record<TransitionName, number> =>
   Object.fromEntries(TRANSITIONS.map((t) => [t.id, t.defaultDuration])) as Record<
@@ -355,13 +350,14 @@ const initialDurations = (): Record<TransitionName, number> =>
   >;
 
 export default function TransitionsPanel({
+  clipSelected=false,
   transition,
   setTransition,
   onApply,
   initialDuration,
 }: TransitionsPanelProps) {
   const [internal, setInternal] = useState<TransitionName>(() =>
-    transition && isTransitionName(transition) ? transition : 'fade',
+    transition && isTransitionName(transition) && RENDERED.has(transition) ? transition : 'fade',
   );
   const [durations, setDurations] = useState<Record<TransitionName, number>>(() => {
     const base = initialDurations();
@@ -374,24 +370,27 @@ export default function TransitionsPanel({
   const [hovered, setHovered] = useState<TransitionName | null>(null);
 
   const selected: TransitionName =
-    transition && isTransitionName(transition) ? transition : internal;
+    transition && isTransitionName(transition) && RENDERED.has(transition) ? transition : internal;
   const selectedDef = getTransition(selected);
-  const selectedDuration = durations[selected];
+  const selectedDuration = initialDuration ?? durations[selected];
   const instant = selectedDef.maxDuration === 0;
 
   const visible = useMemo(
-    () => (filter === 'All' ? TRANSITIONS : TRANSITIONS.filter((t) => t.category === filter)),
+    () => TRANSITIONS.filter(t=>RENDERED.has(t.id)&&(filter==='All'||t.category===filter)),
     [filter],
   );
 
   const apply = (name: TransitionName, duration: number) => {
     setInternal(name);
-    setTransition?.(name);
+    if(!clipSelected)return;
+    setTransition?.(name,duration);
     onApply?.(name, duration);
   };
 
   const updateDuration = (value: number) => {
     setDurations((cur) => ({ ...cur, [selected]: value }));
+    if(!clipSelected)return;
+    setTransition?.(selected,value);
     onApply?.(selected, value);
   };
 
@@ -403,7 +402,7 @@ export default function TransitionsPanel({
         <div>
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Transitions</h2>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            Applied between clips. Hover a card to preview, click to apply.
+            {clipSelected ? 'Entrance effects rendered in preview and export.' : 'Select an unlocked media clip to apply an entrance effect.'}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:bg-orange-500/10 dark:text-orange-300">
@@ -455,6 +454,7 @@ export default function TransitionsPanel({
                 onMouseLeave={() => setHovered(null)}
                 onFocus={() => setHovered(option.id)}
                 onBlur={() => setHovered(null)}
+                disabled={!clipSelected}
                 aria-pressed={isSelected}
                 aria-label={`Apply ${option.name} transition`}
                 className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]"
@@ -525,13 +525,14 @@ export default function TransitionsPanel({
             max={selectedDef.maxDuration}
             step={0.05}
             value={selectedDuration}
-            disabled={instant}
+            disabled={instant||!clipSelected}
             onChange={(e) => updateDuration(Number(e.target.value))}
             aria-label={`${selectedDef.name} duration in seconds`}
             className="min-w-0 flex-1 cursor-pointer accent-[#FF8A50] disabled:cursor-not-allowed disabled:opacity-40"
           />
           <button
             type="button"
+            disabled={!clipSelected}
             onClick={() => apply(selected, selectedDuration)}
             className="shrink-0 rounded-lg bg-[#FF8A50] px-3.5 py-1.5 text-xs font-bold text-[#20140D] transition hover:bg-[#ff9d6b] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]"
           >

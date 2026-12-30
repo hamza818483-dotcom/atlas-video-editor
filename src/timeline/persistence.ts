@@ -1,3 +1,4 @@
+import {stripBlobUrls} from './compound.ts';
 import { migrateTimeline, type TimelineMedia, type TimelineState } from './schema.ts';
 
 const DB_NAME = 'atlas-video-editor-timeline';
@@ -36,7 +37,7 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 function serializable(state: TimelineState): TimelineState {
-  return { ...state, clips: state.clips.map(c => c.src?.startsWith('blob:') ? { ...c, src: undefined } : c) };
+  return { ...state, clips: stripBlobUrls(state.clips) as TimelineState['clips'] };
 }
 
 export interface StoredTimeline { id: string; state: TimelineState; updatedAt: number }

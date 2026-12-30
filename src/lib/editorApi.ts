@@ -5,7 +5,7 @@ export const EDITOR_API_VERSION='1.0.0';
 const finite=(v:unknown,fallback:number)=>Number.isFinite(Number(v))?Number(v):fallback;
 const tracks:TrackKind[]=['video','audio','text','stock','graphic','effect','adjustment'];
 let seq=1000; export const newClipId=()=>'c'+(++seq)+Date.now().toString(36);
-export function normalizeClip(raw:any,fallbackStart=0):Clip{
+export function normalizeClip(raw:any,fallbackStart=0,depth=0):Clip{
  const track=tracks.includes(raw?.track)?raw.track:'stock';
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
   start:Math.max(0,finite(raw?.start??fallbackStart,0)),duration:Math.max(.001,finite(raw?.duration??4,4)),
@@ -19,7 +19,8 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
   ...(['music','sfx'].includes(raw?.audioRole)?{audioRole:raw.audioRole}:{}),
   ...(raw?.src?{src:String(raw.src)}:{}),
   ...(['video','audio','image'].includes(raw?.mediaKind)?{mediaKind:raw.mediaKind}:{}),
-   ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),...(typeof raw?.trackId==='string'?{trackId:raw.trackId}:{}),...(Number.isInteger(raw?.startFrame)?{startFrame:raw.startFrame}:{}),...(Number.isInteger(raw?.durationFrames)?{durationFrames:raw.durationFrames}:{}),...(Number.isInteger(raw?.sourceInFrame)?{sourceInFrame:raw.sourceInFrame}:{}),...(Number.isInteger(raw?.sourceOutFrame)?{sourceOutFrame:raw.sourceOutFrame}:{}),...(Number.isInteger(raw?.sourceDurationFrames)?{sourceDurationFrames:raw.sourceDurationFrames}:{}),...(typeof raw?.mediaId==='string'?{mediaId:raw.mediaId}:{}),...(typeof raw?.groupId==='string'?{groupId:raw.groupId}:{}),
+  ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),...(typeof raw?.trackId==='string'?{trackId:raw.trackId}:{}),...(Number.isInteger(raw?.startFrame)?{startFrame:raw.startFrame}:{}),...(Number.isInteger(raw?.durationFrames)?{durationFrames:raw.durationFrames}:{}),...(Number.isInteger(raw?.sourceInFrame)?{sourceInFrame:raw.sourceInFrame}:{}),...(Number.isInteger(raw?.sourceOutFrame)?{sourceOutFrame:raw.sourceOutFrame}:{}),...(Number.isInteger(raw?.sourceDurationFrames)?{sourceDurationFrames:raw.sourceDurationFrames}:{}),...(typeof raw?.mediaId==='string'?{mediaId:raw.mediaId}:{}),...(typeof raw?.captionSourceId==='string'?{captionSourceId:raw.captionSourceId}:{}),...(typeof raw?.groupId==='string'?{groupId:raw.groupId}:{}),
+  ...(depth<8&&Array.isArray(raw?.compound?.children)?{compound:{children:raw.compound.children.map((c:any)=>normalizeClip(c,0,depth+1))}}:{}),
   ...(raw?.sourceOffset!==undefined?{sourceOffset:Math.max(0,finite(raw.sourceOffset,0))}:{}),
   ...(raw?.sourceDuration!==undefined?{sourceDuration:Math.max(0,finite(raw.sourceDuration,0))}:{}),
   ...(raw?.rate!==undefined?{rate:Math.max(.25,Math.min(4,finite(raw.rate,1)))}:{}),
@@ -35,9 +36,8 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
 export function normalizeProject(raw:any,current:Project):Project{
  if(!raw||typeof raw!=='object')throw new Error('Project JSON object lagbe');
  const sub={...current.subtitle,...(raw.subtitle||{})} as SubtitleStyle;
- const timeline=migrateTimeline(raw.timeline??(Array.isArray(raw.clips)?{...(current.timeline??{}),clips:raw.clips.map((c:any)=>normalizeClip(c))}:current.timeline??current.clips));
- return {schemaVersion:2,timeline,name:String(raw.name||current.name),
-  clips:timeline.clips,
+ const timeline=migrateTimeline(raw.timeline ? {...raw.timeline,clips:(Array.isArray(raw.timeline.clips)?raw.timeline.clips:[]).map((c:any)=>normalizeClip(c))} : Array.isArray(raw.clips)?{...(current.timeline??{}),clips:raw.clips.map((c:any)=>normalizeClip(c))}:current.timeline??current.clips);
+ return {schemaVersion:2,timeline,name:String(raw.name||current.name),clips:timeline.clips,
   subtitle:{small:String(sub.small||''),hero:String(sub.hero||''),heroColor:String(sub.heroColor||'#F05623'),
    gradient:!!sub.gradient,scrimOpacity:Math.min(.85,Math.max(0,Number(sub.scrimOpacity??.42))),
    size:Number(sub.size||1),entrance:String(sub.entrance||'fade-blur-drift'),sfx:sub.sfx!==false},

@@ -109,7 +109,7 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
-function getNoise(audio: AudioContext): AudioBuffer {
+function getNoise(audio: BaseAudioContext): AudioBuffer {
   if (!noiseBuffer || noiseBuffer.sampleRate !== audio.sampleRate) {
     const len = Math.max(1, Math.floor(audio.sampleRate));
     noiseBuffer = audio.createBuffer(1, len, audio.sampleRate);
@@ -123,7 +123,7 @@ function getNoise(audio: AudioContext): AudioBuffer {
   return noiseBuffer;
 }
 
-interface Voice { audio: AudioContext; out: GainNode }
+interface Voice { audio: BaseAudioContext; out: GainNode }
 
 function tone(
   v: Voice,
@@ -295,11 +295,31 @@ export function playSfxPreview(name: SfxName, volume: number = DEFAULT_SFX_VOLUM
   return true;
 }
 
+/** Render the same original synthesized sound as a real persistent WAV asset. */
+export async function renderSfxFile(name:SfxName):Promise<File>{
+  const item=SFX_LIBRARY.find(s=>s.name===name);
+  if(!item)throw new Error('Unknown sound effect');
+  if(typeof OfflineAudioContext==='undefined')throw new Error('Offline Web Audio is unavailable');
+  const rate=44100,frames=Math.ceil((item.duration+.04)*rate);
+  const audio=new OfflineAudioContext(1,frames,rate),out=audio.createGain();
+  out.gain.value=.8;out.connect(audio.destination);
+  synth(name,{audio,out},.01,item.duration);
+  const rendered=await audio.startRendering(),samples=rendered.getChannelData(0);
+  const buffer=new ArrayBuffer(44+samples.length*2),view=new DataView(buffer);
+  const tag=(offset:number,value:string)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i))};
+  tag(0,'RIFF');view.setUint32(4,36+samples.length*2,true);tag(8,'WAVE');tag(12,'fmt ');
+  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+  view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+  tag(36,'data');view.setUint32(40,samples.length*2,true);
+  for(let i=0;i<samples.length;i++){const v=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+  return new File([buffer],name+'.wav',{type:'audio/wav'});
+}
+
 /* ---------------------------------------------------------------- component */
 
 export interface SfxLibraryProps {
   /** Add the effect at the playhead. atTime is seconds on the timeline. */
-  onAdd?: (name: SfxName, atTime: number) => void;
+  onAdd?: (name: SfxName, atTime: number) => void | Promise<void>;
   /** Current playhead position in seconds (default 0). */
   playheadTime?: number;
   /** Controlled volume percent 0-100. Uncontrolled default is 70. */
@@ -337,6 +357,7 @@ export function SfxLibrary({
     Math.min(100, Math.max(0, controlledVolume ?? defaultVolume)),
   );
   const [playing, setPlaying] = useState<SfxName | null>(null);
+  const [adding,setAdding]=useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -363,14 +384,14 @@ export function SfxLibrary({
     timerRef.current = window.setTimeout(() => setPlaying(null), item.duration * 1000 + 60);
   };
 
-  const add = (item: SfxLibraryItem) => {
+  const add = async (item: SfxLibraryItem) => {
     const atTime = Math.max(0, Number.isFinite(playheadTime) ? playheadTime : 0);
-    if (onAdd) {
-      onAdd(item.name, atTime);
-      setStatus(`Added ${item.label} at playhead ${formatTime(atTime)}.`);
-    } else {
-      setStatus(`${item.label} ready at ${formatTime(atTime)} — wire onAdd(name, atTime) to place it.`);
-    }
+    if(!onAdd||adding)return;
+    setAdding(true);
+    try{await onAdd(item.name,atTime);setStatus(`Added ${item.label} at playhead ${formatTime(atTime)}.`)}
+    catch(error){setStatus(error instanceof Error?error.message:String(error))}
+    finally{setAdding(false)}
+
   };
 
   return (
@@ -436,7 +457,8 @@ export function SfxLibrary({
               </button>
               <button
                 type="button"
-                onClick={() => add(item)}
+                disabled={!onAdd||adding}
+                onClick={() => void add(item)}
                 aria-label={`Add ${item.label} at playhead ${formatTime(playheadTime)}`}
                 className="min-h-[36px] flex-1 rounded-full bg-[#FF8A50] px-2 text-[11px] font-extrabold text-[#20140D]"
               >

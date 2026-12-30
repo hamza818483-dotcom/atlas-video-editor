@@ -12,3 +12,43 @@ This change reconnects the existing editor UI to real imported media. It also re
 ## Checks
 
 Run `npm run build`, `node --test tests/*.test.mjs`, and Python Playwright tests `tests/timeline.browser.py`, `tests/workspace.browser.py`, `tests/composition.browser.py` (CHROMIUM_PATH optional; last test also requires ffmpeg/ffprobe). The composition test generates its own colored video and test tone, verifies timeline source mapping and recovery, downloads actual muxed output and decodes it to verify color and audio.
+
+## Integrated frame-based timeline (schema v2)
+
+The editor merges the previous timeline branch with the more recent main renderer and inspector. Existing seconds-based clip API calls remain supported; timeline commands use integer frames (default 30 fps). The seconds-based bridge re-derives frame fields when legacy clients copy or cut clips. Undo/redo retains the current playhead/zoom. Media is still stored locally in the existing asset database; the timeline project's frame data is also checkpointed in IndexedDB.
+
+Track controls: L = lock edits, M = mute audio, H = hide visual/text, S = solo. Multiple solo tracks can be active. Hide does not mute audio; mute does not hide video. The shared composition evaluator honors the flags in preview and export, including on children of compounds.
+
+Choose **Multi select**, click clips, then **Group** or **Nest**. Groups move together horizontally and delete together (all members must be unlocked); individual trims and splits remain available. Ungroup before ripple deletion if its affected range includes a group. Compound clips contain child tracks and relative clip positions; moving/trimming/splitting the parent changes the visible window non-destructively. **Unnest** expands the visible child intervals back to timeline rows, and can itself be undone. Child clips and media references persist on reload. Compound editing currently uses unnest/re-nest, not a dedicated nested-sequence editor. Compound parents are 1x speed, and track flags affect their descendants. Nesting can change layer ordering relative to unrelated overlapping clips; use Undo if the composition differs. Container transforms, time remapping, effects and independent track layouts are not implemented on compound parents.
+
+Run `npm test` (Node 22+) and `npm run build`. CI also runs real generated-media export and responsive desktop/mobile browser tests. No change to MP4 hardware availability or MediaRecorder realtime timing guarantees.
+
+## Preview selection increment
+
+In the real composition canvas, click a rendered media or timeline text clip to select its timeline item. The selection box comes from the same canvas drawing coordinates used for export. The selected clip toolbar keeps three drag controls separate even when the selected text is very short: Move (drag in two dimensions), Resize (drag horizontally), and Rotate (drag horizontally). A pointer gesture draws a transient preview and commits one undoable edit at release (cancel restores the previous state). Text clips also support the Edit text action in the selected clip toolbar and existing Inspector font/size/colour controls. Text transforms render in preview and export through the shared compositor. Nested child selection resolves to its parent; unnest to edit individual children. Selection is geometric, not alpha/pixel-perfect, and media hit boxes approximate the layout bounds (not mask contours). Global auto-caption overlays and legacy placeholder graphics are separate paths and are not covered by this increment.
+
+### Integrated motion and source comparison
+
+Transform keyframes use source-time coordinates. Each key may specify an outgoing
+`easing` (linear, hold, ease-in, ease-out, ease-in-out, cubic-bezier) and an optional
+normalized four-number `bezier` tuple. Old projects default to linear. The inspector
+plots sampled value and speed curves and permits keyframe navigation, copy/paste,
+and five editable transform motion presets. The same evaluator is used for both
+canvas preview and export; this is not a separate CSS animation. The graph is
+not yet a draggable tangent-handle editor or an arbitrary-effect animation system.
+
+The raw/edited comparison follows the active video's source time and playback
+rate. The divider can be dragged or adjusted by arrow keys and its split is
+remembered locally. The raw view is deliberately muted to avoid doubling audio.
+
+The SFX library now generates original synthesized PCM WAV assets offline and
+inserts them at the captured playhead. They are stored like imported media,
+can be trimmed/moved/undone and included in audio export. The transition library
+exposes only the entrance effects supported by the shared renderer; remaining
+transition definitions are not enabled until their actual compositing support
+exists. The existing duration control now updates the selected clip.
+
+Run `npm test`, `npm run build`, then all browser scripts listed in
+`.github/workflows/batch-1a.yml`. The new motion/compare/SFX browser test checks
+persistent easing and history, seek during playback, split persistence and an
+actual decoded non-silent audio stream from the exported video.

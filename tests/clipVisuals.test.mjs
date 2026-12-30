@@ -30,3 +30,17 @@ test('split does not replay the first clip entrance transition',()=>{
  const [left,right]=splitClips([c],4,'v',()=> 'right');
  assert.equal(left.transitionIn.id,'fade');assert.equal(right.transitionIn,undefined);
 });
+test('hold and curved interpolation survive normalization and split',()=>{
+ const a={at:1,scale:100,easing:'hold'}, b={at:9,scale:200};
+ const c=normalizeClip({...base,keyframes:[a,b]});
+ assert.equal(transformAt(c,4).scale,100);assert.equal(transformAt(c,6).scale,200);
+ const eased=normalizeClip({...base,keyframes:[{...a,easing:'ease-in'},b]});
+ assert(transformAt(eased,4).scale<150);
+ const fast=normalizeClip({...base,keyframes:[{...a,easing:'ease-out'},b]});
+ assert(transformAt(fast,4).scale>150);
+ const custom=normalizeClip({...base,keyframes:[{...a,easing:'cubic-bezier',bezier:[0,0,1,1]},b]});
+ assert(Math.abs(transformAt(custom,4).scale-150)<.001);
+ const right=splitClips([eased],4,'v',()=> 'right')[1];
+ assert.equal(transformAt(right,5).scale,transformAt(eased,5).scale);
+ assert.equal(writeKeyframe(eased,2,{scale:110})[0].easing,'ease-in');
+});

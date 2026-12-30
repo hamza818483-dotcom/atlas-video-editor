@@ -11,6 +11,7 @@ export interface TimelineTrack {
   locked: boolean;
   muted: boolean;
   hidden: boolean;
+  solo?: boolean;
 }
 
 export interface TimelineMarker {
@@ -81,15 +82,15 @@ function normalizeTrack(raw: unknown, index: number): TimelineTrack | null {
     id: string(raw.id, 'track-' + kind + '-' + (index + 1)),
     kind,
     name: string(raw.name, kind.charAt(0).toUpperCase() + kind.slice(1)),
-    locked: raw.locked === true, muted: raw.muted === true, hidden: raw.hidden === true,
+    locked: raw.locked === true, muted: raw.muted === true, hidden: raw.hidden === true, solo: raw.solo === true,
   };
 }
 
-export function normalizeTimelineClip(raw: unknown, fps: number, tracks: TimelineTrack[], previous?: TimelineClip): TimelineClip {
+export function normalizeTimelineClip(raw: unknown, fps: number, tracks: TimelineTrack[], previous?: TimelineClip, depth=0): TimelineClip {
   const r = isRecord(raw) ? raw : {};
   const track = KINDS.includes(r.track) ? r.track as TrackKind : previous?.track ?? 'stock';
   const fallbackTrack = tracks.find(t => t.kind === track)?.id ?? defaultTrackId(track);
-  const trackId = tracks.some(t => t.id === r.trackId) ? r.trackId as string : previous?.trackId ?? fallbackTrack;
+  const trackId = tracks.some(t => t.id === r.trackId && t.kind === track) ? r.trackId as string : tracks.some(t=>t.id===previous?.trackId&&t.kind===track)?previous!.trackId:fallbackTrack;
   const startChanged = previous && typeof r.start === 'number' && r.start !== previous.start && r.startFrame === previous.startFrame;
   const durationChanged = previous && typeof r.duration === 'number' && r.duration !== previous.duration && r.durationFrames === previous.durationFrames;
   const offsetChanged = previous && typeof r.sourceOffset === 'number' && r.sourceOffset !== previous.sourceOffset && r.sourceInFrame === previous.sourceInFrame;
@@ -102,10 +103,11 @@ export function normalizeTimelineClip(raw: unknown, fps: number, tracks: Timelin
   let sourceDurationFrames = Math.max(sourceOutFrame, integer(r.sourceDurationFrames, secondsToFrame(r.sourceDuration ?? previous?.sourceDuration ?? frameToSeconds(sourceOutFrame, fps), fps)));
   if (sourceOutFrame > sourceDurationFrames) { sourceOutFrame = sourceDurationFrames; durationFrames = Math.max(1, Math.floor((sourceOutFrame - sourceInFrame) / rate)); }
   return {
-    ...(r as Partial<Clip>),
+    ...(r as Partial<Clip>), renderTrackIds:undefined,
     id: string(r.id, 'clip-' + Math.random().toString(36).slice(2)),
     track, trackId, title: string(r.title, 'Clip'),
     startFrame, durationFrames, sourceInFrame, sourceOutFrame, sourceDurationFrames, rate,
+    ...(r.compound&&depth<8&&Array.isArray(r.compound.children)?{compound:{children:r.compound.children.map((child:unknown)=>normalizeTimelineClip(child,fps,tracks,undefined,depth+1))}}:{compound:undefined}),
     start: frameToSeconds(startFrame, fps), duration: frameToSeconds(durationFrames, fps),
     sourceOffset: frameToSeconds(sourceInFrame, fps), sourceDuration: frameToSeconds(sourceDurationFrames, fps),
     color: string(r.color, track === 'audio' ? '#3A4A66' : track === 'text' ? '#7A4E38' : track === 'video' ? '#3E4A5A' : track === 'graphic' ? '#5A4A3A' : '#3F5A4C'),
@@ -118,7 +120,8 @@ export function migrateTimeline(input: unknown): TimelineState {
   if (version > TIMELINE_SCHEMA_VERSION) throw new Error('Timeline schema is newer than this editor supports');
   const fps = clamp(integer(raw.fps, DEFAULT_FPS), 1, 240);
   const suppliedTracks = Array.isArray(raw.tracks) ? raw.tracks.map(normalizeTrack).filter((t): t is TimelineTrack => !!t) : [];
-  const tracks = suppliedTracks.length ? suppliedTracks : defaultTracks();
+  const tracks = [...new Map(suppliedTracks.map(t=>[t.id,t])).values()];
+  for(const defaultTrack of defaultTracks()) if(!tracks.some(t=>t.kind===defaultTrack.kind)) tracks.push(defaultTrack);
   const clips = (Array.isArray(raw.clips) ? raw.clips : []).map((c: unknown) => normalizeTimelineClip(c, fps, tracks));
   const markers = (Array.isArray(raw.markers) ? raw.markers : []).filter(isRecord).map((m: Record<string, any>, i: number) => ({
     id: string(m.id, 'marker-' + (i + 1)), frame: Math.max(0, integer(m.frame, 0)),

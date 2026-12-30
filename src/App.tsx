@@ -14,16 +14,17 @@ import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './c
 import type {Clip,ClipTransition,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl,newClipId} from './lib/editorApi';
 
-import {timelineEnd,rippleDelete,maxDuration,kindOf} from './lib/composition';
+import {timelineEnd,maxDuration,kindOf} from './lib/composition';
 import {createSfxFile} from './lib/sfxAsset';
 import {applySilenceCuts} from './lib/applySilenceCuts';
 import type {KeepSegment} from './auto/silence';
 import {loadVideoFile} from './lib/mediaStore';
 import {cleanupOldCaches,clearAllStorage,storageUsageMB} from './lib/storageCleanup';
-import {makeAsset,probeMedia,storeAsset,restoreAsset,type MediaAsset} from './lib/mediaAssets';
+import {makeAsset,probeMedia,storeAsset,restoreAsset,listStoredAssets,type MediaAsset} from './lib/mediaAssets';
 import {readCompositionView,type CompositionView,type Composition} from './lib/timelineRenderer';
 import {splitTargets} from './lib/clipHistory';
-import {frameToSeconds,makeTimelineId,migrateTimeline,normalizeTimelineClip,secondsToFrame} from './timeline/schema';
+import {frameToSeconds,makeTimelineId,migrateTimeline,secondsToFrame} from './timeline/schema';
+import {flattenCompoundClips,walkLeafClips,stripBlobUrls,nestedTrackIds} from './timeline/compound';
 import {getMediaBlob,loadTimelineProject,putMediaFile,relinkMediaFile,saveTimelineProject} from './timeline/persistence';
 import {useTimelineAutosave,useTimelineEngine} from './timeline/useTimelineEngine';
 import {saveProjectSnapshot} from './lib/projectAutosave';
@@ -82,8 +83,8 @@ const savedTime=Math.max(0,Math.min(savedDuration,Number(savedSession.time)||0))
 const savedCues:any[]=Array.isArray(savedSession.cues)?savedSession.cues:[];
 export default function App(){
  const [name,setName]=useState<string>(typeof savedProject.name==='string'&&savedProject.name?savedProject.name:'ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>(initialTab);const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(initialView);const openTab=(t:EditorTab)=>{setTab(t);setView('editor')};
- const fpsRef=useRef(initialTimeline.fps);const [playing,setPlaying]=useState(false);const [time,setTimeRaw]=useState(savedTime);const setTime=useCallback((value:number|((previous:number)=>number))=>setTimeRaw(previous=>{const next=typeof value==='function'?value(previous):value;return frameToSeconds(secondsToFrame(next,fpsRef.current),fpsRef.current)}),[]);const [demoDuration,setDuration]=useState(savedDuration);const [cues,setCues]=useState<any[]>(savedCues);const [videoFile,setVideoFile]=useState<File|null>(null);
- const [compositionView,setCompositionView]=useState<CompositionView>(readCompositionView);const [assets,setAssets]=useState<MediaAsset[]>([]);const [hiddenAssets,setHiddenAssets]=useState<string[]>([]);const [cueSource,setCueSource]=useState<string>(typeof savedSession.cueSource==='string'?savedSession.cueSource:'');const ownedUrls=useRef(new Set<string>());const pendingAssets=useRef(new Set<string>());const [layout,setLayout]=useState<string>(savedProject.layout||'full');const [transition,setTransition]=useState<string>(savedProject.transition||'light-leak');
+ const fpsRef=useRef(initialTimeline.fps);const [playing,setPlaying]=useState(false);const [time,setTimeRaw]=useState(savedTime);const playbackAnchor=useRef({time:savedTime,now:0});const setTime=useCallback((value:number|((old:number)=>number))=>setTimeRaw(old=>{const next=frameToSeconds(secondsToFrame(typeof value==='function'?value(old):value,fpsRef.current),fpsRef.current);playbackAnchor.current={time:next,now:performance.now()};return next}),[]);const [demoDuration,setDuration]=useState(savedDuration);const [cues,setCues]=useState<any[]>(savedCues);const [videoFile,setVideoFile]=useState<File|null>(null);
+ const [compositionView,setCompositionView]=useState<CompositionView>(readCompositionView);const [assets,setAssets]=useState<MediaAsset[]>([]);const [hiddenAssets,setHiddenAssets]=useState<string[]>(Array.isArray(savedSession.hiddenAssets)?savedSession.hiddenAssets:[]);const [cueSource,setCueSource]=useState<string>(typeof savedSession.cueSource==='string'?savedSession.cueSource:'');const ownedUrls=useRef(new Set<string>());const pendingAssets=useRef(new Set<string>());const [layout,setLayout]=useState<string>(savedProject.layout||'full');const [transition,setTransition]=useState<string>(savedProject.transition||'light-leak');
  const [preset,setPreset]=useState<string>(savedProject.preset||'teaching');const [musicVolume,setMusicVolume]=useState(Number(savedProject.musicVolume??20));const [sfxVolume,setSfxVolume]=useState(Number(savedProject.sfxVolume??60));
  const [duckMusic,setDuckMusic]=useState(savedProject.duckMusic??false);
  const [selectedId,setSelectedId]=useState<string|null>(typeof savedSession.selectedId==='string'?savedSession.selectedId:null);
@@ -93,40 +94,45 @@ export default function App(){
  useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
  const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
  const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
- const timelineEngine=useTimelineEngine(initialTimeline);const {state:timeline,command:timelineCommand,setClips,undo,redo,reset:resetTimeline,canUndo,canRedo}=timelineEngine;const clips=timeline.clips;fpsRef.current=timeline.fps;
- const [projectId]=useState(()=>typeof savedSession.projectId==='string'?savedSession.projectId:makeTimelineId('project'));const [timelineHydrated,setTimelineHydrated]=useState(false);
- const [mediaUrls,setMediaUrls]=useState<Record<string,string>>({});const mediaUrlsRef=useRef(mediaUrls);mediaUrlsRef.current=mediaUrls;const loadingBlobs=useRef(new Set<string>());
- useEffect(()=>{for(const c of clips){const id=c.mediaId;if(!id||c.src||mediaUrlsRef.current[id]||loadingBlobs.current.has(id))continue;loadingBlobs.current.add(id);void getMediaBlob(id).then(blob=>{if(blob){const url=URL.createObjectURL(blob);setMediaUrls(old=>old[id]?(URL.revokeObjectURL(url),old):{...old,[id]:url})}}).catch(()=>{}).finally(()=>loadingBlobs.current.delete(id))}},[clips]);
- useEffect(()=>()=>{Object.values(mediaUrlsRef.current).forEach(url=>URL.revokeObjectURL(url))},[]);
- useEffect(()=>{timelineCommand({type:'seek',frame:secondsToFrame(time,timeline.fps)})},[time,timeline.fps,timelineCommand]);
- useEffect(()=>{let alive=true;void loadTimelineProject(projectId).then(stored=>{if(alive&&stored&&stored.updatedAt>Number(savedSession.savedAt||0)){resetTimeline(stored.state);fpsRef.current=stored.state.fps;setTime(frameToSeconds(stored.state.playheadFrame,stored.state.fps))}}).catch(()=>{}).finally(()=>{if(alive)setTimelineHydrated(true)});return()=>{alive=false}},[projectId,resetTimeline,setTime]);
- useTimelineAutosave(projectId,timeline,timelineHydrated,()=>setApiStatus('Timeline autosave unavailable'));
- const realMode=clips.length===0||clips.some(c=>c.src||c.mediaKey||c.text||c.hero)||!clips.some(c=>c.id==='c1'&&c.title==='Speaker main');
+ const {state:timeline,command:timelineCommand,setClips,undo,redo,reset:resetTimeline,canUndo,canRedo}=useTimelineEngine(initialTimeline);
+ const clips=timeline.clips;fpsRef.current=timeline.fps;
+ const [projectId]=useState(()=>typeof savedSession.projectId==='string'?savedSession.projectId:makeTimelineId('project'));
+ const [hydrated,setHydrated]=useState(false);const projectLoadEpoch=useRef(0);
+ useEffect(()=>{let active=true;const epoch=projectLoadEpoch.current;void loadTimelineProject(projectId).then(record=>{if(active&&epoch===projectLoadEpoch.current&&!projectFromUrl()&&record&&record.updatedAt>Number(savedSession.savedAt||0)){resetTimeline(record.state);fpsRef.current=record.state.fps;setTime(frameToSeconds(record.state.playheadFrame,record.state.fps))}}).catch(()=>{}).finally(()=>{if(active)setHydrated(true)});return()=>{active=false}},[projectId,resetTimeline,setTime]);
+ useTimelineAutosave(projectId,timeline,hydrated,()=>setApiStatus('Timeline autosave unavailable'));
+ useEffect(()=>timelineCommand({type:'seek',frame:secondsToFrame(time,timeline.fps)}),[time,timeline.fps,timelineCommand]);
+ const realMode=clips.length===0||clips.some(c=>c.src||c.mediaKey||c.mediaId||c.compound||c.text||c.hero)||!clips.some(c=>c.id==='c1'&&c.title==='Speaker main');
  const duration=realMode?Math.max(.1,timelineEnd(clips)):Math.max(demoDuration,timelineEnd(clips));
- const resolvedClips=useMemo(()=>clips.map(c=>c.mediaKey?{...c,src:assets.find(a=>a.id===c.mediaKey)?.url||(c.mediaId?mediaUrls[c.mediaId]:undefined)||(c.src&&ownedUrls.current.has(c.src)?c.src:undefined)}:c.mediaId&&!c.src?{...c,src:mediaUrls[c.mediaId]}:c),[clips,assets,mediaUrls]);
- const composition:Composition=useMemo(()=>({clips:resolvedClips,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[resolvedClips,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
+ const resolveMedia=useCallback((c:Clip)=>c.mediaKey||c.mediaId?{...c,src:assets.find(a=>a.id===(c.mediaKey||c.mediaId))?.url||(c.src&&ownedUrls.current.has(c.src)?c.src:undefined)}:c,[assets]);
+ const resolvedClips=useMemo(()=>clips.map(resolveMedia),[clips,resolveMedia]);
+ const renderedClips=useMemo(()=>flattenCompoundClips(clips,timeline.fps).map(resolveMedia),[clips,timeline.fps,resolveMedia]);
+ const composition:Composition=useMemo(()=>({clips:renderedClips,tracks:timeline.tracks,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[renderedClips,timeline.tracks,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
  useEffect(()=>{setTime(t=>Math.min(t,duration))},[duration]);
+ useEffect(()=>{let live=true;void listStoredAssets().then(list=>{
+   for(const a of list){if(!live){URL.revokeObjectURL(a.url);continue}if(pendingAssets.current.has(a.id)){URL.revokeObjectURL(a.url);continue}pendingAssets.current.add(a.id);ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===a.id)?prev:[...prev,a]);}
+ }).catch(()=>{});return()=>{live=false}},[]);
  // Media URLs are owned by the app rather than a transient panel. Undo and tab navigation stay valid.
- useEffect(()=>{const needed=clips.map(c=>c.mediaKey).filter((id):id is string=>!!id);
+ useEffect(()=>{const needed=walkLeafClips(clips).map(c=>c.mediaKey||c.mediaId).filter((id):id is string=>!!id);
    for(const id of needed){if(assets.some(a=>a.id===id)||pendingAssets.current.has(id))continue;pendingAssets.current.add(id);
-    void restoreAsset(id).then(a=>{if(a){ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===id)?prev:[...prev,a]);if(id===cueSource&&a.file)setVideoFile(a.file)}}).catch(()=>{});}
+    void restoreAsset(id).then(async a=>{if(a)return a;const blob=await getMediaBlob(id);if(!blob)return null;const file=blob instanceof File?blob:new File([blob],id,{type:blob.type});const asset=await makeAsset(file);return {...asset,id}}).then(a=>{if(a){ownedUrls.current.add(a.url);setAssets(prev=>prev.some(x=>x.id===id)?prev:[...prev,a]);if(id===cueSource&&a.file)setVideoFile(a.file)}}).catch(()=>{});}
  },[clips,assets]);
  useEffect(()=>()=>{for(const url of ownedUrls.current)URL.revokeObjectURL(url)},[]);
 
  const selected=clips.find(c=>c.id===selectedId)||null;
  const activeSelectedId=selected?.id||null;
  useEffect(()=>{if(selectedId&&!activeSelectedId)setSelectedId(null)},[selectedId,activeSelectedId]);
- const deleteSelected=useCallback(()=>{if(activeSelectedId){timelineCommand({type:'deleteClip',clipId:activeSelectedId});setSelectedId(null)}},[activeSelectedId,timelineCommand]);
- const splitAtPlayhead=useCallback(()=>{const targets=splitTargets(clips,time,activeSelectedId);if(targets.length)timelineCommand({type:'batch',commands:targets.map(c=>({type:'splitClip',clipId:c.id,atFrame:secondsToFrame(time,fpsRef.current),newClipId:newClipId()}))})},[clips,time,activeSelectedId,timelineCommand]);
- const canSplit=splitTargets(clips,time,activeSelectedId).length>0;
+ const deleteSelected=useCallback(()=>{if(activeSelectedId)timelineCommand({type:'deleteClip',clipId:activeSelectedId})},[activeSelectedId,timelineCommand]);
+ const splitCandidates=splitTargets(clips,time,activeSelectedId).filter(c=>!timeline.tracks.find(t=>t.id===c.trackId)?.locked);
+ const splitAtPlayhead=()=>{if(splitCandidates.length)timelineCommand({type:'batch',commands:splitCandidates.map(c=>({type:'splitClip',clipId:c.id,atFrame:secondsToFrame(time,timeline.fps),newClipId:newClipId()}))})};
+ const canSplit=splitCandidates.length>0;
  const project:Project=useMemo(()=>({schemaVersion:2,timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume,duckMusic}),[timeline,name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume,duckMusic]);
- const stateRef=useRef({project,tab,time,playing,duration});stateRef.current={project,tab,time,playing,duration};
+ const stateRef=useRef({project,tab,time,playing,duration,selectedId});stateRef.current={project,tab,time,playing,duration,selectedId};
  // Persist session (debounced + pagehide) so refresh restores same view/tab/step/project.
- useEffect(()=>{const write=()=>{try{const cleanClips=project.clips.map(c=>c.src&&c.src.startsWith('blob:')?{...c,src:undefined}:c);const cleanProject={...project,clips:cleanClips,timeline:project.timeline?{...project.timeline,clips:cleanClips as any}:undefined};
+ useEffect(()=>{const write=()=>{try{const cleanClips=stripBlobUrls(project.clips);const cleanProject={...project,clips:cleanClips,timeline:{...timeline,clips:cleanClips}};
    let cueJson='[]';try{cueJson=JSON.stringify(cues)}catch{}
-   localStorage.setItem(SESSION_KEY,JSON.stringify({view,tab,projectId,project:cleanProject,time,duration,selectedId,cueSource,cues:cueJson.length<400000?cues:[],appliedSkills,savedAt:Date.now()}))}catch{}};
+   localStorage.setItem(SESSION_KEY,JSON.stringify({view,tab,projectId,project:cleanProject,time,duration,selectedId,cueSource,hiddenAssets,cues:cueJson.length<400000?cues:[],appliedSkills,savedAt:Date.now()}))}catch{}};
   const t=setTimeout(write,250);window.addEventListener('pagehide',write);
-  return()=>{clearTimeout(t);window.removeEventListener('pagehide',write)}},[view,tab,projectId,project,time,duration,selectedId,cues,cueSource,appliedSkills]);
+  return()=>{clearTimeout(t);window.removeEventListener('pagehide',write)}},[view,tab,project,projectId,timeline,time,duration,selectedId,cues,cueSource,hiddenAssets,appliedSkills]);
  // Keep hash in sync (#tab=CutMaster / #view=home), preserving #project= if present. replaceState = no reload/scroll.
  useEffect(()=>{try{const h=hashParams();if(view==='editor'){h.set('tab',tab);h.delete('view')}else{h.set('view','home');h.delete('tab')}
   const next='#'+h.toString();if(location.hash!==next)history.replaceState(null,'',location.pathname+location.search+next)}catch{}},[view,tab]);
@@ -137,24 +143,25 @@ export default function App(){
 
  const applyProject=useCallback((raw:any)=>{
    const p=normalizeProject(raw,stateRef.current.project);
-   setPlaying(false);setCues([]);setCueSource('');setVideoFile(null);setName(p.name);if(p.timeline){resetTimeline(p.timeline);fpsRef.current=p.timeline.fps;setTime(frameToSeconds(p.timeline.playheadFrame,p.timeline.fps))}else setTime(0);setSelectedId(null);setSubtitle(p.subtitle);setPreset(p.preset);
+   projectLoadEpoch.current++;setPlaying(false);fpsRef.current=p.timeline!.fps;setTime(frameToSeconds(p.timeline!.playheadFrame,p.timeline!.fps));setCues([]);setCueSource('');setVideoFile(null);setName(p.name);resetTimeline(p.timeline!);setSelectedId(null);setSubtitle(p.subtitle);setPreset(p.preset);
    setLayout(p.layout);setTransition(p.transition);setMusicVolume(p.musicVolume);setSfxVolume(p.sfxVolume);setDuckMusic(p.duckMusic??false);
    setApiStatus('Project loaded via Muse API');return p;
  },[resetTimeline,setTime]);
  const addClip=useCallback((raw:any)=>{
-   const base=stateRef.current.project.timeline!;const clip=normalizeClip(typeof raw==='string'?{title:raw}:raw,stateRef.current.time);
-   const existing=base.tracks.find(t=>t.kind===clip.track&&!t.locked);const target=existing??{id:makeTimelineId('track'),kind:clip.track,name:clip.track.charAt(0).toUpperCase()+clip.track.slice(1),locked:false,muted:false,hidden:false};
-   const tracks=existing?base.tracks:[...base.tracks,target];const normalized=normalizeTimelineClip({...clip,trackId:target.id,startFrame:clip.startFrame??secondsToFrame(clip.start,base.fps)},base.fps,tracks);
-   timelineCommand(existing?{type:'addClip',clip:normalized,atFrame:normalized.startFrame}:{type:'batch',commands:[{type:'addTrack',track:target},{type:'addClip',clip:normalized,atFrame:normalized.startFrame}]});setSelectedId(normalized.id);return normalized;
- },[timelineCommand]);
+   const clip=normalizeClip(typeof raw==='string'?{title:raw}:raw,stateRef.current.time);
+   const tracks=stateRef.current.project.timeline!.tracks;const active=stateRef.current.project.clips.find(c=>c.id===stateRef.current.selectedId);
+   const target=clip.trackId?tracks.find(t=>t.id===clip.trackId&&t.kind===clip.track):tracks.find(t=>t.id===active?.trackId&&t.kind===clip.track&&!t.locked)??tracks.find(t=>t.kind===clip.track&&!t.locked);
+   if(!target||target.locked){setApiStatus('No unlocked target track');return clip;}
+   clip.trackId=target.id;setClips(c=>[...c,clip]);setSelectedId(clip.id);return clip;
+ },[setClips]);
  const add=(title:string,track:TrackKind='stock')=>{const c=addClip({title,track,start:time,duration:4,...(track==='text'?{text:title}:{})});
   window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return c};
  const registerAssets=useCallback((next:MediaAsset[])=>{
-  next.forEach(a=>{ownedUrls.current.add(a.url);pendingAssets.current.add(a.id);void storeAsset(a).catch(()=>setApiStatus('Media storage unavailable — keep this tab open or re-import after reload'));if(a.file)void putMediaFile(a.file,a.id).then(media=>timelineCommand({type:'registerMedia',media})).catch(()=>{});});
-  setAssets(prev=>[...next,...prev]);
+  next.forEach(a=>{ownedUrls.current.add(a.url);pendingAssets.current.add(a.id);if(a.file)void putMediaFile(a.file,a.id).then(media=>timelineCommand({type:'registerMedia',media})).catch(()=>{});void storeAsset(a).catch(()=>setApiStatus('Media storage unavailable — keep this tab open or re-import after reload'));});
+  setAssets(prev=>[...next.filter(a=>!prev.some(b=>b.id===a.id)),...prev]);
  },[timelineCommand]);
  useEffect(()=>{
-  let cancelled=false;if(!savedClips.some(c=>c.track==='video'&&!c.mediaKey)||projectFromUrl())return;
+  let cancelled=false;if(!savedClips.some(c=>c.track==='video'&&!c.mediaKey&&!c.mediaId)||projectFromUrl())return;
   void loadVideoFile().then(async f=>{if(!f||cancelled)return;
    const target=savedClips.find(c=>c.track==='video'&&!c.mediaKey&&(c.title===f.name||c.title===f.name.replace(/\.[^.]+$/,'')||c.id==='c1'));
    if(!target)return;const a=await makeAsset(f);if(cancelled){URL.revokeObjectURL(a.url);return}
@@ -162,14 +169,18 @@ export default function App(){
   }).catch(()=>{});return()=>{cancelled=true};
  },[registerAssets,setClips]);
  const addAsset=useCallback((a:MediaAsset,start?:number)=>{
-  const clip=normalizeClip({title:a.name,track:a.kind==='audio'?'audio':a.kind==='image'?'stock':'video',src:a.url,mediaKey:a.id,mediaId:a.id,mediaKind:a.kind,sourceOffset:0,sourceDuration:a.kind==='image'?undefined:a.duration,duration:a.duration,start:start??stateRef.current.time});
+  const clip=normalizeClip({title:a.name,track:a.kind==='audio'?'audio':a.kind==='image'?'stock':'video',src:a.url,mediaKey:a.id,mediaKind:a.kind,sourceOffset:0,sourceDuration:a.kind==='image'?undefined:a.duration,duration:a.duration,start:start??stateRef.current.time});
+  const tracks=stateRef.current.project.timeline!.tracks,active=stateRef.current.project.clips.find(c=>c.id===stateRef.current.selectedId);
+  const target=tracks.find(t=>t.id===active?.trackId&&t.kind===clip.track&&!t.locked)??tracks.find(t=>t.kind===clip.track&&!t.locked);
+  if(!target){setApiStatus('Unlock a target track before adding media');return clip;}
+  clip.trackId=target.id;
   setClips(prev=>{
    const pristine=prev.length===5&&prev.every((c,i)=>c.id==='c'+(i+1)&&!c.src&&!c.mediaKey&&c.start===[0,12,18,0,0][i]&&c.duration===[12,6,6,24,24][i]);
-   return [...(pristine?[]:prev),{...clip,start:pristine?0:clip.start}];
+   return [...(pristine?[]:prev),clip];
   });setSelectedId(clip.id);return clip;
  },[setClips]);
  const importAssets=(next:MediaAsset[])=>{registerAssets(next);if(next.length){setPlaying(false);addAsset(next[0]);setApiStatus('Media imported');}};
- const openAsset=(a:MediaAsset)=>{const existing=clips.find(c=>c.mediaKey===a.id);if(existing){setSelectedId(existing.id);setTime(existing.start)}else addAsset(a);setPlaying(false)};
+ const openAsset=(a:MediaAsset)=>{const existing=clips.find(c=>(c.mediaKey||c.mediaId)===a.id);if(existing){setSelectedId(existing.id);setTime(existing.start)}else addAsset(a);setPlaying(false)};
  const cutMasterUpload=useCallback(async(u:string)=>{
   try{const file=await fetch(u).then(r=>{if(!r.ok)throw new Error('Media unavailable');return r.blob()});const kind=file.type.startsWith('audio/')?'audio':'video';const a=await makeAsset(new File([file],kind==='audio'?'CutMaster audio':'CutMaster video',{type:file.type||'video/webm'}));registerAssets([a]);addAsset(a,0);setCueSource(a.id);setVideoFile(a.file??null);setCues([]);setTime(0);setPlaying(false)}catch(e){setApiStatus(String(e))}
  },[registerAssets,addAsset]);
@@ -177,16 +188,23 @@ export default function App(){
   const a=f?await makeAsset(f):{id:crypto.randomUUID(),url:u,name:n,kind:'video' as const,size:0,duration:await probeMedia(u,'video')};
   if(f)URL.revokeObjectURL(u);registerAssets([a]);addAsset(a,0);if(f)setVideoFile(f);setCueSource(a.id);setCues([]);setTime(0);setPlaying(false);setName(n.replace(/\.[^.]+$/,'')||'ATLAS Reel Project');setApiStatus('Video added');openTab('CutMaster')
  }catch(e){setApiStatus(String(e))}};
- const relinkSelected=async(file:File)=>{if(!selected?.mediaKey)return;try{const oldKey=selected.mediaKey;const a=await makeAsset(file);if(a.kind!==selected.mediaKind){URL.revokeObjectURL(a.url);throw new Error('Select the original media type')}const related=clips.filter(c=>c.mediaKey===oldKey);
+ const relinkSelected=async(file:File)=>{if(!selected?.mediaKey&&!selected?.mediaId)return;try{const oldKey=selected.mediaKey||selected.mediaId;const a=await makeAsset(file);if(a.kind!==selected.mediaKind){URL.revokeObjectURL(a.url);throw new Error('Select the original media type')}const current=stateRef.current.project;const related=walkLeafClips(current.clips).filter(c=>(c.mediaKey||c.mediaId)===oldKey);if(!related.length){URL.revokeObjectURL(a.url);throw new Error('The clip was removed while relinking')}
+  const roots=current.clips.filter(c=>walkLeafClips([c]).some(x=>(x.mediaKey||x.mediaId)===oldKey));
+  if(roots.some(c=>nestedTrackIds(c).some(id=>current.timeline?.tracks.find(t=>t.id===id)?.locked))){URL.revokeObjectURL(a.url);throw new Error('Unlock related tracks before relinking')}
   if(related.some(c=>a.kind!=='image'&&((c.sourceOffset??0)+c.duration*(c.rate??1)>a.duration+.01))){URL.revokeObjectURL(a.url);throw new Error('Source is too short for existing edits')}
-  registerAssets([a]);setClips(prev=>prev.map(c=>c.mediaKey===oldKey?{...c,src:a.url,mediaKey:a.id,sourceDuration:a.kind==='image'?undefined:a.duration}:c));if(cueSource===oldKey)setCueSource(a.id);setApiStatus('Media relinked')
+  await storeAsset(a);registerAssets([a]);
+  const rebind=(c:Clip):Clip=>c.compound?{...c,compound:{children:c.compound.children.map(rebind)}}:(c.mediaKey||c.mediaId)===oldKey?{...c,src:a.url,mediaKey:a.id,mediaId:undefined,captionSourceId:c.captionSourceId??oldKey,sourceDurationFrames:undefined,sourceDuration:a.kind==='image'?undefined:a.duration}:c;
+  setClips(prev=>prev.map(rebind));setApiStatus('Media relinked — Undo restores previous source')
  }catch(e){setApiStatus(String(e))}};
- const updateSelected=(patch:Partial<Clip>)=>{if(!selected)return;setClips(prev=>prev.map(c=>{if(c.id!==selected.id)return c;const updated={...c,...patch};if(patch.rate!==undefined){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
+ const updateClip=(id:string,patch:Partial<Clip>)=>{setClips(prev=>prev.map(c=>{if(c.id!==id)return c;const updated={...c,...patch};if(patch.rate!==undefined&&!c.compound){updated.duration=Math.min(c.duration*(c.rate??1)/patch.rate,maxDuration(updated))}return updated}))};
+ const updateSelected=(patch:Partial<Clip>)=>{if(selected)updateClip(selected.id,patch)};
  const addSoundEffect=async(id:string)=>{try{const a=await makeAsset(createSfxFile(id));registerAssets([a]);addClip({title:id,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',duration:a.duration,sourceDuration:a.duration,start:time,audioRole:'sfx',volume:1});setApiStatus('Sound effect added')}catch(e){setApiStatus(String(e))}};
  const applyCuts=(segments:KeepSegment[],file:File)=>{if(file!==videoFile||!cueSource)return false;
+   if(clips.some(c=>c.compound&&walkLeafClips([c]).some(x=>x.mediaKey===cueSource))){setApiStatus('Unnest the source before silence cutting');return false}
+   if(clips.some(c=>c.mediaKey===cueSource&&timeline.tracks.find(t=>t.id===c.trackId)?.locked)){setApiStatus('Unlock source track before cutting');return false}
    const next=applySilenceCuts(clips,cueSource,segments,newClipId);if(!next){setApiStatus('Use one intact source clip before applying silence cuts');return false}
    setPlaying(false);setClips(next);setTime(0);setApiStatus('Silence cuts applied — Undo to restore');return true};
- const ripple=()=>{if(activeSelectedId){timelineCommand({type:'rippleDelete',clipId:activeSelectedId,scope:'track'});setSelectedId(null)}};
+ const ripple=()=>{if(activeSelectedId)timelineCommand({type:'rippleDelete',clipId:activeSelectedId,scope:'track'})};
 
  // URL params: #project=<base64url JSON> or ?name=&preset=&layout=&small=&hero=&tab=
  useEffect(()=>{const raw=projectFromUrl();if(raw)applyProject(raw);
@@ -194,8 +212,8 @@ export default function App(){
  },[applyProject]);
  useEffect(()=>{
   if(!playing||view!=='editor')return;
-  let raf=0,last=performance.now();
-  const tick=(now:number)=>{const dt=(now-last)/1000;if(dt>=1/30){last=now;setTime(t=>Math.min(duration,t+dt))}raf=requestAnimationFrame(tick)};
+  let raf=0;playbackAnchor.current={time:stateRef.current.time,now:performance.now()};
+  const tick=(now:number)=>{const anchor=playbackAnchor.current;const next=Math.min(duration,anchor.time+Math.max(0,now-anchor.now)/1000);setTimeRaw(next>=duration?duration:frameToSeconds(secondsToFrame(next,fpsRef.current),fpsRef.current));raf=requestAnimationFrame(tick)};
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)
  },[playing,view,duration]);
  useEffect(()=>{if(playing&&time>=duration)setPlaying(false)},[playing,time,duration]);
@@ -209,7 +227,7 @@ export default function App(){
    getProject:()=>structuredClone(stateRef.current.project),getTimeline:()=>structuredClone(stateRef.current.project.timeline),
    timelineCommand:(c:any)=>{timelineCommand(c);return true},undo:()=>{undo();return true},redo:()=>{redo();return true},
    saveTimeline:()=>saveTimelineProject(projectId,stateRef.current.project.timeline!),
-   loadTimeline:async()=>{const stored=await loadTimelineProject(projectId);if(!stored)return false;resetTimeline(stored.state);fpsRef.current=stored.state.fps;setTime(frameToSeconds(stored.state.playheadFrame,stored.state.fps));return true},
+   loadTimeline:async()=>{projectLoadEpoch.current++;const stored=await loadTimelineProject(projectId);if(!stored)return false;resetTimeline(stored.state);fpsRef.current=stored.state.fps;setTime(frameToSeconds(stored.state.playheadFrame,stored.state.fps));return true},
    relinkMedia:async(id:string,file:File)=>{const media=await relinkMediaFile(id,file);timelineCommand({type:'registerMedia',media});return media},
    getState:()=>({project:structuredClone(stateRef.current.project),tab:stateRef.current.tab,time:stateRef.current.time,playing:stateRef.current.playing}),
    createProject:(opts:any={})=>applyProject({name:opts.name||'ATLAS Reel Project',preset:opts.preset||'teaching',layout:opts.layout||'full',transition:opts.transition||'light-leak',clips:opts.clips||[],subtitle:opts.subtitle||stateRef.current.project.subtitle}),
@@ -266,7 +284,7 @@ export default function App(){
   'font-entrance-pop-sfx':()=>{setSubtitle(s=>({...s,entrance:'pop',sfx:true}));setTab('Subtitle')},
   'motivational-preset':()=>setPreset('motivational'),'teaching-preset':()=>setPreset('teaching'),'faceless':()=>setPreset('faceless'),
   'no-template-lock':()=>setApiStatus('No lock'),'sabbir':()=>{setPreset('sabbir');setSubtitle(s=>({...s,heroColor:'#F97316',gradient:false,scrimOpacity:0.48,entrance:'pop',sfx:true}));setLayout('full');setTransition('zoom-blur')}};(map[id]||(()=>{}))();setApiStatus(id)};
- const save=()=>{localStorage.setItem('atlas-editor-project',JSON.stringify(project));void saveTimelineProject(projectId,timeline).catch(()=>setApiStatus('IndexedDB save failed'));saveProjectSnapshot(projectId,project,{reason:'manual'});alert('Project saved')};
+ const save=()=>{try{localStorage.setItem('atlas-editor-project',JSON.stringify(project));saveProjectSnapshot(projectId,project,{reason:'manual'});void saveTimelineProject(projectId,timeline).then(()=>setApiStatus('Project saved')).catch(()=>setApiStatus('Project JSON saved; IndexedDB save unavailable'))}catch{setApiStatus('Project save failed')}};
  const load=()=>{const s=localStorage.getItem('atlas-editor-project');if(!s){alert('No saved project');return}applyProject(JSON.parse(s))};
  const copyJson=async()=>{await navigator.clipboard.writeText(JSON.stringify(project,null,2));setApiStatus('Project JSON copied')};
  const downloadJson=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}));a.download=name.replace(/\s+/g,'-').toLowerCase()+'.atlas.json';a.click();URL.revokeObjectURL(a.href)};
@@ -286,7 +304,7 @@ export default function App(){
     {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,mediaKind:'video',start:time,duration:4});setSelectedId(c.id)})()}/>}
     {tab==='Graphics'&&<GraphicsPanel onAdd={(t)=>add(t,'graphic')} setLayout={setLayout}/>}
     {tab==='Layouts'&&<LayoutsPanel layout={layout} setLayout={setLayout}/>}
-    {tab==='Transitions'&&<TransitionsPanel transition={selected?.transitionIn?.id??transition} clipSelected={!!selected&&(!!selected.src||!!selected.mediaKey)&&kindOf(selected)!=='audio'} setTransition={(id,duration)=>{setTransition(id);if(selected&&(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio')updateSelected({transitionIn:{id:id as ClipTransition['id'],duration:duration??0.5}})}}/>}
+    {tab==='Transitions'&&<TransitionsPanel transition={selected?.transitionIn?.id??transition} clipSelected={!!selected&&(!!selected.src||!!selected.mediaKey)&&kindOf(selected)!=='audio'&&!nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} initialDuration={selected?.transitionIn?.duration} setTransition={(id,duration)=>{setTransition(id);if(selected&&(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio')updateSelected({transitionIn:{id:id as ClipTransition['id'],duration:duration??0.5}})}}/>}
     {tab==='Effects'&&<EffectsPanel canApply={!!selected&&(!!selected.src||!!selected.mediaKey)&&kindOf(selected)!=='audio'} onAdd={effect=>{if(selected)updateSelected({effects:[...(selected.effects||[]).filter(e=>e.id!==effect.id),effect]})}}/>}
     {tab==='Audio'&&<AudioPanel ducking={duckMusic} setDucking={setDuckMusic} musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?void addSoundEffect(t):addClip({title:t.title,track:'audio',src:t.url,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:1,audioRole:'music'})}/>}
     {tab==='Progress'&&<ProgressPanel onAdd={(t)=>add(t,'graphic')}/>}
@@ -302,7 +320,7 @@ export default function App(){
     {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}
     <Suspense fallback={<p className="muted text-sm">Loading panel…</p>}>
-    {tab==='Sfx'&&<SfxLibrary onAdd={(name:any,atTime:any)=>addClip({title:'SFX: '+name,track:'audio',start:typeof atTime==='number'?atTime:time,duration:1,audioRole:'sfx',volume:sfxVolume/100})} playheadTime={time} volume={sfxVolume} onVolumeChange={setSfxVolume}/>}
+    {tab==='Sfx'&&<SfxLibrary onAdd={async(name,atTime)=>{if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked))throw new Error('Unlock an audio track first');const {renderSfxFile}=await import('./components/SfxLibrary');const a=await makeAsset(await renderSfxFile(name));if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked)){URL.revokeObjectURL(a.url);throw new Error('Unlock an audio track first')}registerAssets([a]);addClip({title:'SFX: '+name,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',start:atTime,duration:a.duration,sourceDuration:a.duration,audioRole:'sfx',volume:1});}} playheadTime={time} volume={sfxVolume} onVolumeChange={setSfxVolume}/>}
     {tab==='GraphicsBrowser'&&<GraphicsBrowser onAdd={(item:any)=>add(item?.name||item?.title||'Graphic','graphic')}/>}
     {tab==='ProPanels'&&<ProPanels/>}
     {tab==='AutoZoom'&&<AutoZoomPanel onAdd={(t:string)=>add(t,'graphic')} cues={cues} currentTime={time} duration={duration}/>}
@@ -334,12 +352,12 @@ export default function App(){
     {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>
    <main data-live-target="preview" className="editor-main min-h-0 min-w-0">
-    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={realMode?composition:undefined} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues} onViewChange={setCompositionView}/>
+    <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} composition={realMode?composition:undefined} selectedClip={selected} selectedLocked={!!selected&&nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} onSelectClip={id=>{const root=clips.find(c=>c.id===id||id.startsWith(c.id+'::'));if(root)setSelectedId(root.id)}} onUpdateClip={updateClip} cues={cues} onSubtitleChange={setSubtitle} onCuesChange={setCues} onViewChange={setCompositionView}/>
    </main>
    <section data-live-target="timeline" aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
      <Timeline clips={resolvedClips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={activeSelectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={canSplit} onDelete={deleteSelected} onRippleDelete={ripple} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></section>
    <aside data-live-target="inspector" className="editor-inspector min-h-0 min-w-0">
-    <Inspector selected={selected} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!selected?.mediaKey&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const id=newClipId();const startFrame=(selected.startFrame??secondsToFrame(selected.start,timeline.fps))+(selected.durationFrames??secondsToFrame(selected.duration,timeline.fps));timelineCommand({type:'addClip',clip:{...selected,id,startFrame},atFrame:startFrame});setSelectedId(id)}}}/>
+    <Inspector selected={selected} locked={!!selected&&nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!(selected?.mediaKey||selected?.mediaId)&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const copy={...selected,id:newClipId(),groupId:undefined,startFrame:undefined,start:selected.start+selected.duration};setClips(c=>[...c,copy]);setSelectedId(copy.id)}}}/>
     <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-3 text-[11px] font-medium muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
   </div>

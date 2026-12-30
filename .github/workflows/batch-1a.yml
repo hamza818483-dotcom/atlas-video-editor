@@ -1,7 +1,7 @@
-name: Timeline engine validation
+name: Editor regression validation
 on:
   push:
-    branches: [main, batch-1a-timeline-engine]
+    branches: [main, batch-1a-timeline-engine, atlas-integrated-timeline]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,10 +16,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run test:timeline
-      - name: Install browser smoke-test runtime
+      - run: npm test
+      - name: Install browser and media test runtime
         run: |
           python -m pip install --quiet playwright
           python -m playwright install --with-deps chromium
-      - name: Timeline browser smoke test
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+      - name: Timeline browser test
         run: python tests/timeline.browser.py
+      - name: Real media composition and export
+        run: python tests/composition.browser.py
+      - name: Visual controls and caption regression
+        run: python tests/visuals.browser.py
+      - name: Media library and relink regression
+        run: python tests/media-library.browser.py
+      - name: Preview selection and inline editing
+        run: python tests/preview-edit.browser.py
+      - name: Workspace responsive regression
+        run: python tests/workspace.browser.py
+      - name: Motion, synchronized comparison and synthesized SFX
+        run: python tests/motion-compare-sfx.browser.py
