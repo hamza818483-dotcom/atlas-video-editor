@@ -8,6 +8,9 @@
    Extra kichu na — layout/card/button/step/tab oder moto. */
 html, body, #root { min-height: 100%; margin: 0; }
 html, body { overflow-x: clip; }
+/* Zoom lock (user order 2026-12-31, LMS moto): desktop mode-eo pinch /
+   double-tap zoom hobe na, max zoom-out obosthay thakbe. Scroll cholbe. */
+html, body { touch-action: pan-x pan-y; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; -webkit-font-smoothing: antialiased; }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -84,24 +87,22 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-drop:hover { border-color: var(--accent); }
 .cm-headline { font-size: clamp(26px, 6vw, 40px); line-height: 1.12; font-weight: 800; letter-spacing: -.01em; margin: 0; }
 
-/* Preview: screen-er majhkhane, full height, ek side-e na.
-   Phone desktop-mode layout width ~980px, tai breakpoint 768 —
-   1024 hole desktop mode-e single column hoye preview side-e jeto. */
-.cm-preview-wrap { width: fit-content; max-width: 100%; margin-inline: auto; }
-.cm-preview-canvas { display: block; aspect-ratio: 9 / 16; width: min(100%, 420px); height: auto; margin-inline: auto; }
+/* Preview: shobshomoy majhkhane boro (user order 2026-12-31).
+   Desktop mode-eo video chikon hoye baam pashe jabe na, extra lekha /
+   controls / sidebar panel video-r NICHE thakbe, side-e na. */
+.cm-preview-wrap { width: 100%; margin-inline: auto; text-align: center; }
+.cm-preview-canvas { display: block; aspect-ratio: 9 / 16; width: min(100%, 620px); height: auto; margin-inline: auto; }
 .cm-edit-grid { display: grid; gap: 12px; justify-items: center; }
-.cm-edit-grid > * { width: 100%; min-width: 0; }
+.cm-edit-grid > * { width: min(100%, 860px); min-width: 0; margin-inline: auto; }
 .cm-preview-col { display: flex; flex-direction: column; align-items: center; }
 .cm-preview-col > * { width: 100%; }
+.cm-frame-grid { display: grid; gap: 16px; justify-items: center; }
+.cm-frame-grid > * { width: min(100%, 860px); min-width: 0; margin-inline: auto; }
 @media (min-width: 768px) {
-  /* Desktop / desktop-mode: zoom-out full width, preview majhkhane
-     full-height (header+controls bad diye jotota screen pay). */
-  .cm-edit-grid { grid-template-columns: minmax(340px, 46%) minmax(0,1fr); align-items: start; justify-items: stretch; }
-  .cm-edit-grid .cm-preview-col { position: sticky; top: 76px; }
-  .cm-preview-canvas { width: auto; height: min(calc(100dvh - 300px), 72dvh); max-width: 100%; }
+  /* Desktop / desktop-mode: ek column, video centre-e boro,
+     baki shob niche — pasapasi column na. */
+  .cm-preview-canvas { width: min(100%, 620px); }
   .cm-tabs { flex-wrap: wrap; border-radius: 24px; }
-  .cm-frame-grid { display: grid; grid-template-columns: minmax(340px, 46%) minmax(0,1fr); gap: 20px; align-items: start; }
-  .cm-frame-grid .cm-preview-canvas { height: min(calc(100dvh - 260px), 76dvh); }
 }
 
 /* CutMaster edit chrome: gol holud play + time, silence lekha, scene strip */

@@ -336,8 +336,20 @@ test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
   assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
   assert.doesNotMatch(flow, /max-w-\[330px\]/);
   assert.match(css, /@media \(min-width: 768px\)/);
-  assert.match(css, /\.cm-preview-canvas \{[^}]*height: min\(calc\(100dvh/);
+  assert.match(css, /\.cm-preview-canvas \{[^}]*width: min\(100%, 620px\)/);
+  assert.doesNotMatch(css, /grid-template-columns: minmax\(340px, 46%\)/);
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /overflow-x: clip/);
   assert.doesNotMatch(app, /lg:max-w-none/);
+});
+
+test('Zoom lock: desktop mode-eo zoom in hobe na (LMS moto)', () => {
+  const html = readFileSync('index.html','utf8');
+  assert.match(html, /maximum-scale=1/);
+  assert.match(html, /minimum-scale=1/);
+  assert.match(html, /user-scalable=no/);
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(css, /touch-action: pan-x pan-y/);
+  const main = readFileSync('src/main.tsx','utf8');
+  assert.match(main, /touches\.length>1/);
 });
