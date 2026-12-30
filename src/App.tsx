@@ -79,9 +79,9 @@ export default function App(){
  },[resetTimeline,setTime]);
  const addClip=useCallback((raw:any)=>{
    const base=stateRef.current.project.timeline!;const clip=normalizeClip(typeof raw==='string'?{title:raw}:raw,stateRef.current.time);
-   const target=base.tracks.find(t=>t.kind===clip.track&&!t.locked);if(!target){setApiStatus('No unlocked '+clip.track+' track');return null}
-   const normalized=normalizeTimelineClip({...clip,trackId:target.id,startFrame:clip.startFrame??secondsToFrame(clip.start,base.fps)},base.fps,base.tracks);
-   timelineCommand({type:'addClip',clip:normalized,atFrame:normalized.startFrame});setSelectedId(normalized.id);return normalized;
+   const existing=base.tracks.find(t=>t.kind===clip.track&&!t.locked);const target=existing??{id:makeTimelineId('track'),kind:clip.track,name:clip.track.charAt(0).toUpperCase()+clip.track.slice(1),locked:false,muted:false,hidden:false};
+   const tracks=existing?base.tracks:[...base.tracks,target];const normalized=normalizeTimelineClip({...clip,trackId:target.id,startFrame:clip.startFrame??secondsToFrame(clip.start,base.fps)},base.fps,tracks);
+   timelineCommand(existing?{type:'addClip',clip:normalized,atFrame:normalized.startFrame}:{type:'batch',commands:[{type:'addTrack',track:target},{type:'addClip',clip:normalized,atFrame:normalized.startFrame}]});setSelectedId(normalized.id);return normalized;
  },[timelineCommand]);
  const add=(title:string,track:TrackKind='stock')=>{const clip=addClip({title,track,start:time,duration:4});setSelectedId(clip.id);
   window.dispatchEvent(new CustomEvent('atlas-graphic',{detail:{title,glyph:track==='text'?'T':track==='audio'?'♪':'✦',anim:'pop',sfx:'pop',start:time,end:time+4}}));return clip};
