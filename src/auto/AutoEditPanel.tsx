@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {analyzeMediaFile,formatDurationReadout,type PauseMode} from './silence';
+import {analyzeMediaFile,formatDurationReadout,type PauseMode,type KeepSegment} from './silence';
 import {generateSrt,type CaptionCue} from './captions';
 import {planScenes,summarizeScenes} from './scenes';
 import {playSfx,scheduleSfx,type SfxKind} from './sfx';
@@ -10,19 +10,21 @@ import {autosaveProject} from './projectStore';
 import {alignTranscript,cuesFromWords,decodeMono16k,vadSegments,whisperWords} from './speechSync';
 import AutoPreview from './AutoPreview';
 const SAMPLE='মাত্র ২ মার্কের জন্য সবাই ভুল করে। প্রথমে প্রশ্ন পড়ো, তারপর অপশন দেখো, শেষে উত্তর দাও। এতে ৯০ শতাংশ ভুল কমে যাবে।';
-export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFile}:{onAdd:(t:string)=>void;onVideo:(u:string)=>void;onCues?:(c:CaptionCue[])=>void;onDuration?:(d:number)=>void;initialFile?:File|null}){
+export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFile,onApplyCuts,onExport}:{onAdd:(t:string)=>void;onVideo:(u:string)=>void;onCues?:(c:CaptionCue[])=>void;onDuration?:(d:number)=>void;initialFile?:File|null;onApplyCuts?:(segments:KeepSegment[],file:File)=>boolean;onExport?:()=>void}){
  const [file,setFile]=useState<File|null>(null);const [url,setUrl]=useState('');const [script,setScript]=useState('');
  const [mode,setMode]=useState<PauseMode>('short');const [style,setStyle]=useState('reel');const [busy,setBusy]=useState(false);
  const [log,setLog]=useState<string[]>([]);const [scenes,setScenes]=useState<any[]>([]);const [cues,setCuesState]=useState<CaptionCue[]>([]);
  const [dur,setDur]=useState(36);const [lang,setLang]=useState<'bn'|'en'>('bn'); const [exporting,setExporting]=useState(false);
+ const [cutPlan,setCutPlan]=useState<KeepSegment[]>([]);
  const [phoneSub,setPhoneSub]=useState(false); // default OFF: model download hobe na, subtitle Muse bosabe
  const vid=useRef<HTMLVideoElement>(null);const ranFor=useRef<File|null>(null);
+ useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url]);
  const addLog=(s:string)=>setLog(l=>l.includes(s)?l:[...l,s].slice(-8));
  useEffect(()=>{const stop=()=>{try{music.stop()}catch{};vid.current?.pause()};window.addEventListener('atlas-pause-all',stop);return()=>window.removeEventListener('atlas-pause-all',stop)},[]);
  const setCues=(c:CaptionCue[])=>{setCuesState(c);onCues?.(c)};
 
  async function run(f?:File){
-  setBusy(true);setLog([]);
+  setBusy(true);setLog([]);setCutPlan([]);
   try{
    let d=36;let cueList:CaptionCue[]=[];let spoken=script.trim();
    if(f){
@@ -33,7 +35,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
     const speechSec=segs.reduce((a,s)=>a+(s.end-s.start),0);
     addLog(`কথা ধরা পড়েছে: ${segs.length} অংশ, ${speechSec.toFixed(1)}s / ${duration.toFixed(1)}s`);
     const a=await analyzeMediaFile(f,{mode}).catch(()=>null);
-    if(a)addLog('Silence cut: '+formatDurationReadout(a));
+    if(a){addLog('Silence cut: '+formatDurationReadout(a));if(a.cuts.length)setCutPlan(a.segments)}
     if(spoken){
      // User typed the words: align them onto the real speech segments.
      cueList=cuesFromWords(alignTranscript(spoken,segs,duration));
@@ -73,7 +75,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
    addLog('SFX (70) + music duck 25 ready — play chaplei bajbe, pause-e sob bondho');
    await autosaveProject({title:f?.name||'Auto Reel',data:{script:spoken,style,mode,scenes:sc,cues:cueList}} as any);
    addLog('Autosave done · Style: '+getAutoStyle(style as any).name+' · Preview-te play kore dekho');
-   onAdd('Auto edit: '+sc.length+' scenes');
+   if(!onApplyCuts)onAdd('Auto edit: '+sc.length+' scenes');
   }catch(e:any){addLog('Error: '+(e?.message||e))}
   setBusy(false);
  }
@@ -82,7 +84,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  useEffect(()=>{
   if(initialFile&&ranFor.current!==initialFile){
    ranFor.current=initialFile;setFile(initialFile);window.dispatchEvent(new CustomEvent('atlas-video-file',{detail:{file:initialFile}}));
-   const u=URL.createObjectURL(initialFile);setUrl(u);onVideo(u);
+   const u=URL.createObjectURL(initialFile);setUrl(u);
    const key='atlas-auto-ran:'+initialFile.name+':'+initialFile.size;
    if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');run(initialFile)}
    else addLog('Agei auto edit hoyeche — subtitle preview-te ache, abar chaile button chapun');
@@ -157,14 +159,15 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
     <p className="muted text-[11px] mt-1">Default off — subtitle Muse নিজে বসিয়ে দেবে, model download হবে না।</p>
    </details>
    <button disabled={busy} onClick={()=>run(file||undefined)} className="btn w-full min-h-[52px] text-base">{busy?'অটো এডিট চলছে…':'অটো এডিট শুরু করুন'}</button>
-   <button disabled={exporting||!url} onClick={exportWebm} className="btn w-full min-h-[52px] text-base">{exporting?'Output তৈরি হচ্ছে…':'Output download'}</button>
+   {onApplyCuts&&cutPlan.length>0&&file&&<button className="btn2 w-full" onClick={()=>{if(onApplyCuts(cutPlan,file)){setCutPlan([]);addLog('Silence cuts applied to timeline — Undo available')}else addLog('Silence cuts need one complete, unretimed timeline clip')}}>Apply silence cuts to timeline</button>}
+   <button disabled={exporting||!url} onClick={onExport??exportWebm} className="btn w-full min-h-[52px] text-base">{exporting?'Output তৈরি হচ্ছে…':'Output download'}</button>
    <div className="flex gap-2 flex-wrap">
     <button className="btn2" onClick={()=>playSfx('pop')}>SFX test</button>
     <button className="btn2" onClick={()=>{navigator.clipboard?.writeText(generateSrt(cues as any));addLog('SRT copied')}}>SRT copy</button>
     <button className="btn2" onClick={()=>{navigator.clipboard?.writeText(buildFfmpegMp4Command({input:'atlas-reel.webm',output:'atlas-reel.mp4'} as any));addLog('MP4 ffmpeg command copied')}}>MP4 command</button>
    </div>
    {log.map((l,i)=><p key={i} className="text-sm">✓ {l}</p>)}
-   <p className="muted text-[11px]">Silence cut, style, music, SFX, layout অটো হবে। Subtitle Muse নিজে বসিয়ে দেবে — model download হবে না।</p>
+   <p className="muted text-[11px]">Silence analysis ও scene plan তৈরি হবে। Apply silence cuts দিয়ে timeline-এ বসান। Subtitle Muse নিজে বসিয়ে দেবে — model download হবে না।</p>
   </div>
   {url&&<video ref={vid} src={url} controls playsInline className="w-full rounded-xl max-h-[420px]"/>}
   {cues.length>0&&<div className="card p-3 text-sm space-y-1"><b>Subtitle timing ({cues.length} cue)</b>

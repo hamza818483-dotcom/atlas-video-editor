@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import type {VisualEffect} from '../types';
+import {EFFECT_LIMITS} from '../lib/clipVisuals';
 
 interface EffectsPanelProps {
-  onAdd: (t: string) => void;
+  onAdd: (effect:VisualEffect) => void;
+  canApply:boolean;
 }
 
 type EffectGroup = 'Motion' | 'Light & Colour' | 'Focus';
@@ -24,10 +27,10 @@ const EFFECTS: EffectDef[] = [
   { id: 'speed-ramp', name: 'Speed Ramp', desc: 'Ease in slow, snap back to speed', group: 'Motion', min: 50, max: 300, step: 5, def: 150, unit: '%' },
   { id: 'freeze-frame', name: 'Freeze Frame', desc: 'Hold the frame, keep audio running', group: 'Motion', min: 0.5, max: 3, step: 0.1, def: 1, unit: 's' },
   { id: 'blur-whip', name: 'Blur Whip', desc: 'Motion-blur whip between shots', group: 'Motion', min: 0, max: 60, step: 1, def: 24, unit: 'px' },
-  { id: 'warm-grade', name: 'Warm Grade', desc: 'Golden skin-tone colour wash', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 40, unit: '%' },
+  { id: 'warm-grade', name: 'Warm Grade', desc: 'Warm colour wash', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 40, unit: '%' },
   { id: 'light-leak', name: 'Light Leak', desc: 'Warm flare bleeding from the edge', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 35, unit: '%' },
-  { id: 'white-flash', name: 'White Flash', desc: 'One-frame flash on the beat', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 70, unit: '%' },
-  { id: 'background-blur', name: 'Background Blur', desc: 'Blur behind subject and captions', group: 'Focus', min: 0, max: 40, step: 1, def: 16, unit: 'px' },
+  { id: 'white-flash', name: 'White Flash', desc: 'Soft flash at the clip start', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 70, unit: '%' },
+  { id: 'background-blur', name: 'Background Blur', desc: 'Fit clip over a blurred copy', group: 'Focus', min: 0, max: 40, step: 1, def: 16, unit: 'px' },
 ];
 
 const GROUPS: EffectGroup[] = ['Motion', 'Light & Colour', 'Focus'];
@@ -92,7 +95,7 @@ function previewStyle(effect: EffectDef, value: number): CSSProperties {
   }
 }
 
-export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
+export default function EffectsPanel({ onAdd,canApply }: EffectsPanelProps) {
   const [values, setValues] = useState<Record<string, number>>(() =>
     Object.fromEntries(EFFECTS.map((e) => [e.id, e.def])),
   );
@@ -109,7 +112,8 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
 
   const add = (effect: EffectDef) => {
     const label = `${effect.name} ${formatValue(effect, values[effect.id] ?? effect.def)}`;
-    onAdd(label);
+    if(!canApply||!Object.prototype.hasOwnProperty.call(EFFECT_LIMITS,effect.id))return;
+    onAdd({id:effect.id as VisualEffect['id'],value:values[effect.id]??effect.def});
     setLastAdded(label);
   };
 
@@ -158,6 +162,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
         })}
       </div>
 
+      <p className="muted text-xs">{canApply?'Effects apply to the selected visual clip and render in export.':'Select a video or image clip to apply effects.'}</p>
       {lastAdded && (
         <p
           className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-800 dark:bg-green-500/10 dark:text-green-300"
@@ -166,7 +171,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
             <path d="M4 12.5l5 5L20 6.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Added to timeline: {lastAdded}
+          Applied to selected clip: {lastAdded}
         </p>
       )}
 
@@ -249,11 +254,12 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
                       />
                       <button
                         type="button"
+                        disabled={!canApply||!Object.prototype.hasOwnProperty.call(EFFECT_LIMITS,effect.id)}
                         onClick={() => add(effect)}
                         aria-label={`Add ${effect.name} at ${formatValue(effect, value)}`}
                         className="shrink-0 rounded-lg bg-gradient-to-br from-[#FF8A50] to-[#FF8A50] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-1 active:scale-[0.97] dark:focus-visible:ring-offset-[#181A1F]"
                       >
-                        + Add
+                        {Object.prototype.hasOwnProperty.call(EFFECT_LIMITS,effect.id)?'+ Add':'Planned'}
                       </button>
                     </div>
                     <div className="mt-0.5 flex justify-between px-0.5 text-[10px] font-medium tabular-nums text-gray-400 dark:text-gray-500">

@@ -1,4 +1,5 @@
 import type {Clip,Project,SubtitleStyle,TrackKind} from '../types';
+import {normalizeTransform,normalizeKeyframes,normalizeEffects,bounded} from './clipVisuals.ts';
 export const EDITOR_API_VERSION='1.0.0';
 const finite=(v:unknown,fallback:number)=>Number.isFinite(Number(v))?Number(v):fallback;
 const tracks:TrackKind[]=['video','audio','text','stock','graphic'];
@@ -8,6 +9,13 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
   start:Math.max(0,finite(raw?.start??fallbackStart,0)),duration:Math.max(.001,finite(raw?.duration??4,4)),
   color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
+  ...(['hard-cut','light-leak','white-flash','blur-whip','punch-zoom','fade'].includes(raw?.transitionIn?.id)?{transitionIn:{id:raw.transitionIn.id,duration:bounded(raw.transitionIn.duration,0,2,.5)}}:{}),
+  ...(raw?.transform?{transform:normalizeTransform(raw.transform)}:{}),
+  ...(Array.isArray(raw?.keyframes)?{keyframes:normalizeKeyframes(raw.keyframes)}:{}),
+  ...(Array.isArray(raw?.effects)?{effects:normalizeEffects(raw.effects)}:{}),
+  ...(raw?.fadeIn!==undefined?{fadeIn:bounded(raw.fadeIn,0,60,0)}:{}),
+  ...(raw?.fadeOut!==undefined?{fadeOut:bounded(raw.fadeOut,0,60,0)}:{}),
+  ...(['music','sfx'].includes(raw?.audioRole)?{audioRole:raw.audioRole}:{}),
   ...(raw?.src?{src:String(raw.src)}:{}),
   ...(['video','audio','image'].includes(raw?.mediaKind)?{mediaKind:raw.mediaKind}:{}),
   ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),
@@ -18,8 +26,8 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
   ...(raw?.muted!==undefined?{muted:!!raw.muted}:{}),
   ...(['Hind Siliguri','Inter'].includes(raw?.textFont)?{textFont:raw.textFont}:{}),
   ...(raw?.textSize!==undefined?{textSize:Math.max(12,Math.min(160,finite(raw.textSize,48)))}:{}),
-  ...(typeof raw?.textColor==='string'&&/^#[0-9a-f]{6}$/i.test(raw.textColor)?{textColor:raw.textColor}:{}),
-  ...(typeof raw?.textGradient==='string'&&/^#[0-9a-f]{6}$/i.test(raw.textGradient)?{textGradient:raw.textGradient}:{}),
+  ...(typeof raw?.textColor==='string'&&/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(raw.textColor)?{textColor:raw.textColor}:{}),
+  ...(typeof raw?.textGradient==='string'&&/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(raw.textGradient)?{textGradient:raw.textGradient}:{}),
   ...(raw?.textShadow!==undefined?{textShadow:Math.max(0,Math.min(32,finite(raw.textShadow,8)))}:{}),
   ...(['bottom','lower-third','center'].includes(raw?.textPosition)?{textPosition:raw.textPosition}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
 }
@@ -33,7 +41,7 @@ export function normalizeProject(raw:any,current:Project):Project{
    size:Number(sub.size||1),entrance:String(sub.entrance||'fade-blur-drift'),sfx:sub.sfx!==false},
   preset:String(raw.preset||current.preset),layout:String(raw.layout||current.layout),
   transition:String(raw.transition||current.transition),
-  musicVolume:Number(raw.musicVolume??current.musicVolume),sfxVolume:Number(raw.sfxVolume??current.sfxVolume)};
+  musicVolume:Number(raw.musicVolume??current.musicVolume),sfxVolume:Number(raw.sfxVolume??current.sfxVolume),duckMusic:typeof raw.duckMusic==='boolean'?raw.duckMusic:current.duckMusic};
 }
 export function encodeProjectParam(p:Project):string{
  const bytes=new TextEncoder().encode(JSON.stringify(p));let bin='';

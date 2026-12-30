@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ClipMediaPreview from './ClipMediaPreview';
 import type { Clip, TrackKind } from '../types';
 import {maxDuration,offsetOf,rateOf} from '../lib/composition';
 import { MIN_SPLIT_DURATION } from '../lib/clipHistory';
@@ -57,6 +58,9 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
   const dragRef = useRef<DragState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  const [viewport,setViewport]=useState({left:0,width:1500});
+  useEffect(()=>{const el=scrollRef.current;if(!el)return;const update=()=>setViewport({left:el.scrollLeft,width:el.clientWidth});
+    const resize=new ResizeObserver(update);resize.observe(el);el.addEventListener('scroll',update,{passive:true});update();return()=>{resize.disconnect();el.removeEventListener('scroll',update)}},[]);
   const total = useMemo(() => {
     const clipEnd = clips.reduce((m, c) => Math.max(m, c.start + c.duration), 0);
     return Math.max(duration, clipEnd, 10);
@@ -66,11 +70,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
   const selected = clips.find((c) => c.id === selectedId) ?? null;
 
   const tickStep = pxPerSec >= 90 ? 1 : pxPerSec >= 45 ? 2 : 5;
+  const beginVisible=Math.max(0,(viewport.left-300)/pxPerSec);
+  const endVisible=(viewport.left+viewport.width+300)/pxPerSec;
   const ticks = useMemo(() => {
     const out: number[] = [];
-    for (let t = 0; t <= total; t += tickStep) out.push(t);
+    for (let t = Math.floor(beginVisible/tickStep)*tickStep; t <= Math.min(total,endVisible); t += tickStep) out.push(t);
     return out;
-  }, [total, tickStep]);
+  }, [total, tickStep, beginVisible,endVisible]);
 
   function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim' | 'trim-left') {
     if (!e.isPrimary || e.button !== 0 || dragRef.current) return;
@@ -236,7 +242,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                   />
                 ))}
                 {clips
-                  .filter((c) => c.track === kind)
+                  .filter((c) => c.track === kind&&(clips.length<150||c.id===selectedId||c.id===draft?.id||(c.start+c.duration>=beginVisible&&c.start<=endVisible)))
                   .map((clip) => {
                     const isSelected = clip.id === selectedId;
                     const shown = draft?.id === clip.id ? draft : clip;
@@ -266,11 +272,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                         }}
                         title={`${clip.title} — drag to move, drag right edge to trim`}
                       >
-                        <span aria-hidden="true" className="pointer-events-none h-2 w-2 shrink-0 rounded-[2px] ring-1 ring-white/35" style={{ backgroundColor: clip.color }} />
-                        <span className="pointer-events-none min-w-0 truncate text-[11px] font-medium text-[#F1F3F7]">
+                        <ClipMediaPreview clip={clip}/>
+                        {clip.keyframes?.filter(k=>k.at>=(clip.sourceOffset??0)&&k.at<=(clip.sourceOffset??0)+clip.duration*rateOf(clip)).map(k=><span key={k.at} title="Transform keyframe" className="pointer-events-none absolute bottom-0 z-[1] h-2 w-2 rotate-45 bg-amber-300" style={{left:((k.at-(clip.sourceOffset??0))/rateOf(clip))*pxPerSec}}/>)}
+                        <span aria-hidden="true" className="relative pointer-events-none h-2 w-2 shrink-0 rounded-[2px] ring-1 ring-white/35" style={{ backgroundColor: clip.color }} />
+                        <span className="relative pointer-events-none min-w-0 truncate text-[11px] font-medium text-[#F1F3F7]">
                           {clip.title}
                         </span>
-                        <span className="pointer-events-none shrink-0 pr-2 font-time text-[10px] text-white/85">
+                        <span className="relative pointer-events-none shrink-0 pr-2 font-time text-[10px] text-white/85">
                           {shown.duration.toFixed(1)}s
                         </span>
                         <div onPointerDown={e=>startDrag(e,clip,'trim-left')} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none border-r border-white/20 bg-black/15" title="Drag to trim left"/>

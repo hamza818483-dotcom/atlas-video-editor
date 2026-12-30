@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
-import type { Clip } from '../types';
+import type { Clip,ClipTransform } from '../types';
+import {transformAt,writeKeyframe,DEFAULT_TRANSFORM} from '../lib/clipVisuals';
+import {sourceTime,kindOf} from '../lib/composition';
 
 export interface InspectorProps {
   selected: Clip | null;
+  time:number;
+  onSeek:(time:number)=>void;
   onDelete: () => void;
   missingMedia?:boolean;
   onRelink?:(file:File)=>void;
@@ -94,15 +97,7 @@ function FineControl({
   );
 }
 
-export default function Inspector({ selected, onDelete, onDuplicate, onUpdate,missingMedia,onRelink }: InspectorProps) {
-  const [opacity, setOpacity] = useState(100);
-  const [scale, setScale] = useState(100);
-
-  useEffect(() => {
-    setOpacity(100);
-    setScale(100);
-  }, [selected?.id]);
-
+export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate, onUpdate,missingMedia,onRelink }: InspectorProps) {
   if (!selected) {
     return (
       <aside className="flex min-h-[180px] w-full flex-col bg-panel text-ink-primary">
@@ -135,6 +130,12 @@ export default function Inspector({ selected, onDelete, onDuplicate, onUpdate,mi
     );
   }
 
+  const visual=!!(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio';
+  const point=Math.max(selected.start,Math.min(time,selected.start+selected.duration));
+  const transform=transformAt(selected,point);
+  const keyAt=sourceTime(selected,point);
+  const hasKey=selected.keyframes?.some(k=>Math.abs(k.at-keyAt)<.002);
+  const updateTransform=(patch:Partial<ClipTransform>)=>onUpdate?.(selected.keyframes?.length?{keyframes:writeKeyframe(selected,point,patch)}:{transform:{...transform,...patch}});
   const seconds = (value: number) => `${value.toFixed(2)}s`;
   const details: Array<[string, string]> = [
     ...(selected.src ? [['Source', selected.src] as [string, string]] : []),
@@ -191,41 +192,32 @@ export default function Inspector({ selected, onDelete, onDuplicate, onUpdate,mi
           <PropertyRow label="Source in"><span>{seconds(selected.sourceOffset??0)}</span></PropertyRow>
           <PropertyRow label="Speed"><select aria-label="Clip speed" className="field" value={selected.rate??1} onChange={e=>onUpdate?.({rate:Number(e.target.value)})}>{[.25,.5,.75,1,1.25,1.5,2,3,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></PropertyRow>
           <PropertyRow label="Volume"><input aria-label="Clip volume" type="number" className="field" min={0} max={100} value={Math.round((selected.volume??1)*100)} onChange={e=>onUpdate?.({volume:Math.max(0,Math.min(1,Number(e.target.value)/100))})}/></PropertyRow>
+          {(['fadeIn','fadeOut'] as const).map(key=><PropertyRow key={key} label={key==='fadeIn'?'Fade in (s)':'Fade out (s)'}><input aria-label={key==='fadeIn'?'Audio fade in':'Audio fade out'} className="field" type="number" min={0} max={Math.min(60,selected.duration)} step={.1} value={selected[key]??0} onChange={e=>onUpdate?.({[key]:Math.max(0,Math.min(60,selected.duration,Number(e.target.value)))})}/></PropertyRow>)}
+          <PropertyRow label="Audio bus"><select aria-label="Audio bus" className="field" value={selected.audioRole??''} onChange={e=>onUpdate?.({audioRole:e.target.value as Clip['audioRole']||undefined})}><option value="">Original</option><option value="music">Music</option><option value="sfx">SFX</option></select></PropertyRow>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.muted} onChange={e=>onUpdate?.({muted:e.target.checked})}/>Mute clip</label>
         </section>}
-        <section className="space-y-3 border-t border-border-subtle pt-3">
+        {selected.track==='text'&&<section className="space-y-2 border-t border-border-subtle pt-3">
+          <label className="label block">Text<textarea aria-label="Edit clip text" className="field" rows={3} value={selected.text??''} onChange={e=>onUpdate?.({text:e.target.value,title:e.target.value||'Text'})}/></label>
+          <PropertyRow label="Text size"><input className="field" aria-label="Text clip size" type="number" min={12} max={160} value={selected.textSize??64} onChange={e=>onUpdate?.({textSize:Math.max(12,Math.min(160,+e.target.value))})}/></PropertyRow>
+          <PropertyRow label="Font"><select className="field" aria-label="Text clip font" value={selected.textFont??'Hind Siliguri'} onChange={e=>onUpdate?.({textFont:e.target.value as Clip['textFont']})}><option>Hind Siliguri</option><option>Inter</option></select></PropertyRow>
+          <PropertyRow label="Position"><select className="field" aria-label="Text clip position" value={selected.textPosition??'bottom'} onChange={e=>onUpdate?.({textPosition:e.target.value as Clip['textPosition']})}><option value="bottom">Bottom</option><option value="center">Center</option><option value="lower-third">Lower third</option></select></PropertyRow>
+          <PropertyRow label="Color"><input className="field" aria-label="Text clip color" type="color" value={selected.textColor??'#ffffff'} onChange={e=>onUpdate?.({textColor:e.target.value})}/></PropertyRow>
+        </section>}
+        {visual&&<section className="space-y-3 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between">
             <h3 className="label">Transform</h3>
-            <button
-              type="button"
-              onClick={() => {
-                setOpacity(100);
-                setScale(100);
-              }}
-              disabled={opacity === 100 && scale === 100}
-              className="text-xs font-medium text-gray-500 transition hover:text-gray-900 disabled:cursor-default disabled:opacity-40 dark:text-zinc-400 dark:hover:text-zinc-100"
-            >
-              Reset
-            </button>
+            <button type="button" onClick={()=>onUpdate?.({transform:DEFAULT_TRANSFORM,keyframes:[]})} className="atlas-ghost text-xs">Reset transform</button>
           </div>
-
-          <FineControl
-            id="inspector-opacity"
-            label="Opacity"
-            value={opacity}
-            min={0}
-            max={100}
-            onChange={setOpacity}
-          />
-          <FineControl
-            id="inspector-scale"
-            label="Scale"
-            value={scale}
-            min={10}
-            max={200}
-            onChange={setScale}
-          />
-        </section>
+          <FineControl id="inspector-opacity" label="Opacity" value={Math.round(transform.opacity)} min={0} max={100} onChange={opacity=>updateTransform({opacity})}/>
+          <FineControl id="inspector-scale" label="Scale" value={Math.round(transform.scale)} min={10} max={250} onChange={scale=>updateTransform({scale})}/>
+          {(['x','y','rotation'] as const).map(k=><PropertyRow key={k} label={k==='rotation'?'Rotation (°)':k.toUpperCase()+' (%)'}><input className="field" type="number" aria-label={k==='rotation'?'Clip rotation':'Clip position '+k} min={k==='rotation'?-180:-100} max={k==='rotation'?180:100} value={Math.round(transform[k])} onChange={e=>updateTransform({[k]:Math.max(k==='rotation'?-180:-100,Math.min(k==='rotation'?180:100,+e.target.value))})}/></PropertyRow>)}
+          <div className="flex items-center justify-between">
+            <h3 className="label">Keyframes</h3><button type="button" className="btn2" onClick={()=>onUpdate?.({keyframes:writeKeyframe(selected,point)})}>{hasKey?'Update keyframe':'Add keyframe'}</button>
+          </div>
+          <p className="text-xs muted">Adjust transform at the playhead to animate between keyframes.</p>
+          {selected.keyframes?.filter(k=>k.at>=sourceTime(selected,selected.start)-.002&&k.at<=sourceTime(selected,selected.start+selected.duration)+.002).map(k=><div key={k.at} className="flex items-center gap-2"><button className="btn2 flex-1" onClick={()=>onSeek(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}>Go to {seconds(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}</button><button className="atlas-ghost" aria-label={'Remove keyframe '+k.at} onClick={()=>onUpdate?.({keyframes:selected.keyframes?.filter(v=>v.at!==k.at)})}>×</button></div>)}
+          {!!selected.effects?.length&&<div className="space-y-2"><h3 className="label">Applied effects</h3>{selected.effects.map(effect=><div className="flex justify-between items-center" key={effect.id}><span className="text-xs">{effect.id} · {effect.value}</span><button type="button" className="atlas-ghost text-xs" aria-label={'Remove '+effect.id} onClick={()=>onUpdate?.({effects:selected.effects?.filter(v=>v.id!==effect.id)})}>Remove</button></div>)}</div>}
+        </section>}
 
         <section className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
           <button type="button" onClick={onDuplicate} className="btn2">

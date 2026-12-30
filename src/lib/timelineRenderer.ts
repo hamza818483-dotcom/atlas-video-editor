@@ -1,13 +1,14 @@
 import type {Clip,SubtitleStyle} from '../types';
 import type {CaptionCue} from '../auto/captions';
 import {frameAt,kindOf,sourceTime,rateOf,activeAt} from './composition';
+import {transformAt,audioLevel} from './clipVisuals';
 export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
 export function readCompositionView():CompositionView{
  const fallback={zoom:1,pan:{x:50,y:32},captionPosition:{x:50,y:16},captionFont:'Hind Siliguri, Inter, sans-serif'};
  try{const f=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}'),p=JSON.parse(localStorage.getItem('atlas-text-pos')||'null');
  return {...fallback,zoom:Number.isFinite(f.zoom)?Math.max(.5,Math.min(2.5,f.zoom)):1,pan:f.pan&&Number.isFinite(f.pan.x)&&Number.isFinite(f.pan.y)?f.pan:fallback.pan,captionPosition:p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:fallback.captionPosition,captionFont:localStorage.getItem('atlas-text-font')||fallback.captionFont}}catch{return fallback}
 }
-export interface Composition {view?:CompositionView;clips:Clip[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number}
+export interface Composition {view?:CompositionView;clips:Clip[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
 type Element=HTMLMediaElement|HTMLImageElement;
 interface Entry{source:string;el:Element;gain?:GainNode}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
@@ -15,14 +16,31 @@ const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElemen
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:number,color:string,width:number,font='Hind Siliguri, Inter, sans-serif'){
   ctx.save();ctx.font=`700 ${size}px ${font}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=size*.12;ctx.fillStyle=color;ctx.fillText(value,x,y,width);ctx.restore();
 }
-function drawCover(ctx:CanvasRenderingContext2D,el:Element,x:number,y:number,w:number,h:number,zoom=1,pan={x:50,y:50}){
+function drawCover(ctx:CanvasRenderingContext2D,el:Element,x:number,y:number,w:number,h:number,zoom=1,pan={x:50,y:50},contain=false){
   const iw=el instanceof HTMLVideoElement?el.videoWidth:el instanceof HTMLImageElement?el.naturalWidth:0;
   const ih=el instanceof HTMLVideoElement?el.videoHeight:el instanceof HTMLImageElement?el.naturalHeight:0;
   if(!iw||!ih||!(el instanceof HTMLVideoElement||el instanceof HTMLImageElement))return;
-  const s=Math.max(w/iw,h/ih)*zoom;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  const s=(contain?Math.min(w/iw,h/ih):Math.max(w/iw,h/ih))*zoom;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
   ctx.drawImage(el,x+(w-iw*s)*pan.x/100,y+(h-ih*s)*pan.y/100,iw*s,ih*s);ctx.restore();
 }
 
+function drawClip(ctx:CanvasRenderingContext2D,el:Element,c:Clip,time:number,x:number,y:number,w:number,h:number,zoom:number,pan?:{x:number;y:number}){
+ const t=transformAt(c,time),effects=c.effects||[],value=(id:string)=>effects.find(e=>e.id===id)?.value||0;
+ const elapsed=time-c.start,unit=Math.min(w,h)/540;
+ const entrance=c.transitionIn,duration=Math.min(c.duration,entrance?.duration??0),strength=duration>0?Math.max(0,1-elapsed/duration):0;
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.globalAlpha=t.opacity/100*(entrance?.id==='fade'?1-strength:1);
+ if(value('background-blur')){ctx.save();ctx.filter=`blur(${value('background-blur')*unit}px)`;drawCover(ctx,el,x,y,w,h,1.12);ctx.restore()}
+ ctx.translate(x+w/2+t.x*w/100,y+h/2+t.y*h/100);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale/100,t.scale/100);ctx.translate(-x-w/2,-y-h/2);
+ const warm=value('warm-grade')/100,blur=value('blur-whip')*unit*Math.max(0,1-elapsed/.45)+(entrance?.id==='blur-whip'?18*unit*strength:0);
+ ctx.filter=`sepia(${warm*.65}) saturate(${1+warm*.35}) blur(${blur}px)`;
+ drawCover(ctx,el,x,y,w,h,zoom*(1+(entrance?.id==='punch-zoom'?.25*strength:0)+(value('punch-zoom')?value('punch-zoom')/100-1:0)*Math.max(0,1-elapsed/.5)),pan,!!value('background-blur'));
+ ctx.filter='none';
+ const leak=Math.max(value('light-leak'),entrance?.id==='light-leak'?70*strength:0);
+ if(leak){const g=ctx.createRadialGradient(x+w,y,0,x+w,y,Math.hypot(w,h)*.72);g.addColorStop(0,`rgba(255,156,62,${leak/100*.65})`);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x,y,w,h)}
+ const flash=Math.max(elapsed<.3?value('white-flash')/100*.5*(1-elapsed/.3):0,entrance?.id==='white-flash'?.4*strength:0);
+ if(flash){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(x,y,w,h)}
+ ctx.restore();
+}
 export class TimelineRenderer {
   private entries=new Map<string,Entry>();
   private audio?:AudioContext;
@@ -81,8 +99,12 @@ export class TimelineRenderer {
     for(const c of comp.clips){
       const e=this.entry(c);if(!e||!isMedia(e.el))continue;
       const el=e.el,active=wanted.has(c.id);
-      const volume=audible.has(c.id)?Math.max(0,Math.min(1,c.volume??1)):0;
-      if(e.gain)e.gain.gain.value=volume;else{el.volume=volume;el.muted=volume===0}
+      const rawBus=c.audioRole==='music'?comp.musicVolume:c.audioRole==='sfx'?comp.sfxVolume:undefined;
+      const unit=(comp.musicVolume??20)>1||(comp.sfxVolume??60)>1?100:1;
+      const bus=rawBus===undefined?1:Math.max(0,Math.min(1,rawBus/unit));
+      const voice=comp.duckMusic&&c.audioRole==='music'&&frame.audible.some(other=>other.id!==c.id&&!other.audioRole);
+      const volume=audible.has(c.id)?audioLevel(c,time,bus*(voice?.25:1)):0;
+      if(e.gain&&this.audio)e.gain.gain.setTargetAtTime(volume,this.audio.currentTime,.025);else{el.volume=volume;el.muted=volume===0}
       if(!active){el.pause();continue}
       if(el.readyState>=1){
         const target=Math.max(0,Math.min(sourceTime(c,time),Number.isFinite(el.duration)?Math.max(0,el.duration-.001):Infinity));
@@ -100,12 +122,13 @@ export class TimelineRenderer {
     if(comp.layout==='left-square-right-panel'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.05,h*.1,w*.46,w*.46];text(ctx,'ATLAS',w*.735,h*.12,w*.035,'#ff8a50',w*.41);text(ctx,comp.subtitle.hero,w*.735,h*.17,w*.045,'#222',w*.41)}
     if(comp.layout==='cream-cards'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.06,h*.05,w*.88,h*.47]}
     if(comp.layout==='speaker-stock-split'){ctx.fillStyle='#14532d';ctx.fillRect(0,0,w,h*.46);rect=[0,h*.46,w,h*.54]}
-    for(const c of frame.visual){const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))drawCover(ctx,el,rect[0],comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rect[2],comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],(comp.view?.zoom??1)*beatScale,comp.view?.pan)}
+    for(const c of frame.visual){const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))drawClip(ctx,el,c,time,rect[0],comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rect[2],comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],(comp.view?.zoom??1)*beatScale,comp.view?.pan)}
     const s=comp.subtitle;
     if(comp.layout==='closing-lower-third'&&frame.visual.length){ctx.fillStyle='#fff';ctx.fillRect(0,h*.66,w,h*.1);text(ctx,s.hero||'ATLAS',w/2,h*.71,w*.045,'#222',w*.9)}
 
     const primary=frame.visual[frame.visual.length-1];
-    const cueTime=comp.cueSource?(primary&&(primary.mediaKey===comp.cueSource||primary.src===comp.cueSource)?sourceTime(primary,time):-1):time;
+    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&(c.mediaKey===comp.cueSource||c.src===comp.cueSource)):undefined;
+    const cueTime=comp.cueSource?(source?sourceTime(source,time):-1):time;
     const cue=comp.cues?.find(c=>cueTime>=c.start&&cueTime<c.end);
     // Source-timed auto captions follow a moved/trimmed/split source.
     const hasCaption=cue||(!comp.cues?.length&&primary&&(s.small||s.hero));
@@ -132,7 +155,7 @@ export class TimelineRenderer {
       const y=h*(c.textPosition==='center'?.5:c.textPosition==='lower-third'?.67:.82)-i*size*1.2;
       ctx.save();const px=(c.textSize??64)*scale;ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
       if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
-      if(c.text)ctx.fillText(c.text,w/2,y,w*.9);ctx.restore();
+      if(c.text){const lines=c.text.split(/\r?\n/);lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9))}ctx.restore();
       if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9)
     });
   }
