@@ -231,6 +231,6 @@ export default function App(){
    </aside>
   </div>
   <BottomNav tab={tab} onTab={openTab} onAction={(a)=>{if(a==='home')setView('home');else if(a==='save')save();else if(a==='load')load();else if(a==='copy')copyJson();else if(a==='downloadJson')downloadJson();else if(a==='import'){const i=document.createElement('input');i.type='file';i.accept='application/json,.json';i.onchange=()=>{const f=i.files?.[0];if(f)importJson(f)};i.click()}}}/></>}
- </div>
  {previewAsset&&<div role="dialog" aria-modal="true" aria-label="Media preview" className="fixed inset-0 z-[100] grid place-items-center bg-black/75 p-4" onClick={()=>setPreviewAsset(null)}><div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded bg-black p-3" onClick={e=>e.stopPropagation()}><button type="button" className="absolute right-2 top-2 z-10 rounded bg-black/70 px-3 py-1 text-white" onClick={()=>setPreviewAsset(null)}>Close</button>{previewAsset.kind==='image'?<img src={previewAsset.url} alt={previewAsset.name} className="max-h-[80vh] w-full object-contain"/>:previewAsset.kind==='audio'?<audio controls autoPlay src={previewAsset.url} className="mt-8 w-full"/>:<video controls autoPlay src={previewAsset.url} className="max-h-[80vh] w-full"/>}</div></div>}
+ </div>
 }
