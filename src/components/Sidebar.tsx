@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 
-export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'StudioPro'|'Canvas'|'Thumbnail'|'Export';
+export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'CutMaster'|'StudioPro'|'Canvas'|'Thumbnail'|'Export'|'Sfx'|'GraphicsBrowser'|'ProPanels'|'AutoZoom'|'Silence'|'CaptionStyle'|'Stock2'|'Music2'|'Beat'|'Templates'|'SafeZone'|'Loudness'|'Speed'|'Filter'|'Shapes'|'Stickers'|'Frames'|'EndScreen'|'Chart'|'Countdown'|'LowerThird'|'Waveform'|'Shortcuts'|'TextAnim'|'Background'|'LogoWatermark'|'ProgressBar'|'ExportBurn';
 
 type Item={tab:EditorTab;label:string;hint:string;path:string};
 const sections:{title:string;items:Item[]}[]=[
@@ -16,6 +16,35 @@ const sections:{title:string;items:Item[]}[]=[
   {tab:'Effects',label:'Effects',hint:'Zoom and grade',path:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z'},
   {tab:'Audio',label:'Audio',hint:'Music and SFX',path:'M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm10-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z'},
   {tab:'Progress',label:'Progress',hint:'Steps and counter',path:'M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6'}]},
+ {title:'More tools',items:[
+  {tab:'Sfx',label:'SFX Library',hint:'Sound effects',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'GraphicsBrowser',label:'Graphics Browser',hint:'5,275 graphics',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'ProPanels',label:'Pro Panels',hint:'Keyframe, mask, colour',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'AutoZoom',label:'Auto Zoom',hint:'Punch-in cues',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Silence',label:'Silence Cut',hint:'Pause removal',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'CaptionStyle',label:'Caption Style',hint:'Subtitle looks',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Stock2',label:'Stock Library',hint:'34 stock clips',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Music2',label:'Music Library',hint:'13 tracks',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Beat',label:'Beat',hint:'Beat hold + pop',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Templates',label:'Templates',hint:'13 short templates',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'SafeZone',label:'Safe Zone',hint:'FB/YT/TikTok guides',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Loudness',label:'Loudness',hint:'LUFS normalize',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Speed',label:'Speed',hint:'Speed ramps',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Filter',label:'Filters',hint:'16 colour grades',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Shapes',label:'Shapes',hint:'35 shapes',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Stickers',label:'Stickers',hint:'48 stickers',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Frames',label:'Frames',hint:'16 frames',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'EndScreen',label:'End Screen',hint:'9 end screens',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Chart',label:'Chart',hint:'Data charts',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Countdown',label:'Countdown',hint:'16 countdowns',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'LowerThird',label:'Lower Third',hint:'12 lower thirds',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Waveform',label:'Waveform',hint:'Audio waveform',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Shortcuts',label:'Shortcuts',hint:'Keyboard map',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'TextAnim',label:'Text Animation',hint:'16 text animations',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'Background',label:'Background',hint:'Blur, gradient, image',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'LogoWatermark',label:'Logo Watermark',hint:'Corner logo',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'ProgressBar',label:'Progress Bar',hint:'Chapters + progress',path:'M4 4h16v16H4zM4 12h16'},
+  {tab:'ExportBurn',label:'Export Burn',hint:'Burn overlays to MP4',path:'M4 4h16v16H4zM4 12h16'}]},
  {title:'Finish',items:[
   {tab:'Presets',label:'Presets',hint:'Motivational, teaching',path:'M12 3l9 5-9 5-9-5 9-5ZM3 13l9 5 9-5'},
   {tab:'Skills',label:'Skills',hint:'336 connected',path:'M12 3l2 5 5 .7-3.6 3.5.9 5.1L12 15l-4.3 2.3.9-5.1L5 8.7 10 8l2-5Z'},
