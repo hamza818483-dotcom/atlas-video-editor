@@ -98,7 +98,7 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
       const requested = command.snap === false ? frame(command.toFrame) : snapFrame(state, command.toFrame, c.id);
       let next = c;
       if (command.edge === 'start') {
-        const newStart = Math.min(end(c) - 1, Math.max(0, c.startFrame - c.sourceInFrame, requested));
+        const newStart = Math.min(end(c) - 1, Math.max(0, c.startFrame - Math.floor(c.sourceInFrame / c.rate), requested));
         const delta = newStart - c.startFrame;
         next = withClip(c, { startFrame: newStart, sourceInFrame: c.sourceInFrame + Math.round(delta * c.rate), durationFrames: c.durationFrames - delta }, state.fps);
       } else {
