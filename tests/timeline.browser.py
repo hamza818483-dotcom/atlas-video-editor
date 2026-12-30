@@ -17,7 +17,7 @@ with sync_playwright() as p:
  expect(undo).to_be_disabled(); expect(redo).to_be_disabled()
  speaker=page.locator('[data-clip-id="c1"]');speaker.click(position={'x':15,'y':20});expect(speaker).to_have_attribute('aria-pressed','true');expect(page.locator('.editor-inspector h3',has_text='Speaker main')).to_be_visible();expect(undo).to_be_disabled()
  page.evaluate('ATLAS_EDITOR.seek(4.25)');page.wait_for_function('Math.abs(ATLAS_EDITOR.getState().time - 128/30) < 1e-9')
- page.keyboard.press('s');expect(page.locator('[data-clip-id]')).to_have_count(6);assert abs(state()[0]['duration']-4.25)<.001
+ page.keyboard.press('s');expect(page.locator('[data-clip-id]')).to_have_count(6);assert abs(state()[0]['duration']-128/30)<.001
  page.keyboard.press('Control+z');expect(page.locator('[data-clip-id]')).to_have_count(5);page.keyboard.press('Control+Shift+z');expect(page.locator('[data-clip-id]')).to_have_count(6);undo.click();expect(page.locator('[data-clip-id]')).to_have_count(5)
  # Move once, then undo in one click despite multiple pointer moves.
  speaker.scroll_into_view_if_needed();box=speaker.bounding_box();x=box['x']+20;y=box['y']+20
