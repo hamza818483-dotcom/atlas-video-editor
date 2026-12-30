@@ -1,4 +1,3 @@
-import {VoiceoverPanel} from './components/VoiceoverPanel';
 
 import {Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import TopBar from './components/TopBar';import Home from './components/Home';import Preview from './components/Preview';import Timeline from './components/Timeline';
@@ -29,6 +28,7 @@ import {flattenCompoundClips,walkLeafClips,stripBlobUrls,nestedTrackIds} from '.
 import {getMediaBlob,loadTimelineProject,putMediaFile,relinkMediaFile,saveTimelineProject} from './timeline/persistence';
 import {useTimelineAutosave,useTimelineEngine} from './timeline/useTimelineEngine';
 import {saveProjectSnapshot} from './lib/projectAutosave';
+import {loadExportState,saveExportState} from './lib/exportState';
 // New panels (33-agent batch) — lazy so the editor shell stays light.
 const SfxLibrary=lazy(()=>import('./components/SfxLibrary'));
 const GraphicsBrowser=lazy(()=>import('./components/GraphicsBrowser'));
@@ -58,6 +58,7 @@ const BackgroundPanel=lazy(()=>import('./components/BackgroundPanel'));
 const LogoWatermarkPanel=lazy(()=>import('./components/LogoWatermarkPanel'));
 const ProgressBarPanel=lazy(()=>import('./components/ProgressBarPanel'));
 const ExportBurnPanel=lazy(()=>import('./components/ExportBurnPanel'));
+const BinsPanel=lazy(()=>import('./components/BinsPanel'));
 
 declare global{interface Window{ATLAS_EDITOR?:any}}
 const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':l==='speaker-stock-split'?'speaker-stock-split':l==='closing-lower-third'?'closing-lower-third':'full';
@@ -75,7 +76,7 @@ const savedSession=readSession();
 const savedProject=(savedSession.project&&typeof savedSession.project==='object')?savedSession.project:{};
 const urlTabRaw=new URLSearchParams(location.search).get('tab')||hashParams().get('tab');
 const initialTab:EditorTab=VALID_TABS.includes(urlTabRaw as EditorTab)?urlTabRaw as EditorTab:VALID_TABS.includes(savedSession.tab)?savedSession.tab:'Subtitle';
-const initialView:'home'|'editor'=hashParams().get('view')==='home'?'home':(urlTabRaw||location.hash.includes('project=')||savedSession.view==='editor')?'editor':'home';
+const liveSession=new URLSearchParams(location.search).get('live')||hashParams().get('live');const initialView:'home'|'editor'=liveSession?'editor':hashParams().get('view')==='home'?'home':(urlTabRaw||location.hash.includes('project=')||savedSession.view==='editor')?'editor':'home';
 const savedClips:Clip[]=Array.isArray(savedProject.clips)?savedProject.clips.map((c:any)=>normalizeClip(c)):[];
 const DEFAULT_CLIPS:Clip[]=[{id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},{id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#3F5A4C'},{id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#5A4A3A'},{id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#7A4E38'},{id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#3A4A66'}];
 const initialTimeline=migrateTimeline(savedProject.timeline??(Array.isArray(savedProject.clips)?savedClips:DEFAULT_CLIPS));
@@ -94,7 +95,7 @@ export default function App(){
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
  useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
  const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
- const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
+ const [chrome,setChrome]=useState(()=>loadExportState());const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
  const {state:timeline,command:timelineCommand,setClips,undo,redo,reset:resetTimeline,canUndo,canRedo}=useTimelineEngine(initialTimeline);
  const clips=timeline.clips;fpsRef.current=timeline.fps;
  const [projectId]=useState(()=>typeof savedSession.projectId==='string'?savedSession.projectId:makeTimelineId('project'));
@@ -320,7 +321,7 @@ export default function App(){
    <section data-live-target="panel" id="editor-panel" className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
     <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-[17px] font-bold leading-tight">{TAB_LABELS[tab]?.[0]||tab}</h2><p className="text-xs muted">{GROUP_OF[tab]?GROUP_OF[tab]+' › ':''}{TAB_LABELS[tab]?.[1]||tab}</p></div>
      {apiStatus&&<span role="status" className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
-    {tab==='Media'&&<MediaPanel items={assets.filter(a=>!hiddenAssets.includes(a.id))} onImport={importAssets} onAdd={addAsset} onPreview={openAsset} onRemove={a=>setHiddenAssets(prev=>[...prev,a.id])} onAddText={()=>openTab('Text')}/>}
+    {tab==='Media'&&<><MediaPanel items={assets.filter(a=>!hiddenAssets.includes(a.id))} onImport={importAssets} onAdd={addAsset} onPreview={openAsset} onRemove={a=>setHiddenAssets(prev=>[...prev,a.id])} onAddText={()=>openTab('Text')}/><Suspense fallback={null}><BinsPanel items={assets} clips={clips} onAdd={addAsset} onPreview={openAsset} onStatus={setApiStatus}/></Suspense></>}
     {tab==='Subtitle'&&<><SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/><TimelineSubtitles clips={clips} onImport={next=>{setClips(prev=>[...prev,...next]);setApiStatus('Subtitles imported')}}/></>}
     {tab==='Text'&&<TextPanel onAdd={(t,style)=>addClip({title:t,text:t,track:'text',start:time,duration:4,...style})}/>}
     {tab==='Stock'&&<StockPanel onAdd={(t:any)=>typeof t==='string'?add(t,'stock'):(()=>{const c=addClip({title:t.title,track:'stock',src:t.url,mediaKind:'video',start:time,duration:4});setSelectedId(c.id)})()}/>}
@@ -328,16 +329,13 @@ export default function App(){
     {tab==='Layouts'&&<LayoutsPanel layout={layout} setLayout={setLayout}/>}
     {tab==='Transitions'&&<TransitionsPanel transition={selected?.transitionIn?.id??transition} clipSelected={!!selected&&(!!selected.src||!!selected.mediaKey)&&kindOf(selected)!=='audio'&&!nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} initialDuration={selected?.transitionIn?.duration} setTransition={(id,duration)=>{setTransition(id);if(selected&&(selected.src||selected.mediaKey)&&kindOf(selected)!=='audio')updateSelected({transitionIn:{id:id as ClipTransition['id'],duration:duration??0.5}})}}/>}
     {tab==='Effects'&&<EffectsPanel canApply={!!selected&&(!!selected.src||!!selected.mediaKey)&&kindOf(selected)!=='audio'&&!nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} onAdd={effect=>{if(selected)updateSelected({effects:[...(selected.effects||[]).filter(e=>e.id!==effect.id),effect]})}}/>}
-    {tab==='Audio'&&<><AudioPanel ducking={duckMusic} setDucking={setDuckMusic} musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?void addSoundEffect(t):addClip({title:t.title,track:'audio',src:t.url,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:1,audioRole:'music'})}/><VoiceoverPanel available={timeline.tracks.some(t=>t.kind==='audio'&&!t.locked)} getAnchor={()=>{setPlaying(false);return {time:stateRef.current.time,epoch:projectLoadEpoch.current}}} onInsert={async(file,anchor)=>{
-      const check=()=>{if(anchor.epoch!==projectLoadEpoch.current)throw new Error('Project changed — discard this take and record in the current project');if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked))throw new Error('Unlock an audio track first')};
-      check();const asset=await makeAsset(file);try{check()}catch(e){URL.revokeObjectURL(asset.url);throw e}registerAssets([asset]);addAsset(asset,anchor.time);setPlaying(false);setTime(anchor.time);
-    }}/></>}
+    {tab==='Audio'&&<AudioPanel ducking={duckMusic} setDucking={setDuckMusic} musicVolume={musicVolume} setMusicVolume={setMusicVolume} sfxVolume={sfxVolume} setSfxVolume={setSfxVolume} onAdd={(t:any)=>typeof t==='string'?void addSoundEffect(t):addClip({title:t.title,track:'audio',src:t.url,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:1,audioRole:'music'})}/>}
     {tab==='Progress'&&<ProgressPanel onAdd={(t)=>add(t,'graphic')}/>}
     {tab==='Presets'&&<PresetsPanel preset={preset} setPreset={setPreset} onApply={(p:any)=>{setPreset(p.id);setLayout(p.layout);setTransition(p.transition);setSubtitle((s:any)=>({...s,...p.subtitle,small:s.small,hero:s.hero}));setMusicVolume(Math.round(p.musicVolume*100));setSfxVolume(Math.round(p.sfxVolume*100));setApiStatus(p.name+' applied')}}/>}
-    {tab==='Skills'&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(x as EditorTab)}/>}
-    {tab==='Systems'&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(x as EditorTab)}/>}
+    {(tab==='Skills'||tab==='Tools')&&<SkillsPanel project={project} onApplySkill={applySkill} setPreset={setPreset} setTab={(x:string)=>setTab(x as EditorTab)}/>}
+    {(tab==='Systems'||tab==='Tools')&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(x as EditorTab)}/>}
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
-    {tab==='Pro'&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
+    {(tab==='Pro'||tab==='StudioPro')&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
     {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
     {tab==='CutMaster'&&<CutMasterPanel onAdd={(t:string)=>add(t,'graphic')} onVideo={cutMasterUpload} onCues={setCues} onDuration={setDuration} initialFile={videoFile} onApplyCuts={applyCuts} onExport={()=>openTab('Export')}/>}
     {tab==='StudioPro'&&<StudioProPanel onAdd={(t:string)=>add(t,'graphic')}/>}
@@ -345,34 +343,34 @@ export default function App(){
     {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}
     <Suspense fallback={<p className="muted text-sm">Loading panel…</p>}>
-    {tab==='Sfx'&&<SfxLibrary onAdd={async(name,atTime)=>{if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked))throw new Error('Unlock an audio track first');const {renderSfxFile}=await import('./components/SfxLibrary');const a=await makeAsset(await renderSfxFile(name));if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked)){URL.revokeObjectURL(a.url);throw new Error('Unlock an audio track first')}registerAssets([a]);addClip({title:'SFX: '+name,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',start:atTime,duration:a.duration,sourceDuration:a.duration,audioRole:'sfx',volume:1});}} playheadTime={time} volume={sfxVolume} onVolumeChange={setSfxVolume}/>}
-    {tab==='GraphicsBrowser'&&<GraphicsBrowser onAdd={(item:any)=>add(item?.name||item?.title||'Graphic','graphic')}/>}
-    {tab==='ProPanels'&&<ProPanels/>}
+    {(tab==='Sfx'||tab==='Audio')&&<SfxLibrary onAdd={async(name,atTime)=>{if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked))throw new Error('Unlock an audio track first');const {renderSfxFile}=await import('./components/SfxLibrary');const a=await makeAsset(await renderSfxFile(name));if(!stateRef.current.project.timeline!.tracks.some(t=>t.kind==='audio'&&!t.locked)){URL.revokeObjectURL(a.url);throw new Error('Unlock an audio track first')}registerAssets([a]);addClip({title:'SFX: '+name,track:'audio',src:a.url,mediaKey:a.id,mediaKind:'audio',start:atTime,duration:a.duration,sourceDuration:a.duration,audioRole:'sfx',volume:1});}} playheadTime={time} volume={sfxVolume} onVolumeChange={setSfxVolume}/>}
+    {(tab==='GraphicsBrowser'||tab==='Graphics')&&<GraphicsBrowser onAdd={(item:any)=>add(item?.name||item?.title||'Graphic','graphic')}/>}
+    {(tab==='ProPanels'||tab==='StudioPro')&&<ProPanels/>}
     {tab==='AutoZoom'&&<AutoZoomPanel onAdd={(t:string)=>add(t,'graphic')} cues={cues} currentTime={time} duration={duration}/>}
-    {tab==='Silence'&&<SilencePanel onAdd={(t:string)=>add(t,'graphic')} durationMs={Math.round(duration*1000)}/>}
-    {tab==='CaptionStyle'&&<CaptionStylePanel smallText={subtitle.small} heroText={subtitle.hero} onApply={(cfg:any)=>{if(cfg?.heroColor)setSubtitle(s=>({...s,heroColor:cfg.heroColor}));setApiStatus('Caption style applied')}}/>}
-    {tab==='Stock2'&&<StockPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Stock',track:'stock',src:t.url||t.src,mediaKind:'video',start:time,duration:t.duration||4})}/>}
-    {tab==='Music2'&&<MusicPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Music',track:'audio',src:t.url||t.src,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:musicVolume/100,audioRole:'music'})} volume={musicVolume} onVolumeChange={setMusicVolume} ducking={duckMusic} onDuckingChange={setDuckMusic}/>}
+    {(tab==='Silence'||tab==='CutMaster')&&<SilencePanel onAdd={(t:string)=>add(t,'graphic')} durationMs={Math.round(duration*1000)}/>}
+    {(tab==='CaptionStyle'||tab==='Subtitle')&&<CaptionStylePanel smallText={subtitle.small} heroText={subtitle.hero} onApply={(cfg:any)=>{if(cfg?.heroColor)setSubtitle(s=>({...s,heroColor:cfg.heroColor}));setApiStatus('Caption style applied')}}/>}
+    {(tab==='Stock2'||tab==='Stock')&&<StockPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Stock',track:'stock',src:t.url||t.src,mediaKind:'video',start:time,duration:t.duration||4})}/>}
+    {(tab==='Music2'||tab==='Audio')&&<MusicPanel2 onAdd={(t:any)=>addClip({title:t.title||t.name||'Music',track:'audio',src:t.url||t.src,mediaKind:'audio',start:time,duration:Math.min(90,Math.max(4,duration-time)),volume:musicVolume/100,audioRole:'music'})} volume={musicVolume} onVolumeChange={setMusicVolume} ducking={duckMusic} onDuckingChange={setDuckMusic}/>}
     {tab==='Beat'&&<BeatPanel cues={cues} duration={duration} onAdd={(t:string)=>add(t,'graphic')}/>}
-    {tab==='Templates'&&<TemplatesPanel onApply={(t:any)=>{if(t?.preset)setPreset(t.preset);if(t?.layout)setLayout(t.layout);setApiStatus((t?.name||'Template')+' applied')}}/>}
+    {(tab==='Templates'||tab==='Presets')&&<TemplatesPanel onApply={(t:any)=>{if(t?.preset)setPreset(t.preset);if(t?.layout)setLayout(t.layout);setApiStatus((t?.name||'Template')+' applied')}}/>}
     {tab==='SafeZone'&&<div className="relative mx-auto aspect-[9/16] max-h-[520px] w-full max-w-[300px] overflow-hidden rounded-xl bg-black"><SafeZoneOverlay/></div>}
     {tab==='Loudness'&&<LoudnessPanel onDuckingChange={setDuckMusic}/>}
     {tab==='Speed'&&<SpeedPanel duration={duration} onApply={(p:any)=>{if(selected&&typeof p?.rate==='number')updateSelected({rate:p.rate});setApiStatus('Speed applied')}}/>}
-    {tab==='Filter'&&<FilterPanel onAdd={(t:string)=>add(t,'graphic')}/>}
-    {tab==='Shapes'&&<ShapesPanel onAdd={(s:any)=>add(s?.name||s?.title||'Shape','graphic')}/>}
-    {tab==='Stickers'&&<StickersPanel onAdd={(s:any)=>add(s?.name||s?.title||'Sticker','graphic')}/>}
-    {tab==='Frames'&&<FramesPanel onApply={(f:any)=>add('Frame: '+(f?.name||f?.id||'frame'),'graphic')}/>}
+    {(tab==='Filter'||tab==='Effects')&&<FilterPanel onAdd={(t:string)=>add(t,'graphic')}/>}
+    {(tab==='Shapes'||tab==='Graphics')&&<ShapesPanel onAdd={(s:any)=>add(s?.name||s?.title||'Shape','graphic')}/>}
+    {(tab==='Stickers'||tab==='Graphics')&&<StickersPanel onAdd={(s:any)=>add(s?.name||s?.title||'Sticker','graphic')}/>}
+    {(tab==='Frames'||tab==='Graphics')&&<FramesPanel onApply={(f:any)=>add('Frame: '+(f?.name||f?.id||'frame'),'graphic')}/>}
     {tab==='EndScreen'&&<EndScreenPanel onAdd={(t:string)=>add(t,'graphic')}/>}
     {tab==='Chart'&&<ChartPanel onAdd={(t:string)=>add(t,'graphic')}/>}
     {tab==='Countdown'&&<CountdownPanel onAdd={(s:any)=>add(s?.label||s?.name||'Countdown','graphic')}/>}
     {tab==='LowerThird'&&<LowerThirdPanel onApply={(p:any)=>add(p?.title||p?.name||'Lower third','text')}/>}
     {tab==='Waveform'&&<WaveformPanel duration={duration} currentTime={time} onSeek={setTime}/>}
     {tab==='Shortcuts'&&<ShortcutsPanel/>}
-    {tab==='TextAnim'&&(selected?.track==='text'&&!selected.compound&&!nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)?<><p className="muted p-2 text-xs">Apply to selected text clip. Canvas preview and export use the same timeline animation; card samples are illustrative.</p><TextAnimPanel key={selected.id} initialId={selected.textMotion?.id} sampleText={selected.text??subtitle.hero} onApply={a=>{updateSelected({textMotion:{id:a.id,duration:a.durationMs/1000*(selected.rate??1),sourceOrigin:selected.sourceOffset??0}});setPlaying(false);setTime(selected.start);setApiStatus('Text clip animation applied — play to preview')}}/></>:<div className="card p-3 text-xs">Select an unlocked text clip on the timeline to apply an animation.<button className="btn2 mt-2 block" onClick={()=>openTab('Text')}>Open text tools</button></div>)}
-    {tab==='Background'&&<BackgroundPanel onChange={(cfg:any)=>setApiStatus('Background: '+(cfg?.kind||'updated'))}/>}
-    {tab==='LogoWatermark'&&<LogoWatermarkPanel onChange={()=>setApiStatus('Logo watermark updated')}/>}
-    {tab==='ProgressBar'&&<ProgressBarPanel onChange={()=>setApiStatus('Progress bar updated')}/>}
-    {tab==='ExportBurn'&&<ExportBurnPanel projectName={name}/>}
+    {(tab==='TextAnim'||tab==='Subtitle')&&<TextAnimPanel sampleText={subtitle.hero} onApply={(a:any)=>{if(a?.id)setSubtitle(s=>({...s,entrance:a.id}));setApiStatus('Text animation applied')}}/>}
+    {tab==='Background'&&<BackgroundPanel value={chrome.background} onChange={(background:any)=>{setChrome(saveExportState({...chrome,background}));setApiStatus('Background saved')}}/>}
+    {tab==='LogoWatermark'&&<LogoWatermarkPanel value={chrome.logo} onChange={(logo:any)=>{setChrome(saveExportState({...chrome,logo}));setApiStatus('Logo saved')}}/>}
+    {(tab==='ProgressBar'||tab==='Progress')&&<ProgressBarPanel value={chrome.progressBar} onChange={(progressBar:any)=>{setChrome(saveExportState({...chrome,progressBar}));setApiStatus('Progress bar saved')}}/>}
+    {(tab==='ExportBurn'||tab==='Export')&&<ExportBurnPanel projectName={name}/>}
     </Suspense>
     {tab==='Export'&&<ExportPanel projectName={name} composition={composition} onStart={()=>setPlaying(false)}/>}
    </section>
@@ -382,7 +380,7 @@ export default function App(){
    <section data-live-target="timeline" aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
      <Timeline clips={resolvedClips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={activeSelectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={canSplit} onDelete={deleteSelected} onRippleDelete={ripple} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></section>
    <aside data-live-target="inspector" className="editor-inspector min-h-0 min-w-0">
-    <Inspector selected={selected} audioSource={resolvedClips.find(c=>c.id===selected?.id)?.src} locked={!!selected&&nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!(selected?.mediaKey||selected?.mediaId)&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const copy={...selected,id:newClipId(),groupId:undefined,startFrame:undefined,start:selected.start+selected.duration};setClips(c=>[...c,copy]);setSelectedId(copy.id)}}}/>
+    <Inspector selected={selected} locked={!!selected&&nestedTrackIds(selected).some(id=>timeline.tracks.find(t=>t.id===id)?.locked)} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!(selected?.mediaKey||selected?.mediaId)&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const copy={...selected,id:newClipId(),groupId:undefined,startFrame:undefined,start:selected.start+selected.duration};setClips(c=>[...c,copy]);setSelectedId(copy.id)}}}/>
     <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-3 text-[11px] font-medium muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
   </div>

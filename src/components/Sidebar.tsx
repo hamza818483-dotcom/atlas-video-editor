@@ -73,11 +73,12 @@ function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:Editor
  </button>;
 }
 
+const MERGED_TABS=new Set(['Stock2','Music2','Sfx','GraphicsBrowser','Shapes','Stickers','Frames','ProgressBar','CaptionStyle','TextAnim','Filter','ProPanels','Pro','Templates','Skills','Systems','Silence','ExportBurn']);
 function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
  return <nav aria-label="Editor" className="atlas-nav-sections space-y-3 p-2">
   {sections.map(s=><div key={s.title}>
    <p className="atlas-nav-heading px-3 pb-1 text-[11px] font-medium text-ink-muted">{s.title}</p>
-   <div className="space-y-1">{s.items.map(it=><NavItem key={it.tab} item={it} active={tab===it.tab} onPick={onPick}/>)}</div>
+   <div className="space-y-1">{s.items.filter(it=>!MERGED_TABS.has(it.tab)).map(it=><NavItem key={it.tab} item={it} active={tab===it.tab} onPick={onPick}/>)}</div>
   </div>)}
  </nav>;
 }

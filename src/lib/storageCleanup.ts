@@ -181,7 +181,7 @@ export function pruneLargeLocalStorageKeys(): string[] {
       if (!key) continue;
       const value = localStorage.getItem(key) ?? '';
       const tooBig = value.length > 500_000 && !EDIT_STATE_KEY.test(key);
-      const dataBlob = value.length > 131_072 && value.includes('data:')&&!EDIT_STATE_KEY.test(key);
+      const dataBlob = value.length > 131_072 && value.includes('data:') && !EDIT_STATE_KEY.test(key);
       if (MODEL_CACHE_PATTERN.test(key) || tooBig || dataBlob) {
         localStorage.removeItem(key);
         removed.push(key);
@@ -205,7 +205,7 @@ export async function cleanupStorageOnLoad(): Promise<CleanupReport> {
     unregisteredWorkers,
     removedIdbRecords: idb.removedRecords + media.removed,
     removedIdbDatabases: idb.removedDatabases,
-    prunedLocalStorageKeys: pruneLargeLocalStorageKeys(),
+    prunedLocalStorageKeys: [...pruneLargeLocalStorageKeys(), ...trimLocalStorageProjects()],
   };
 }
 
@@ -257,10 +257,20 @@ export async function storageBreakdown(): Promise<StorageBreakdown> {
     out.cacheMB = Math.round((bytes / MB) * 10) / 10;
   } catch { /* CacheStorage nai */ }
   try {
-    const rows=await listMediaRecs();
-    out.idbVideoMB=Math.round(rows.reduce((n,r)=>n+r.size,0)/MB*10)/10;
-    out.idbVideoName=rows.length?`${rows.length} media records`:null;
-  }catch{/* IDB unavailable */}
+    const db = await openMediaDb();
+    try {
+      if (db.objectStoreNames.contains(MEDIA_STORE)) {
+        const rec: any = await new Promise((res) => {
+          const rq = db.transaction(MEDIA_STORE).objectStore(MEDIA_STORE).get(MEDIA_KEY);
+          rq.onsuccess = () => res(rq.result);
+          rq.onerror = () => res(null);
+        });
+        const size = Number(rec?.size) || Number(rec?.blob?.size) || 0;
+        out.idbVideoMB = Math.round((size / MB) * 10) / 10;
+        out.idbVideoName = typeof rec?.name === 'string' ? rec.name : null;
+      }
+    } finally { db.close(); }
+  } catch { /* IDB nai */ }
   try {
     let chars = 0;
     for (let i = 0; i < localStorage.length; i++) {
@@ -279,7 +289,7 @@ export function formatStorageBreakdown(b: StorageBreakdown): string {
     `Cache: ${b.cacheCount}টা (${b.cacheMB} MB)${b.cacheNames.length ? ` — ${b.cacheNames.join(', ')}` : ''}`,
     `Save করা ভিডিও: ${b.idbVideoMB} MB${b.idbVideoName ? ` (${b.idbVideoName})` : ''}`,
     `Settings/project (localStorage): ${b.localStorageKB} KB`,
-    `ফোনে নতুন media cache সর্বোচ্চ ${MEDIA_CAP_MB} MB; বড় ফাইল শুধু বর্তমান ট্যাবে থাকবে। Desktop-এ এই সীমা নেই।`,
+    `সীমা: ভিডিও সর্বোচ্চ ${MEDIA_CAP_MB} MB, একটাই copy, model download বন্ধ (subtitle Muse বসাবে)`,
   ];
   return lines.join('\n');
 }
@@ -288,6 +298,7 @@ export function formatStorageBreakdown(b: StorageBreakdown): string {
 export async function clearAllStorage(): Promise<void> {
   await Promise.all([deleteAllCaches(), unregisterServiceWorkers()]);
   pruneLargeLocalStorageKeys();
+  trimLocalStorageProjects();
   await clearVideoFile();
   await pruneIndexedDbVideos(0);
   await deleteRecs(await listMediaRecs());
@@ -312,7 +323,6 @@ function openDb(name: string): Promise<IDBDatabase | null> {
   return new Promise((res) => {
     try {
       const r = indexedDB.open(name);
-      r.onupgradeneeded = () => { r.transaction?.abort(); };
       r.onsuccess = () => res(r.result);
       r.onerror = r.onblocked = () => res(null);
     } catch { res(null); }
@@ -381,14 +391,55 @@ function referencedMediaIds(): Set<string> {
 }
 /** Dedupe 3-DB copies, keep referenced/latest, enforce 25MB cap. */
 export async function pruneAllMedia(): Promise<{ removed: number; keptMB: number }> {
- try {
-   const recs=await listMediaRecs(),canonical=new Map(recs.filter(r=>r.db==='atlas-video-editor-timeline').map(r=>[r.id,r]));
-   // Never evict the only copy or old projects automatically. Remove only
-   // legacy duplicates with the same identity and size as a canonical blob.
-   const drop=recs.filter(r=>r.db!=='atlas-video-editor-timeline'&&r.id&&r.size>0&&canonical.get(r.id)?.size===r.size);
-   const removed=await deleteRecs(drop),remaining=recs.filter(r=>!drop.includes(r));
-   return {removed,keptMB:Math.round(remaining.reduce((n,r)=>n+r.size,0)/MB*10)/10};
- }catch{return {removed:0,keptMB:0}}
+  try {
+    const recs = await listMediaRecs();
+    if (!recs.length) return { removed: 0, keptMB: 0 };
+    const ref = referencedMediaIds();
+    // Prefer timeline/media copy; drop same-id duplicates elsewhere.
+    const seenId = new Set<string>();
+    const drop: MediaRec[] = [];
+    let keep: MediaRec[] = [];
+    for (const r of recs) {
+      if (r.id && seenId.has(r.id)) { drop.push(r); continue; }
+      if (r.id) seenId.add(r.id);
+      keep.push(r);
+    }
+    // Unreferenced + not newest = old video, delete.
+    const newest = [...keep].sort((a, b) => b.savedAt - a.savedAt)[0];
+    keep = keep.filter((r) => {
+      const ok = ref.has(r.id) || r === newest;
+      if (!ok) drop.push(r);
+      return ok;
+    });
+    // Cap: drop oldest first; single file over cap is not persisted.
+    let total = keep.reduce((s, r) => s + r.size, 0);
+    for (const r of [...keep].sort((a, b) => a.savedAt - b.savedAt)) {
+      if (total <= MEDIA_CAP_BYTES) break;
+      drop.push(r); total -= r.size; keep = keep.filter((k) => k !== r);
+    }
+    // Timeline projects: latest 1 only.
+    const tdb = await openDb('atlas-video-editor-timeline');
+    if (tdb) {
+      try {
+        if (tdb.objectStoreNames.contains('projects')) {
+          const vals: any[] = await new Promise((res) => {
+            const rq = tdb.transaction('projects').objectStore('projects').getAll();
+            rq.onsuccess = () => res(rq.result ?? []); rq.onerror = () => res([]);
+          });
+          const sorted = [...vals].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          const oldIds = sorted.slice(1).map((v) => v.id).filter(Boolean);
+          if (oldIds.length) await new Promise<void>((res) => {
+            const tx = tdb.transaction('projects', 'readwrite');
+            const st = tx.objectStore('projects');
+            for (const id of oldIds) st.delete(id);
+            tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => res();
+          });
+        }
+      } catch { /* skip */ } finally { tdb.close(); }
+    }
+    const removed = await deleteRecs(drop);
+    return { removed, keptMB: Math.round((total / MB) * 10) / 10 };
+  } catch { return { removed: 0, keptMB: 0 }; }
 }
 /** localStorage: snapshots newest 3/project, my-videos newest 5, saved projects newest 1. */
 export function trimLocalStorageProjects(): string[] {

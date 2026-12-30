@@ -188,13 +188,25 @@ const MORE: Preset[] = [
  {id:'battles',name:'Battles Info',description:'Yellow topic pill, white+yellow title, red hook number, info cards.',layout:'full',transition:'slide',subtitle:{small:'মাস্ট-নো লাইন',hero:'Idioms',heroColor:'#FFD400',gradient:false,scrimOpacity:0.45,size:64,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'rich gradient, yellow pill red hook',screenChange:'info card stack, timer MCQ',animation:'card stagger',sfx:'tick list ding answer'},
  {id:'udvash-vs',name:'Udvash VS Table',description:'Smartboard vs-table live fill, tick/cross, board never vanishes.',layout:'smartboard',transition:'hard-cut',subtitle:{small:'ডেঙ্গু',hero:'ম্যালেরিয়া',heroColor:'#FF8A50',gradient:false,scrimOpacity:0.35,size:56,entrance:'fade',sfx:true},musicVolume:0,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'clean classroom',screenChange:'table row fill',animation:'tick/cross annotation',sfx:'tick row ding verdict'},
  {id:'product-demo',name:'Product Demo Explainer',description:'Studio talking head → hands closeup proof → screen recording → comparison table → warning → CTA. Digitonics 9eSIM ref 2026-12-30.',layout:'full',transition:'slide',subtitle:{small:'নিজে দেখে নাও',hero:'প্রমাণসহ',heroColor:'#00AAFF',gradient:true,scrimOpacity:0.42,size:56,entrance:'pop',sfx:true},musicVolume:0.2,sfxVolume:0.5,font:'Hind Siliguri Bold',gradientCss:'white→sky #BAE6FD, blue accent, logo corner',screenChange:'talking→closeup→screen→table→warning→CTA hard/slide cut',animation:'product hold-up, screen zoom, table row tick',sfx:'click tap, swipe scene, ding number/result'},
+ {id:'karaoke',name:'Karaoke',description:'Hind Siliguri Bold white, spoken word glyphs colour-fill purple #793CD5 at exact onset, done words stay purple, no box/pill. Bottom safe zone, face clear.',layout:'full',transition:'hard-cut',subtitle:{small:'কথা অনুযায়ী',hero:'প্রতিটি শব্দ',heroColor:'#793CD5',gradient:false,scrimOpacity:0.5,size:56,entrance:'karaoke',sfx:false},musicVolume:0,sfxVolume:0.55,font:'Hind Siliguri Bold',gradientCss:'none, purple #793CD5 spoken-word colour-fill (glyphs only, no box)',screenChange:'speaker centred, no layout change',animation:'karaoke colour-fill exact onset',sfx:'whoosh/thud keyword only, no music bed'},
 ];
 export const PRESETS: Preset[] = [...BASE_PRESETS.map(p=>({...p,...(META[p.id]||{font:'Hind Siliguri Bold',gradientCss:'',screenChange:'',animation:p.subtitle.entrance,sfx:p.subtitle.sfx?'pop':'none'})})),...MORE];
 
 /** Preset applied to a brand-new project when none is chosen. */
 export const DEFAULT_PRESET: Preset = PRESETS[0];
 
+/**
+ * Legacy preset ids that resolve to a canonical id instead of silently
+ * falling back to motivational (pipeline/editor-link hand-off used
+ * "karaoke-locked"; the old caption style was "karaoke-purple").
+ */
+const PRESET_ALIASES: Record<string, string> = {
+  "karaoke-locked": "karaoke",
+  "karaoke-purple": "karaoke",
+};
+
 /** Look up a preset by id, falling back to {@link DEFAULT_PRESET}. */
 export function getPreset(id: string): Preset {
-  return PRESETS.find((preset) => preset.id === id) ?? DEFAULT_PRESET;
+  const canonical = PRESET_ALIASES[id] ?? id;
+  return PRESETS.find((preset) => preset.id === canonical) ?? DEFAULT_PRESET;
 }

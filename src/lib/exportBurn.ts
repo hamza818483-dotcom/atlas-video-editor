@@ -32,7 +32,7 @@
  *     it is not tied to realtime playback.
  */
 
-export type BurnOverlayKind = 'text' | 'card' | 'icon' | 'image';
+export type BurnOverlayKind = 'text' | 'card' | 'icon' | 'image' | 'video';
 
 interface BurnOverlayBase {
   id?: string;
@@ -110,7 +110,18 @@ export interface BurnImageOverlay extends BurnOverlayBase {
   label?: string;
 }
 
-export type BurnOverlay = BurnTextOverlay | BurnCardOverlay | BurnIconOverlay | BurnImageOverlay;
+export interface BurnVideoOverlay extends BurnOverlayBase {
+  kind: 'video';
+  /** Stock/overlay video URL. Drawn from a cached muted looping <video>;
+   *  never fed to HTMLImageElement (an mp4 in an Image never decodes). */
+  src?: string;
+  source?: BurnImageOverlay['source'];
+  aspect?: number;
+  radiusPct?: number;
+  label?: string;
+}
+
+export type BurnOverlay = BurnTextOverlay | BurnCardOverlay | BurnIconOverlay | BurnImageOverlay | BurnVideoOverlay;
 
 export interface BurnDrawStats {
   /** Ids (or kind:index) actually painted this frame. */
@@ -158,29 +169,77 @@ function cachedImage(src: string): HTMLImageElement {
   return img;
 }
 
+const videoCache = new Map<string, HTMLVideoElement>();
+
+function cachedVideo(src: string): HTMLVideoElement {
+  let video = videoCache.get(src);
+  if (!video) {
+    video = document.createElement('video');
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    if (!src.startsWith('blob:') && !src.startsWith('data:')) video.crossOrigin = 'anonymous';
+    video.src = src;
+    videoCache.set(src, video);
+  }
+  return video;
+}
+
+/** Extra chrome assets preloadBurnAssets should also warm up. */
+export interface BurnChromeAssets {
+  background?: Partial<BurnBackgroundConfig> | null;
+  logo?: Partial<BurnLogoSettings> | null;
+}
+
 /**
- * Preload every image overlay + wait for webfonts, so the first recorded
- * frame is not missing stock or falling back to a system font.
- * Call once before starting the recorder/encoder.
+ * Preload every image/video overlay, background image and logo + wait for
+ * webfonts, so the first recorded frame is not missing stock or falling
+ * back to a system font. Call once before starting the recorder/encoder.
+ * Never hangs: each asset races a timeout and lands in `failed`.
  */
 export async function preloadBurnAssets(
   overlays: readonly BurnOverlay[],
+  chrome?: BurnChromeAssets,
+  timeoutMs = 6000,
 ): Promise<{ loaded: string[]; failed: string[] }> {
   const loaded: string[] = [];
   const failed: string[] = [];
   const jobs: Promise<void>[] = [];
-  for (const o of overlays) {
-    if (o.kind !== 'image' || !o.src || o.source) continue;
-    const img = cachedImage(o.src);
+  const waitImage = (src: string) => {
+    const img = cachedImage(src);
     jobs.push(
       img.complete && img.naturalWidth > 0
-        ? Promise.resolve().then(() => { loaded.push(o.src as string); })
+        ? Promise.resolve().then(() => { loaded.push(src); })
         : new Promise<void>((resolve) => {
-            img.addEventListener('load', () => { loaded.push(o.src as string); resolve(); }, { once: true });
-            img.addEventListener('error', () => { failed.push(o.src as string); resolve(); }, { once: true });
+            const timer = setTimeout(() => { failed.push(src); resolve(); }, timeoutMs);
+            img.addEventListener('load', () => { clearTimeout(timer); loaded.push(src); resolve(); }, { once: true });
+            img.addEventListener('error', () => { clearTimeout(timer); failed.push(src); resolve(); }, { once: true });
           }),
     );
+  };
+  for (const o of overlays) {
+    if ((o.kind === 'image' || o.kind === 'video') && o.src && !o.source) {
+      if (o.kind === 'image') waitImage(o.src);
+      else {
+        const video = cachedVideo(o.src);
+        const src = o.src;
+        jobs.push(
+          video.readyState >= 2
+            ? Promise.resolve().then(() => { loaded.push(src); })
+            : new Promise<void>((resolve) => {
+                const timer = setTimeout(() => { failed.push(src); resolve(); }, timeoutMs);
+                video.addEventListener('canplay', () => { clearTimeout(timer); loaded.push(src); resolve(); }, { once: true });
+                video.addEventListener('error', () => { clearTimeout(timer); failed.push(src); resolve(); }, { once: true });
+              }),
+        );
+      }
+    }
   }
+  const bg = chrome?.background ? normalizeBurnBackground(chrome.background) : null;
+  if (bg && (bg.kind === 'image' || bg.kind === 'blur') && bg.imageUrl) waitImage(bg.imageUrl);
+  const logo = chrome?.logo ? normalizeBurnLogo(chrome.logo) : null;
+  if (logo?.enabled && logo.logoUrl) waitImage(logo.logoUrl);
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     jobs.push((async () => { await document.fonts.ready; })());
   }
@@ -224,7 +283,11 @@ function entrance(anim: string | undefined, p: number, t: number): { scale: numb
   const eased = 1 - Math.pow(1 - p, 3);
   switch ((anim || '').toLowerCase()) {
     case 'pop':
+    case 'icon-pop':
     case 'bounce':
+    case 'elastic':
+    case 'rotate-in':
+    case 'flip':
     case 'zoom-punch': {
       const back = 1 + 2.7 * Math.pow(p - 1, 3) + 1.7 * Math.pow(p - 1, 2); // easeOutBack-ish, overshoots
       return { scale: 0.75 + 0.25 * Math.max(0, back), dxPct: 0, dyPct: 0, alpha: eased };
@@ -234,10 +297,12 @@ function entrance(anim: string | undefined, p: number, t: number): { scale: numb
       return { scale: 0.96 + 0.04 * eased, dxPct: 0, dyPct: 0, alpha: eased };
     case 'fade-rise':
     case 'stagger':
+    case 'typewriter':
     case 'letter-stagger':
       return { scale: 1, dxPct: 0, dyPct: (1 - eased) * 3, alpha: eased };
     case 'slide':
     case 'wipe':
+    case 'draw':
     case 'card-wipe':
       return { scale: 1, dxPct: (1 - eased) * -6, dyPct: 0, alpha: eased };
     case 'pulse':
@@ -361,7 +426,7 @@ function drawIcon(ctx: CanvasRenderingContext2D, o: BurnIconOverlay, w: number, 
   }
 }
 
-function sourceSize(src: BurnImageOverlay['source']): { sw: number; sh: number } {
+function sourceSize(src: BurnSource | BurnImageOverlay['source']): { sw: number; sh: number } {
   if (!src) return { sw: 0, sh: 0 };
   return {
     sw: src.videoWidth || src.naturalWidth || src.width || 0,
@@ -369,9 +434,14 @@ function sourceSize(src: BurnImageOverlay['source']): { sw: number; sh: number }
   };
 }
 
-/** Returns false when the image is not decoded yet (caller records a skip). */
-function drawImage(ctx: CanvasRenderingContext2D, o: BurnImageOverlay, w: number, h: number): boolean {
-  const source = o.source || (o.src ? cachedImage(o.src) : undefined);
+/** Returns false when the image/video is not decoded yet (caller records a skip). */
+function drawImage(ctx: CanvasRenderingContext2D, o: BurnImageOverlay | BurnVideoOverlay, w: number, h: number): boolean {
+  const source = o.source || (o.src ? (o.kind === 'video' ? cachedVideo(o.src) : cachedImage(o.src)) : undefined);
+  // Overlay stock plays muted+looping under the timeline clock (realtime
+  // capture); a paused element would burn one frozen frame.
+  if (typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement && source.paused && source.readyState >= 2) {
+    void source.play().catch(() => {});
+  }
   if (!source) return false;
   const { sw, sh } = sourceSize(source as BurnImageOverlay['source']);
   if (!sw || !sh) return false;
@@ -472,20 +542,40 @@ export interface BurnFrameOptions {
   /** Timeline time for this frame, seconds. */
   timeSec: number;
   fit?: 'cover' | 'contain';
-  /** Fill before drawing (letterbox / no-video). Default '#000000'. */
+  /** Fill before drawing (letterbox / no-video). Default '#000000'.
+   *  Ignored when backgroundCfg is set. */
   background?: string;
+  /** User background (BackgroundPanel config). Painted first; kind:'blur'
+   *  derives from the video element when present. */
+  backgroundCfg?: Partial<BurnBackgroundConfig> | null;
+  logo?: Partial<BurnLogoSettings> | null;
+  progressBar?: Partial<BurnProgressSettings> | null;
+  /** Timeline duration for progressBar fill. Default: timeSec (full). */
+  durationSec?: number;
 }
 
 /** One full export frame: background + video + burned overlays. */
 export function drawBurnFrame(opts: BurnFrameOptions): BurnDrawStats {
   const { ctx } = opts;
-  ctx.save();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = opts.background || '#000000';
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.restore();
+  if (opts.backgroundCfg) {
+    drawBackground(ctx, opts.backgroundCfg, opts.video || null);
+  } else {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = opts.background || '#000000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  }
   if (opts.video) drawVideoFrame(ctx, opts.video, opts.fit || 'cover');
-  return drawOverlays(ctx, opts.overlays, opts.timeSec);
+  const stats = drawOverlays(ctx, opts.overlays, opts.timeSec);
+  if (opts.logo && !drawLogo(ctx, opts.logo)) {
+    stats.skipped.push({ id: 'logo', reason: 'logo image not loaded/decoded yet — call preloadBurnAssets() before recording' });
+  }
+  if (opts.progressBar) {
+    const duration = opts.durationSec && opts.durationSec > 0 ? opts.durationSec : opts.timeSec;
+    drawProgressBar(ctx, opts.progressBar, duration > 0 ? opts.timeSec / duration : 0);
+  }
+  return stats;
 }
 
 export interface BurnDrawFrameFactoryOptions {
@@ -494,6 +584,10 @@ export interface BurnDrawFrameFactoryOptions {
   overlays: readonly BurnOverlay[] | (() => readonly BurnOverlay[]);
   fit?: 'cover' | 'contain';
   background?: string;
+  backgroundCfg?: Partial<BurnBackgroundConfig> | null;
+  logo?: Partial<BurnLogoSettings> | null;
+  progressBar?: Partial<BurnProgressSettings> | null;
+  durationSec?: number;
   /** Timeline offset when there is no video clock. Default 0. */
   startOffsetSec?: number;
   onStats?: (stats: BurnDrawStats, timeSec: number) => void;
@@ -518,9 +612,413 @@ export function createBurnDrawFrame(opts: BurnDrawFrameFactoryOptions): (elapsed
       ? opts.video.currentTime
       : (opts.startOffsetSec ?? 0) + elapsedMs / 1000;
     const overlays = typeof opts.overlays === 'function' ? opts.overlays() : opts.overlays;
-    const stats = drawBurnFrame({ ctx, video: opts.video, overlays, timeSec, fit: opts.fit, background: opts.background });
+    const stats = drawBurnFrame({ ctx, video: opts.video, overlays, timeSec, fit: opts.fit, background: opts.background, backgroundCfg: opts.backgroundCfg, logo: opts.logo, progressBar: opts.progressBar, durationSec: opts.durationSec });
     opts.onStats?.(stats, timeSec);
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Chrome burn: background / logo watermark / progress bar             */
+/*                                                                     */
+/* Config shapes mirror BackgroundPanel / LogoWatermarkPanel /         */
+/* ProgressBarPanel structurally (panel objects assign directly), but  */
+/* live here so lib/ never imports a React component. Painters mirror  */
+/* the panels' CSS geometry so preview == export. Panel px values     */
+/* (thickness, textSize, blur) were designed against a ~720px-wide    */
+/* preview; they scale by canvasWidth/720. Percent geometry is exact. */
+/* ------------------------------------------------------------------ */
+
+export interface BurnBackgroundConfig {
+  kind: 'blur' | 'gradient' | 'solid' | 'image';
+  blurAmount: number; blurBrightness: number; blurSaturation: number; blurScale: number;
+  gradientType: 'linear' | 'radial'; gradientFrom: string; gradientVia: string;
+  useGradientVia: boolean; gradientTo: string; gradientAngle: number;
+  solidColor: string;
+  imageUrl: string; imageFit: 'cover' | 'contain' | 'fill';
+  imagePositionX: number; imagePositionY: number;
+  overlayOpacity: number;
+}
+
+export const DEFAULT_BURN_BACKGROUND: BurnBackgroundConfig = {
+  kind: 'blur', blurAmount: 32, blurBrightness: 82, blurSaturation: 120, blurScale: 118,
+  gradientType: 'linear', gradientFrom: '#064e3b', gradientVia: '#059669',
+  useGradientVia: false, gradientTo: '#0f172a', gradientAngle: 135,
+  solidColor: '#0f172a', imageUrl: '', imageFit: 'cover',
+  imagePositionX: 50, imagePositionY: 50, overlayOpacity: 0,
+};
+
+export interface BurnLogoSettings {
+  enabled: boolean; logoUrl: string;
+  corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+  offsetX: number; offsetY: number; size: number; opacity: number;
+  watermarkText: string; textSize: number;
+}
+
+export const DEFAULT_BURN_LOGO: BurnLogoSettings = {
+  enabled: true, logoUrl: '/logo.png', corner: 'bottom-right',
+  offsetX: 3, offsetY: 4, size: 14, opacity: 0.85, watermarkText: 'ATLAS', textSize: 14,
+};
+
+export interface BurnProgressChapter { label: string; start: number }
+
+export interface BurnProgressSettings {
+  enabled: boolean;
+  style: 'thick' | 'thin' | 'segmented' | 'chapter';
+  position: 'top' | 'bottom';
+  color: string; trackColor: string; thickness: number; offset: number;
+  inset: number; opacity: number; rounded: boolean;
+  showPercentage: boolean; showChapterLabel: boolean;
+  segments: number; chapters: BurnProgressChapter[];
+}
+
+export const DEFAULT_BURN_PROGRESS: BurnProgressSettings = {
+  enabled: true, style: 'thick', position: 'bottom',
+  color: '#f97316', trackColor: '#ffffff', thickness: 10, offset: 0,
+  inset: 0, opacity: 1, rounded: false, showPercentage: false,
+  showChapterLabel: true, segments: 12,
+  chapters: [
+    { label: 'Intro', start: 0 }, { label: 'Concept', start: 25 },
+    { label: 'Example', start: 55 }, { label: 'Summary', start: 85 },
+  ],
+};
+
+const clampNum = (v: unknown, min: number, max: number, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim());
+const hexOr = (v: unknown, fallback: string) => (isHex(v) ? v.trim().toLowerCase() : fallback);
+const hexRgba = (hex: string, alpha: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+};
+
+export function normalizeBurnBackground(input?: Partial<BurnBackgroundConfig> | null): BurnBackgroundConfig {
+  const d = DEFAULT_BURN_BACKGROUND;
+  const s = { ...d, ...(input ?? {}) };
+  return {
+    kind: (['blur', 'gradient', 'solid', 'image'] as const).includes(s.kind) ? s.kind : d.kind,
+    blurAmount: clampNum(s.blurAmount, 0, 80, d.blurAmount),
+    blurBrightness: clampNum(s.blurBrightness, 30, 130, d.blurBrightness),
+    blurSaturation: clampNum(s.blurSaturation, 0, 200, d.blurSaturation),
+    blurScale: clampNum(s.blurScale, 100, 160, d.blurScale),
+    gradientType: s.gradientType === 'radial' ? 'radial' : 'linear',
+    gradientFrom: hexOr(s.gradientFrom, d.gradientFrom),
+    gradientVia: hexOr(s.gradientVia, d.gradientVia),
+    useGradientVia: s.useGradientVia === true,
+    gradientTo: hexOr(s.gradientTo, d.gradientTo),
+    gradientAngle: clampNum(s.gradientAngle, 0, 360, d.gradientAngle),
+    solidColor: hexOr(s.solidColor, d.solidColor),
+    imageUrl: typeof s.imageUrl === 'string' ? s.imageUrl : '',
+    imageFit: (['cover', 'contain', 'fill'] as const).includes(s.imageFit) ? s.imageFit : 'cover',
+    imagePositionX: clampNum(s.imagePositionX, 0, 100, 50),
+    imagePositionY: clampNum(s.imagePositionY, 0, 100, 50),
+    overlayOpacity: clampNum(s.overlayOpacity, 0, 80, 0),
+  };
+}
+
+export function normalizeBurnLogo(input?: Partial<BurnLogoSettings> | null): BurnLogoSettings {
+  const d = DEFAULT_BURN_LOGO;
+  const s = { ...d, ...(input ?? {}) };
+  const corners: BurnLogoSettings['corner'][] = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
+  return {
+    enabled: s.enabled !== false,
+    logoUrl: typeof s.logoUrl === 'string' ? s.logoUrl : d.logoUrl,
+    corner: corners.includes(s.corner) ? s.corner : d.corner,
+    offsetX: clampNum(s.offsetX, 0, 25, d.offsetX),
+    offsetY: clampNum(s.offsetY, 0, 25, d.offsetY),
+    size: clampNum(s.size, 4, 40, d.size),
+    opacity: clampNum(s.opacity, 0, 1, d.opacity),
+    watermarkText: typeof s.watermarkText === 'string' ? s.watermarkText : '',
+    textSize: clampNum(s.textSize, 10, 32, d.textSize),
+  };
+}
+
+export function normalizeBurnProgress(input?: Partial<BurnProgressSettings> | null): BurnProgressSettings {
+  const d = DEFAULT_BURN_PROGRESS;
+  const s = { ...d, ...(input ?? {}) };
+  const rawChapters = Array.isArray(s.chapters) && s.chapters.length ? s.chapters : d.chapters;
+  const seen = new Set<number>();
+  const chapters = rawChapters
+    .filter((c) => Boolean(c) && typeof c === 'object')
+    .map((c) => ({ label: typeof c.label === 'string' ? c.label.slice(0, 40) : '', start: Math.round(clampNum(c.start, 0, 99, 0)) }))
+    .sort((a, b) => a.start - b.start)
+    .filter((c) => (seen.has(c.start) ? false : (seen.add(c.start), true)))
+    .slice(0, 12);
+  if (!chapters.length) chapters.push({ label: 'Intro', start: 0 });
+  chapters[0] = { ...chapters[0], start: 0 };
+  return {
+    enabled: s.enabled !== false,
+    style: (['thick', 'thin', 'segmented', 'chapter'] as const).includes(s.style) ? s.style : d.style,
+    position: s.position === 'top' ? 'top' : 'bottom',
+    color: hexOr(s.color, d.color),
+    trackColor: hexOr(s.trackColor, d.trackColor),
+    thickness: Math.round(clampNum(s.thickness, 2, 24, d.thickness)),
+    offset: Math.round(clampNum(s.offset, 0, 64, d.offset)),
+    inset: clampNum(s.inset, 0, 10, d.inset),
+    opacity: clampNum(s.opacity, 0, 1, d.opacity),
+    rounded: s.rounded === true,
+    showPercentage: s.showPercentage === true,
+    showChapterLabel: s.showChapterLabel !== false,
+    segments: Math.round(clampNum(s.segments, 3, 40, d.segments)),
+    chapters,
+  };
+}
+
+function paintGradient(ctx: CanvasRenderingContext2D, cfg: BurnBackgroundConfig, w: number, h: number) {
+  let g: CanvasGradient;
+  if (cfg.gradientType === 'radial') {
+    // Panel: radial-gradient(circle at 50% 38%, ...)
+    g = ctx.createRadialGradient(w / 2, h * 0.38, 0, w / 2, h * 0.38, Math.hypot(w, h) / 2);
+  } else {
+    // CSS linear-gradient angle: 0deg = to top, 90deg = to right.
+    const rad = ((cfg.gradientAngle - 90) * Math.PI) / 180;
+    const dx = Math.cos(rad) * (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) / 2;
+    const dy = Math.sin(rad) * (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) / 2;
+    g = ctx.createLinearGradient(w / 2 - dx, h / 2 - dy, w / 2 + dx, h / 2 + dy);
+  }
+  g.addColorStop(0, cfg.gradientFrom);
+  if (cfg.useGradientVia) g.addColorStop(0.52, cfg.gradientVia);
+  g.addColorStop(1, cfg.gradientTo);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+export type BurnSource = { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
+
+function paintSourceFit(
+  ctx: CanvasRenderingContext2D, source: BurnSource, w: number, h: number,
+  fit: 'cover' | 'contain' | 'fill', posX: number, posY: number, extraScale = 1,
+): boolean {
+  const { sw, sh } = sourceSize(source);
+  if (!sw || !sh) return false;
+  if (fit === 'fill') { ctx.drawImage(source as CanvasImageSource, 0, 0, w, h); return true; }
+  const scale = (fit === 'cover' ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh)) * extraScale;
+  const dw = sw * scale;
+  const dh = sh * scale;
+  ctx.drawImage(source as CanvasImageSource, ((w - dw) * posX) / 100, ((h - dh) * posY) / 100, dw, dh);
+  return true;
+}
+
+/**
+ * Paint the user background over the whole canvas (first layer).
+ * `source` is the current visual clip element for kind:'blur' (falls back
+ * to cfg.imageUrl, then to the gradient — canvas is never left blank).
+ * Returns false only when an image/blur source was wanted but not decoded
+ * yet (gradient fallback was painted instead).
+ */
+export function drawBackground(
+  ctx: CanvasRenderingContext2D,
+  input: Partial<BurnBackgroundConfig>,
+  source?: BurnSource | null,
+): boolean {
+  const cfg = normalizeBurnBackground(input);
+  const { width: w, height: h } = ctx.canvas;
+  const unit = w / 720;
+  ctx.save();
+  let ok = true;
+  if (cfg.kind === 'solid') {
+    ctx.fillStyle = cfg.solidColor;
+    ctx.fillRect(0, 0, w, h);
+  } else if (cfg.kind === 'gradient') {
+    paintGradient(ctx, cfg, w, h);
+  } else if (cfg.kind === 'image') {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    if (cfg.imageUrl) {
+      ok = paintSourceFit(ctx, cachedImage(cfg.imageUrl), w, h, cfg.imageFit, cfg.imagePositionX, cfg.imagePositionY);
+      if (!ok) paintGradient(ctx, cfg, w, h);
+    } else {
+      paintGradient(ctx, cfg, w, h);
+      ok = false;
+    }
+  } else {
+    // blur: blurred cover copy of the source frame, scaled up to hide edges.
+    const src: BurnSource | undefined = source || (cfg.imageUrl ? cachedImage(cfg.imageUrl) : undefined);
+    const { sw, sh } = src ? sourceSize(src) : { sw: 0, sh: 0 };
+    if (src && sw && sh) {
+      ctx.filter = `blur(${cfg.blurAmount * unit}px) brightness(${cfg.blurBrightness}%) saturate(${cfg.blurSaturation}%)`;
+      paintSourceFit(ctx, src, w, h, 'cover', 50, 50, cfg.blurScale / 100);
+      ctx.filter = 'none';
+    } else {
+      paintGradient(ctx, cfg, w, h);
+      ok = false;
+    }
+  }
+  if ((cfg.kind === 'image' || cfg.kind === 'blur') && cfg.overlayOpacity > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${cfg.overlayOpacity / 100})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+  return ok;
+}
+
+/** Corner geometry for the logo box (exported for tests / hit-testing). */
+export function logoBox(
+  input: Partial<BurnLogoSettings>, w: number, h: number, imageAspect = 1,
+): { x: number; y: number; width: number; height: number } {
+  const s = normalizeBurnLogo(input);
+  const width = (s.size / 100) * w;
+  const height = width / (imageAspect > 0 ? imageAspect : 1);
+  const offX = (s.offsetX / 100) * w;
+  const offY = (s.offsetY / 100) * h;
+  if (s.corner === 'center') {
+    return { x: w / 2 + offX - width / 2, y: h / 2 + offY - height / 2, width, height };
+  }
+  return {
+    x: s.corner.endsWith('right') ? w - offX - width : offX,
+    y: s.corner.startsWith('bottom') ? h - offY - height : offY,
+    width, height,
+  };
+}
+
+/**
+ * Paint logo image + watermark text under it (panel geometry).
+ * Returns false when enabled but the logo image is not decoded yet
+ * (text still painted); true when disabled or fully painted.
+ */
+export function drawLogo(
+  ctx: CanvasRenderingContext2D,
+  input: Partial<BurnLogoSettings>,
+  image?: BurnSource | null,
+): boolean {
+  const s = normalizeBurnLogo(input);
+  if (!s.enabled) return true;
+  const { width: w, height: h } = ctx.canvas;
+  const unit = w / 720;
+  const img: BurnSource | undefined = image || (s.logoUrl ? cachedImage(s.logoUrl) : undefined);
+  const { sw, sh } = img ? sourceSize(img) : { sw: 0, sh: 0 };
+  const textPx = s.textSize * unit;
+  const textH = s.watermarkText.trim() ? textPx * 1.2 + 4 * unit : 0;
+  // Reserve text height inside the corner box so bottom corners stay inset.
+  const box = logoBox(s, w, h, sw && sh ? sw / sh : 1);
+  if (s.corner.startsWith('bottom')) box.y -= textH;
+  if (s.corner === 'center') box.y -= textH / 2;
+  ctx.save();
+  ctx.globalAlpha = s.opacity;
+  let ok = true;
+  if (img && sw && sh) {
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 3 * unit;
+    ctx.shadowOffsetY = 1 * unit;
+    ctx.drawImage(img as CanvasImageSource, box.x, box.y, box.width, box.height);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+  } else if (s.logoUrl) {
+    ok = false;
+  }
+  if (s.watermarkText.trim()) {
+    ctx.font = `600 ${textPx}px ${DEFAULT_FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 3 * unit;
+    ctx.shadowOffsetY = 1 * unit;
+    ctx.textBaseline = 'top';
+    const isRight = s.corner.endsWith('right');
+    ctx.textAlign = s.corner === 'center' ? 'center' : isRight ? 'right' : 'left';
+    const tx = s.corner === 'center' ? box.x + box.width / 2 : isRight ? box.x + box.width : box.x;
+    ctx.fillText(s.watermarkText, tx, box.y + box.height + 4 * unit, box.width);
+  }
+  ctx.restore();
+  return ok;
+}
+
+/** Filled width in px for a progress value (exported for tests). */
+export function progressFillWidth(progress01: number, trackWidth: number): number {
+  return clamp01(progress01) * Math.max(0, trackWidth);
+}
+
+/**
+ * Paint the progress bar at progress01 (0..1 of timeline duration).
+ * Styles: thick / thin / segmented / chapter (+labels, % pill) —
+ * same geometry/colours as ProgressBarPanel's DOM renderer.
+ */
+export function drawProgressBar(
+  ctx: CanvasRenderingContext2D,
+  input: Partial<BurnProgressSettings>,
+  progress01: number,
+): boolean {
+  const s = normalizeBurnProgress(input);
+  if (!s.enabled) return true;
+  const { width: w, height: h } = ctx.canvas;
+  const unit = w / 720;
+  const p = clamp01(progress01) * 100;
+  const thickness = s.thickness * unit;
+  const offset = s.offset * unit;
+  const x0 = (s.inset / 100) * w;
+  const trackW = w - x0 * 2;
+  const radius = s.rounded ? thickness / 2 : 2 * unit;
+  const labelH = s.style === 'chapter' && s.showChapterLabel ? 13 * unit : 0;
+  const blockH = thickness + labelH;
+  const blockY = s.position === 'bottom' ? h - offset - blockH : offset;
+  // Labels sit away from the pinned edge (panel parity).
+  const barY = s.position === 'bottom' ? blockY + labelH : blockY;
+  const labelY = s.position === 'bottom' ? blockY : blockY + thickness + 2 * unit;
+  const trackBg = hexRgba(s.trackColor, 0.35);
+  const paintTrack = (x: number, width: number, fill01: number) => {
+    if (width <= 0) return;
+    ctx.fillStyle = trackBg;
+    roundRectPath(ctx, x, barY, width, thickness, radius);
+    ctx.fill();
+    const fillW = progressFillWidth(fill01, width);
+    if (fillW > 0) {
+      ctx.save();
+      roundRectPath(ctx, x, barY, width, thickness, radius);
+      ctx.clip();
+      ctx.fillStyle = s.color;
+      ctx.fillRect(x, barY, fillW, thickness);
+      ctx.restore();
+    }
+  };
+  ctx.save();
+  ctx.globalAlpha = s.opacity;
+  if (s.style === 'segmented') {
+    const gap = (s.segments > 20 ? 2 : 4) * unit;
+    const segW = (trackW - gap * (s.segments - 1)) / s.segments;
+    for (let i = 0; i < s.segments; i += 1) {
+      paintTrack(x0 + i * (segW + gap), segW, clamp01((p / 100) * s.segments - i));
+    }
+  } else if (s.style === 'chapter') {
+    const gap = 3 * unit;
+    const spans = s.chapters.map((c, i) => ({ ...c, end: i + 1 < s.chapters.length ? s.chapters[i + 1].start : 100 }));
+    let current = 0;
+    spans.forEach((c, i) => { if (p >= c.start) current = i; });
+    spans.forEach((c, i) => {
+      const x = x0 + (c.start / 100) * trackW + (i > 0 ? gap / 2 : 0);
+      const width = ((c.end - c.start) / 100) * trackW - (i > 0 ? gap / 2 : 0) - (i < spans.length - 1 ? gap / 2 : 0);
+      paintTrack(x, width, c.end > c.start ? (p - c.start) / (c.end - c.start) : 0);
+      if (s.showChapterLabel) {
+        ctx.font = `${i === current ? 700 : 500} ${10 * unit}px ${DEFAULT_FONT}`;
+        ctx.fillStyle = i === current ? s.color : 'rgba(255,255,255,0.65)';
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 2 * unit;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(c.label || `Chapter ${i + 1}`, x, labelY, Math.max(0, width));
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+      }
+    });
+  } else {
+    paintTrack(x0, trackW, p / 100);
+  }
+  if (s.showPercentage) {
+    const label = `${Math.round(p)}%`;
+    const fontPx = 11 * unit;
+    ctx.font = `600 ${fontPx}px ${DEFAULT_FONT}`;
+    const pillW = ctx.measureText(label).width + 16 * unit;
+    const pillH = fontPx + 8 * unit;
+    const pillX = x0 + trackW - pillW;
+    const pillY = s.position === 'bottom' ? barY - pillH - 6 * unit : barY + thickness + 6 * unit;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2);
+  }
+  ctx.restore();
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -541,18 +1039,29 @@ export function readStoredPreviewOverlays(): BurnOverlay[] {
     const o = JSON.parse(raw) as {
       title?: string; glyph?: string; anim?: string; size?: number;
       x?: number; y?: number; start?: number; end?: number; videoUrl?: string;
+      kind?: string;
     };
-    if (!o || (!o.title && !o.videoUrl)) return [];
+    if (!o || (!o.title && !o.videoUrl && !o.glyph)) return [];
     const start = typeof o.start === 'number' ? o.start : 0;
     const end = typeof o.end === 'number' ? o.end : (typeof o.start === 'number' ? start + 4 : Infinity);
     const out: BurnOverlay[] = [];
     if (o.videoUrl) {
+      // Stock overlay is a video: kind 'video' (cached <video>), never
+      // 'image' — an mp4 fed to HTMLImageElement never decodes.
       out.push({
-        id: 'preview-stock', kind: 'image', src: o.videoUrl,
+        id: 'preview-stock', kind: 'video', src: o.videoUrl,
         start, end, x: o.x ?? 50, y: o.y ?? 12, scale: o.size ?? 1, anim: o.anim, z: 1,
       });
     }
-    if (o.title) {
+    if (o.kind === 'icon' || (!o.title && o.glyph)) {
+      // Standalone icon (GraphicsPanel kind:'icon' dispatch, or glyph-only).
+      out.push({
+        id: 'preview-overlay', kind: 'icon', glyph: o.glyph || '✦',
+        label: o.title, start, end, x: o.x ?? 50,
+        y: (o.y ?? 12) + (o.videoUrl ? 22 : 0),
+        scale: o.size ?? 1, anim: o.anim, z: 2,
+      });
+    } else if (o.title) {
       out.push({
         id: 'preview-overlay', kind: 'card', title: o.title, glyph: o.glyph,
         start, end, x: o.x ?? 50,
@@ -575,20 +1084,76 @@ export interface ClipLike {
   duration: number;
   src?: string;
   text?: string;
+  hero?: string;
+  mediaKind?: string;
+  /** Graphic clip extras (present once App/GraphicsPanel writes them on
+   *  the clip; absent today, so graphic clips default to a card). */
+  glyph?: string;
+  graphicKind?: 'card' | 'icon' | 'animation';
+  anim?: string;
+  body?: string;
+  color?: string;
+  fadeIn?: number;
+  fadeOut?: number;
+  transform?: { opacity: number; scale: number; x: number; y: number; rotation: number };
+}
+
+const IMAGE_SRC = /\.(png|jpe?g|webp|gif|avif|svg)(\?|#|$)/i;
+export const isImageSrc = (src: string, mediaKind?: string) =>
+  mediaKind === 'image' || src.startsWith('data:image/') || IMAGE_SRC.test(src);
+
+export interface OverlaysFromClipsOptions {
+  /** Default true. TimelineRenderer passes false: text clips already burn
+   *  in its caption layer, a second copy would double-draw. */
+  includeText?: boolean;
+  /** Default true. TimelineRenderer passes false: stock clips with src
+   *  already burn full-frame/split in its visual layer. */
+  includeStock?: boolean;
 }
 
 /**
  * Timeline clips -> burn overlays. Text clips become text, stock clips
- * become image boxes, graphic clips become cards. Video/audio clips are
- * the base picture/sound, not overlays, so they are skipped here.
+ * become image/video boxes, graphic clips become cards (or standalone
+ * icons when graphicKind:'icon'). Video/audio clips are the base
+ * picture/sound, not overlays, so they are skipped here.
  */
-export function overlaysFromClips(clips: readonly ClipLike[]): BurnOverlay[] {
+export function overlaysFromClips(
+  clips: readonly ClipLike[],
+  opts: OverlaysFromClipsOptions = {},
+): BurnOverlay[] {
   const out: BurnOverlay[] = [];
   for (const c of clips) {
-    const base = { id: c.id, start: c.start, end: c.start + c.duration };
-    if (c.track === 'text') out.push({ ...base, kind: 'text', text: c.text || c.title, y: 68, z: 3 });
-    else if (c.track === 'stock' && c.src) out.push({ ...base, kind: 'image', src: c.src, label: c.title, z: 1 });
-    else if (c.track === 'graphic') out.push({ ...base, kind: 'card', title: c.title, z: 2 });
+    const t = c.transform;
+    const base = {
+      id: c.id, start: c.start, end: c.start + c.duration,
+      fadeInSec: c.fadeIn, fadeOutSec: c.fadeOut, anim: c.anim,
+      ...(t ? {
+        x: 50 + t.x, y: 12 + t.y, scale: t.scale / 100,
+        opacity: t.opacity / 100, rotationDeg: t.rotation,
+      } : {}),
+    };
+    if (c.track === 'text') {
+      if (opts.includeText !== false) {
+        out.push({ ...base, kind: 'text', text: c.text || c.title, subtext: c.hero, y: base.y ?? 68, z: 3 });
+      }
+    } else if (c.track === 'stock' && c.src) {
+      if (opts.includeStock !== false) {
+        out.push(isImageSrc(c.src, c.mediaKind)
+          ? { ...base, kind: 'image', src: c.src, label: c.title, z: 1 }
+          : { ...base, kind: 'video', src: c.src, label: c.title, z: 1 });
+      }
+    } else if (c.track === 'graphic') {
+      if (c.src && isImageSrc(c.src, c.mediaKind)) {
+        out.push({ ...base, kind: 'image', src: c.src, label: c.title, z: 2 });
+      } else if (c.graphicKind === 'icon') {
+        out.push({ ...base, kind: 'icon', glyph: c.glyph || '✦', label: c.title, z: 2 });
+      } else {
+        out.push({
+          ...base, kind: 'card', title: c.text || c.title,
+          body: c.body || c.hero, glyph: c.glyph, accent: c.color, z: 2,
+        });
+      }
+    }
   }
   return out;
 }
@@ -961,12 +1526,16 @@ export function makeMp4DrawFrame(opts: {
   overlays: readonly BurnOverlay[] | (() => readonly BurnOverlay[]);
   fit?: 'cover' | 'contain';
   background?: string;
+  backgroundCfg?: Partial<BurnBackgroundConfig> | null;
+  logo?: Partial<BurnLogoSettings> | null;
+  progressBar?: Partial<BurnProgressSettings> | null;
+  durationSec?: number;
 }): (timeSec: number) => Promise<void> {
   const ctx = opts.canvas.getContext('2d');
   if (!ctx) throw new Error('exportBurn: canvas has no 2d context');
   return async (timeSec: number) => {
     if (opts.video) await seekVideo(opts.video, timeSec);
     const overlays = typeof opts.overlays === 'function' ? opts.overlays() : opts.overlays;
-    drawBurnFrame({ ctx, video: opts.video, overlays, timeSec, fit: opts.fit, background: opts.background });
+    drawBurnFrame({ ctx, video: opts.video, overlays, timeSec, fit: opts.fit, background: opts.background, backgroundCfg: opts.backgroundCfg, logo: opts.logo, progressBar: opts.progressBar, durationSec: opts.durationSec });
   };
 }

@@ -369,3 +369,113 @@ a img{-webkit-user-drag:none;user-drag:none}
 .atlas-track-toggle[aria-pressed=true]{color:var(--text-primary);border-color:var(--accent);background:rgba(255,138,80,.18)}
 .atlas-timeline-clip[data-track-hidden=true]{opacity:.45}
 @media(max-width:1023px){.mode-mobile{--track-header-width:120px}.mode-mobile .atlas-track-toggle{width:24px;height:24px}.mode-mobile .atlas-track-header{padding-inline:5px}}
+
+/* =====================================================================
+   Desktop / Mobile viewport toggle (2026-12-30)
+   Source of truth: html[data-viewport="desktop"|"mobile"], set by
+   src/components/DesktopToggle.tsx (persisted in localStorage).
+   These rules intentionally override the automatic .mode-desktop /
+   .mode-mobile classes (App.tsx still sets those from real width), so
+   forced desktop works in a 500px pane and forced mobile works wide.
+   Desktop = 100vw x 100dvh, preview row full-width on top, tools
+   (panel | timeline | inspector) in one row BELOW it, bottom nav as a
+   full-width in-flow dock — no side columns, no floating pill, no
+   blank gutters. Page pinch-zoom stays blocked by index.html viewport
+   meta (user-scalable=no) — untouched; in-editor frame zoom is separate.
+   Motion: thumb transform only, 200ms ease-out (animation-systems);
+   grid switch is instant, no layout animation, reduced-motion safe.
+   ===================================================================== */
+
+/* --- Toggle control (.viewport-toggle*) --- */
+.viewport-toggle{position:relative;display:inline-flex;flex:0 0 auto;align-items:stretch;gap:0;padding:2px;border:1px solid var(--border-default);border-radius:9px;background:var(--surface-raised);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.viewport-toggle-thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:7px;background:var(--accent);transition:transform 200ms cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.viewport-toggle[data-mode="mobile"] .viewport-toggle-thumb{transform:translateX(100%)}
+.viewport-toggle-btn{position:relative;z-index:1;display:inline-flex;flex:1 1 0;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:4px 10px;border:0;border-radius:7px;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:650;line-height:1;white-space:nowrap;cursor:pointer;transition:color 160ms ease-out}
+.viewport-toggle-btn:hover{color:var(--text-primary)}
+.viewport-toggle-btn[aria-pressed="true"]{color:var(--text-on-accent)}
+.viewport-toggle-icon{width:16px;height:16px;flex:0 0 16px}
+@media (prefers-reduced-motion:reduce){.viewport-toggle-thumb,.viewport-toggle-btn{transition:none}}
+
+/* --- Desktop: full viewport shell --- */
+html[data-viewport="desktop"],html[data-viewport="desktop"] body,html[data-viewport="desktop"] #root{width:100%;max-width:none;margin:0;padding:0}
+html[data-viewport="desktop"] .atlas-editor{width:100vw;max-width:none;margin:0;--tools-height:clamp(220px,30dvh,var(--timeline-height));--dock-height:72px}
+html[data-viewport="desktop"] .atlas-editor.view-editor{display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden}
+html[data-viewport="desktop"] .atlas-editor.view-home{min-height:100dvh;overflow-y:auto}
+html[data-viewport="desktop"] .atlas-editor.view-editor .atlas-topbar{flex:0 0 var(--topbar-height);min-width:0}
+html[data-viewport="desktop"] .atlas-topbar-inner{height:var(--topbar-height);min-height:var(--topbar-height);flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-block:0;scrollbar-width:none}
+html[data-viewport="desktop"] .atlas-topbar-inner::-webkit-scrollbar{display:none}
+html[data-viewport="desktop"] .atlas-project-name{order:initial;flex:1 1 auto;min-width:0}
+html[data-viewport="desktop"] .atlas-editor :is(.btn,.btn2,.atlas-ghost){min-height:32px}
+html[data-viewport="desktop"] .editor-panel :is(.btn,.btn2){min-height:44px}
+html[data-viewport="desktop"] .atlas-icon{width:32px;height:32px}
+html[data-viewport="desktop"] .sidebar-mobile,html[data-viewport="desktop"] .mobile-menu-dialog,html[data-viewport="desktop"] .mobile-nav{display:none}
+
+/* --- Desktop: preview full-width on top, tools below --- */
+html[data-viewport="desktop"] .atlas-editor.view-editor .editor-grid{
+  flex:1 1 auto;min-height:0;min-width:0;width:100%!important;max-width:none!important;
+  margin:0!important;padding:0!important;overflow:hidden;
+  grid-template-columns:minmax(260px,360px) minmax(0,1fr) minmax(260px,320px);
+  grid-template-rows:minmax(0,1fr) var(--tools-height);
+  grid-template-areas:"preview preview preview" "assets timeline inspector";
+}
+/* Wide tool panels widen the assets column of the tools row (not a side rail). */
+html[data-viewport="desktop"] .atlas-editor.view-editor .editor-grid:has(.editor-panel:is([aria-label="Canvas panel"],[aria-label="Pro panel"],[aria-label="MotionPilot panel"],[aria-label="Export panel"],[aria-label="Fine panel"],[aria-label="CutMaster panel"])){
+  grid-template-columns:minmax(320px,440px) minmax(0,1fr) minmax(260px,320px);
+}
+html[data-viewport="desktop"] .editor-main{position:static;z-index:auto;width:100%;min-width:0;min-height:0;overflow:hidden}
+html[data-viewport="desktop"] .editor-panel{min-width:0;min-height:0;overflow:auto;border-right:1px solid var(--border-subtle);border-bottom:0}
+html[data-viewport="desktop"] .editor-inspector{min-width:0;min-height:0;overflow:auto;border-left:1px solid var(--border-subtle);border-bottom:0}
+html[data-viewport="desktop"] .editor-timeline{height:auto;min-width:0;min-height:0;overflow:hidden;border-top:1px solid var(--border-default);border-bottom:0;scroll-margin:0}
+
+/* Preview fills its row; chrome spans full width, stage height-maximised.
+   Frame reserve = panel padding + header + controls + transport (~168px),
+   dock and tools row now subtracted explicitly instead of the old 258px. */
+html[data-viewport="desktop"] .preview-panel{height:100%;max-height:none;overflow:hidden;
+  --preview-frame-width:min(100%,calc((100dvh - var(--topbar-height) - var(--tools-height) - var(--dock-height) - 168px)*.5625))}
+html[data-viewport="desktop"] .preview-panel[data-pinned="true"]{--preview-frame-width:min(100%,calc((100dvh - var(--topbar-height) - var(--tools-height) - var(--dock-height) - 168px)*.5625))}
+html[data-viewport="desktop"] .preview-controls{width:100%}
+html[data-viewport="desktop"] .preview-transport{width:100%;max-width:none}
+
+/* Bottom nav: full-width dock in flow below the tools row, no floating pill. */
+html[data-viewport="desktop"] .bottom-nav{position:static;left:auto;transform:none;flex:0 0 var(--dock-height);width:100%;max-width:none;border-radius:0;border-inline:0;border-bottom:0;box-shadow:none}
+html[data-viewport="desktop"] .nav-sheet{width:min(880px,calc(100vw - 16px));bottom:calc(var(--dock-height) + 8px)}
+
+/* Home: no centred 1180px cap, no side gutters on wide screens. */
+html[data-viewport="desktop"] .home-shell{max-width:none;margin:0}
+
+/* Compact forced desktop (narrow pane / phone, e.g. 500px demo):
+   same tools-below grid, columns shrink with minmax(0,..) so nothing
+   clips horizontally; panels scroll internally. */
+@media (max-width:1023px){
+  html[data-viewport="desktop"] .atlas-editor{--tools-height:240px;--dock-height:64px;--track-header-width:88px}
+  html[data-viewport="desktop"] .atlas-editor.view-editor .editor-grid,
+  html[data-viewport="desktop"] .atlas-editor.view-editor .editor-grid:has(.editor-panel){
+    grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);
+  }
+  html[data-viewport="desktop"] .home-shell{padding:16px 14px 40px}
+  html[data-viewport="desktop"] .viewport-toggle-btn{padding-inline:8px}
+}
+
+/* --- Mobile forced on a wide screen: undo desktop shell, stack + scroll --- */
+html[data-viewport="mobile"] .atlas-editor{width:100%;max-width:none;margin:0}
+html[data-viewport="mobile"] .atlas-editor.view-editor{display:block;height:auto;min-height:100dvh;overflow:visible}
+html[data-viewport="mobile"] .atlas-editor.view-editor .editor-grid{
+  width:100%;max-width:none;margin:0!important;overflow:visible;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:none;
+  grid-template-areas:"preview" "timeline" "assets" "inspector";
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important;
+}
+html[data-viewport="mobile"] .editor-main{position:static;z-index:auto;min-width:0}
+html[data-viewport="mobile"] .preview-panel{height:auto;max-height:calc(100dvh - 100px);--preview-frame-width:min(100%,calc(32dvh*.5625))}
+html[data-viewport="mobile"] .preview-panel[data-pinned="true"]{--preview-frame-width:min(100%,calc(22dvh*.5625))}
+html[data-viewport="mobile"] .editor-timeline{height:390px;border-block:1px solid var(--border-default)}
+html[data-viewport="mobile"] .editor-panel,html[data-viewport="mobile"] .editor-inspector{overflow-x:auto;border-inline:0;border-bottom:1px solid var(--border-subtle)}
+html[data-viewport="mobile"] .atlas-topbar-inner{min-height:52px;height:auto;flex-wrap:wrap;padding-block:5px}
+html[data-viewport="mobile"] .atlas-editor :is(.btn,.btn2,.atlas-ghost){min-height:44px}
+html[data-viewport="mobile"] .atlas-icon{width:44px;height:44px}
+html[data-viewport="mobile"] .sidebar-desktop{display:none}
+html[data-viewport="mobile"] .home-shell{max-width:1180px;margin:0 auto}
+html[data-viewport="mobile"] .home-hero{grid-template-columns:1fr}
+html[data-viewport="mobile"] .home-steps{grid-template-columns:1fr 1fr}
+html[data-viewport="mobile"] .home-groups{grid-template-columns:1fr}

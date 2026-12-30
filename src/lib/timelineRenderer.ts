@@ -1,6 +1,3 @@
-import {drawTextLines} from './drawTextMotion';
-import {motionPose,textMotionProgress} from './textMotion';
-import {ClipAudioGraph} from './clipAudioGraph';
 import {needsPixelEffects,processPixelEffects} from './pixelEffects';
 import {normalizeLayerStyle,hasLayerProcessing,processLayerPixels} from './layerStyle';
 import type {Clip,SubtitleStyle} from '../types';
@@ -8,16 +5,28 @@ import type {CaptionCue} from '../auto/captions';
 import type {TimelineTrack} from '../timeline/schema';
 import {frameAt,kindOf,sourceTime,rateOf,activeAt,compositionHasSource,trackChannels} from './composition';
 import {transformAt,audioLevel} from './clipVisuals';
+import {drawBackground,drawLogo,drawOverlays,drawProgressBar,overlaysFromClips,preloadBurnAssets,readStoredPreviewOverlays,type BurnBackgroundConfig,type BurnDrawStats,type BurnLogoSettings,type BurnOverlay,type BurnProgressSettings} from './exportBurn';
+import {loadExportState,type ExportChromeState} from './exportState';
 export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
 export function readCompositionView():CompositionView{
  const fallback={zoom:1,pan:{x:50,y:32},captionPosition:{x:50,y:16},captionFont:'Hind Siliguri, Inter, sans-serif'};
  try{const f=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}'),p=JSON.parse(localStorage.getItem('atlas-text-pos')||'null');
  return {...fallback,zoom:Number.isFinite(f.zoom)?Math.max(.5,Math.min(2.5,f.zoom)):1,pan:f.pan&&Number.isFinite(f.pan.x)&&Number.isFinite(f.pan.y)?f.pan:fallback.pan,captionPosition:p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:fallback.captionPosition,captionFont:localStorage.getItem('atlas-text-font')||fallback.captionFont}}catch{return fallback}
 }
-export interface Composition {view?:CompositionView;clips:Clip[];tracks?:TimelineTrack[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
-export interface HitRegion {clipId:string;kind:'media'|'text';x:number;y:number;width:number;height:number;rotation:number}
+export interface Composition {view?:CompositionView;clips:Clip[];tracks?:TimelineTrack[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean;
+ // Export-burn chrome (graphic/card/icon overlays, background, logo,
+ // progress bar). Undefined = fall back to saved export state
+ // (exportState.ts localStorage) + graphic clips + stored preview
+ // overlay, so preview and export burn the same thing today; explicit
+ // null = off. App wiring: pass panel state here (see exportState.ts).
+ overlays?:BurnOverlay[]|null;background?:Partial<BurnBackgroundConfig>|null;logo?:Partial<BurnLogoSettings>|null;progressBar?:Partial<BurnProgressSettings>|null;
+ /** Burn the localStorage 'atlas-overlay' card/icon/stock. Default true;
+  *  set false once Preview's DOM overlay is removed and overlays are
+  *  passed explicitly, or to suppress it entirely. */
+ burnStoredOverlay?:boolean}
+export interface HitRegion {clipId:string;kind:'media'|'text'|'overlay';x:number;y:number;width:number;height:number;rotation:number}
 type Element=HTMLMediaElement|HTMLImageElement;
-interface Entry{source:string;el:Element;graph?:ClipAudioGraph}
+interface Entry{source:string;el:Element;gain?:GainNode}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
 
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:number,color:string,width:number,font='Hind Siliguri, Inter, sans-serif'){
@@ -60,10 +69,56 @@ function drawClip(ctx:CanvasRenderingContext2D,el:Element,c:Clip,time:number,x:n
 export class TimelineRenderer {
   private entries=new Map<string,Entry>();
   private audio?:AudioContext;
-  private destination?:AudioNode;
+  private destination?:MediaStreamAudioDestinationNode;
   private disposed=false;
   private regions:HitRegion[]=[];
   private layerCanvas?:HTMLCanvasElement;
+  private chromeRaw:string|null|undefined;
+  private chromeCache:ExportChromeState={};
+  private storedRaw:string|null|undefined;
+  private storedCache:BurnOverlay[]=[];
+  /** What the last render() burned/skipped (ExportPanel can warn on skipped). */
+  lastBurnStats:BurnDrawStats={drawn:[],skipped:[]};
+  private savedChrome():ExportChromeState{
+    try{const raw=localStorage.getItem('atlas-export-chrome-v1');
+      if(raw!==this.chromeRaw){this.chromeRaw=raw;this.chromeCache=loadExportState()}
+    }catch{/* storage unavailable: explicit Composition fields still burn */}
+    return this.chromeCache;
+  }
+  private storedOverlays(comp:Composition):BurnOverlay[]{
+    try{const raw=localStorage.getItem('atlas-overlay');
+      if(raw!==this.storedRaw){this.storedRaw=raw;this.storedCache=readStoredPreviewOverlays()}
+    }catch{return[]}
+    // App.add() dispatches 'atlas-graphic' for every track, so the stored
+    // overlay duplicates text/video/audio (and sourced stock) clips that
+    // already burn in the visual/text layers. Drop those copies; keep
+    // card/icon/stock-video overlays no clip renders.
+    return this.storedCache.filter(o=>{
+      const title=o.kind==='card'?o.title:o.kind==='icon'?o.label:undefined;
+      return !comp.clips.some(c=>{
+        const overlaps=c.start<o.end&&o.start<c.start+c.duration;
+        if(!overlaps)return false;
+        if(o.kind==='video')return !!c.src&&c.src===o.src;
+        if(!title||c.title!==title)return false;
+        return c.track==='text'||c.track==='video'||c.track==='audio'||!!c.src;
+      });
+    });
+  }
+  private burnState(comp:Composition){
+    const saved=(comp.background===undefined||comp.logo===undefined||comp.progressBar===undefined||comp.overlays===undefined)?this.savedChrome():{};
+    return {
+      background:comp.background!==undefined?comp.background:saved.background,
+      logo:comp.logo!==undefined?comp.logo:saved.logo,
+      progressBar:comp.progressBar!==undefined?comp.progressBar:saved.progressBar,
+      overlays:comp.overlays!==undefined?(comp.overlays??[]):[
+        // Graphic/card/icon clips burn here; text + sourced stock already
+        // burn in the layers below, so they are excluded (no double-draw).
+        ...overlaysFromClips(comp.clips,{includeText:false,includeStock:false}),
+        ...(saved.overlays??[]),
+        ...(comp.burnStoredOverlay===false?[]:this.storedOverlays(comp)),
+      ],
+    };
+  }
   private styles=new WeakMap<NonNullable<Clip['layerStyle']>,ReturnType<typeof normalizeLayerStyle>>();
   regionFor(id:string){return this.regions.find(r=>r.clipId===id)}
   hitTest(x:number,y:number){
@@ -74,17 +129,8 @@ export class TimelineRenderer {
   }
   constructor(private canvas:HTMLCanvasElement){}
   async enableAudio(){
-    this.audio=new AudioContext();const destination=this.audio.createMediaStreamDestination();this.destination=destination;
-    await this.audio.resume();for(const entry of this.entries.values())this.attachAudio(entry);return destination.stream;
-  }
-  async enablePreviewAudio(){
-    if(this.disposed)return;
-    if(!this.audio){this.audio=new AudioContext();this.destination=this.audio.destination}
-    if(this.audio.state!=='running')await this.audio.resume();
-    if(!this.disposed)for(const entry of this.entries.values())this.attachAudio(entry);
-  }
-  private attachAudio(entry:Entry){
-    if(!entry.graph&&isMedia(entry.el)&&this.audio?.state==='running'&&this.destination)entry.graph=new ClipAudioGraph(this.audio,entry.el,this.destination);
+    this.audio=new AudioContext();this.destination=this.audio.createMediaStreamDestination();
+    await this.audio.resume();return this.destination.stream;
   }
   private entry(clip:Clip):Entry|undefined{
     if(!clip.src||this.disposed)return;
@@ -94,12 +140,17 @@ export class TimelineRenderer {
     const kind=kindOf(clip),el=kind==='image'?new Image():document.createElement(kind);
     // Cross-origin media must explicitly permit canvas/audio access.
     el.crossOrigin='anonymous';
+    let gain:GainNode|undefined;
     if(isMedia(el)){
       el.preload='auto';if(el instanceof HTMLVideoElement)el.playsInline=true;
+      if(this.audio&&this.destination){
+        gain=this.audio.createGain();gain.gain.value=0;
+        this.audio.createMediaElementSource(el).connect(gain).connect(this.destination);
+      }
     }
-    el.src=clip.src;const entry:Entry={source:clip.src,el};this.attachAudio(entry);this.entries.set(clip.id,entry);return entry;
+    el.src=clip.src;const entry={source:clip.src,el,gain};this.entries.set(clip.id,entry);return entry;
   }
-  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.graph?.dispose()}
+  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.gain?.disconnect()}
   reconcile(clips:Clip[]){
     const ids=new Set(clips.map(c=>c.id));for(const [id,e] of this.entries)if(!ids.has(id)){this.release(e);this.entries.delete(id)}
     // Load source metadata/data ahead of playback; cap only active decode via pause.
@@ -107,6 +158,10 @@ export class TimelineRenderer {
   }
   async prepare(comp:Composition,signal:AbortSignal){
     this.reconcile(comp.clips.filter(c=>compositionHasSource(c,comp.tracks)));
+    // Warm card/icon/stock/logo/background images so frame 0 of the
+    // recording already has them; failures surface via lastBurnStats.
+    const burn=this.burnState(comp);
+    try{await preloadBurnAssets(burn.overlays,{background:burn.background,logo:burn.logo})}catch{/* draw-time stats report skips */}
     const wait=(el:Element,ready:()=>boolean)=>new Promise<void>((resolve,reject)=>{
       const done=(error?:Error)=>{clearInterval(timer);clearTimeout(timeout);signal.removeEventListener('abort',abort);error?reject(error):resolve()};
       const abort=()=>done(new Error('Cancelled'));
@@ -135,7 +190,7 @@ export class TimelineRenderer {
       const bus=rawBus===undefined?1:Math.max(0,Math.min(1,rawBus/unit));
       const voice=comp.duckMusic&&c.audioRole==='music'&&frame.audible.some(other=>other.id!==c.id&&!other.audioRole);
       const volume=audible.has(c.id)?audioLevel(c,time,bus*(voice?.25:1)):0;
-      if(e.graph)e.graph.update(c,time,volume);else{el.volume=volume;el.muted=volume===0}
+      if(e.gain&&this.audio)e.gain.gain.setTargetAtTime(volume,this.audio.currentTime,.025);else{el.volume=volume;el.muted=volume===0}
       if(!active){el.pause();continue}
       if(el.readyState>=1){
         const target=Math.max(0,Math.min(sourceTime(c,time),Number.isFinite(el.duration)?Math.max(0,el.duration-.001):Infinity));
@@ -147,12 +202,20 @@ export class TimelineRenderer {
     }
     const beat=comp.view?.beat,phase=beat?.enabled&&time>.5?time%Math.min(4,Math.max(2.5,beat.interval)):99,hold=Math.min(167,Math.max(100,beat?.holdMs??140))/1000;
     const beatScale=phase<hold||phase>=hold+.45?1:1+.03*Math.exp(-(phase-hold)/.07);
-    const w=this.canvas.width,h=this.canvas.height;ctx.fillStyle='#090a0d';ctx.fillRect(0,0,w,h);
+    const w=this.canvas.width,h=this.canvas.height;
+    const burn=this.burnState(comp);
+    // User background is the base layer (blur derives from the primary
+    // visual clip); layout colours only fill when no background is set.
+    if(burn.background){
+      const primaryClip=frame.visual[frame.visual.length-1];
+      const primaryEl=primaryClip?this.entry(primaryClip)?.el:undefined;
+      drawBackground(ctx,burn.background,primaryEl instanceof HTMLVideoElement||primaryEl instanceof HTMLImageElement?primaryEl:null);
+    }else{ctx.fillStyle='#090a0d';ctx.fillRect(0,0,w,h)}
     let rect=[0,0,w,h];
-    if(comp.layout==='mobile-tab'){ctx.fillStyle='#cbd5e1';ctx.fillRect(0,0,w,h);rect=[w*.18,h*.04,w*.64,h*.92]}
-    if(comp.layout==='left-square-right-panel'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.05,h*.1,w*.46,w*.46];text(ctx,'ATLAS',w*.735,h*.12,w*.035,'#ff8a50',w*.41);text(ctx,comp.subtitle.hero,w*.735,h*.17,w*.045,'#222',w*.41)}
-    if(comp.layout==='cream-cards'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.06,h*.05,w*.88,h*.47]}
-    if(comp.layout==='speaker-stock-split'){ctx.fillStyle='#14532d';ctx.fillRect(0,0,w,h*.46);rect=[0,h*.46,w,h*.54]}
+    if(comp.layout==='mobile-tab'){if(!burn.background){ctx.fillStyle='#cbd5e1';ctx.fillRect(0,0,w,h)}rect=[w*.18,h*.04,w*.64,h*.92]}
+    if(comp.layout==='left-square-right-panel'){if(!burn.background){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h)}rect=[w*.05,h*.1,w*.46,w*.46];text(ctx,'ATLAS',w*.735,h*.12,w*.035,'#ff8a50',w*.41);text(ctx,comp.subtitle.hero,w*.735,h*.17,w*.045,'#222',w*.41)}
+    if(comp.layout==='cream-cards'){if(!burn.background){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h)}rect=[w*.06,h*.05,w*.88,h*.47]}
+    if(comp.layout==='speaker-stock-split'){if(!burn.background){ctx.fillStyle='#14532d';ctx.fillRect(0,0,w,h*.46)}rect=[0,h*.46,w,h*.54]}
     for(const c of frame.visual){
       const el=this.entry(c)?.el;
       if(!el||!(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))continue;
@@ -227,14 +290,28 @@ export class TimelineRenderer {
       const t=transformAt(c,time),px=(c.textSize??64)*scale,lines=(c.text||'').split(/\r?\n/);
       const baseX=w/2,baseY=y;
       ctx.save();ctx.translate(baseX+t.x*w/100,baseY+t.y*h/100);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale/100,t.scale/100);ctx.translate(-baseX,-baseY);ctx.globalAlpha=t.opacity/100;
-      const {width,leading}=drawTextLines(ctx,c,time,w/2,y,px,w*.9,scale,lines);
+      ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
+      const width=Math.min(w*.9,Math.max(px,...lines.map(line=>ctx.measureText(line).width)));
+      if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
+      if(c.text)lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9));
       if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9);
       ctx.restore();
-      const pose=motionPose(c.textMotion?.id,textMotionProgress(c,time)),a=t.rotation*Math.PI/180,localY=-(lines.length-1)*leading/2;
-      const dx=c.hero?0:pose.x*px-localY*pose.sy*Math.sin(pose.rotation);
-      const dy=c.hero?localY+size*.5:pose.y*px+localY*pose.sy*Math.cos(pose.rotation);
-      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100+(dx*Math.cos(a)-dy*Math.sin(a))*t.scale/100,y:baseY+t.y*h/100+(dx*Math.sin(a)+dy*Math.cos(a))*t.scale/100,width:Math.max(width*pose.sx,c.hero?w*.8:0)*t.scale/100,height:(lines.length*leading*pose.sy+(c.hero?size:0))*t.scale/100,rotation:t.rotation+pose.rotation*180/Math.PI});
+      const localY=-(lines.length-1)*px*.575+(c.hero?size*.5:0),a=t.rotation*Math.PI/180;
+      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100-localY*t.scale/100*Math.sin(a),y:baseY+t.y*h/100+localY*t.scale/100*Math.cos(a),width:Math.max(width,c.hero?w*.8:0)*t.scale/100,height:(lines.length*px*1.15+(c.hero?size:0))*t.scale/100,rotation:t.rotation});
     });
+    // Burn layer, topmost: graphic/card/icon/stock overlays, then logo,
+    // then progress bar. Same render() serves Preview and ExportPanel
+    // captureStream, so what preview shows is what the file contains.
+    this.lastBurnStats=drawOverlays(ctx,burn.overlays,time);
+    for(const o of burn.overlays){
+      if(time<o.start||time>=o.end)continue;
+      const scale=o.scale??1,cx=(o.x??50)/100*w,top=(o.y??12)/100*h;
+      const ow=(o.kind==='icon'?(o.sizePct??14):o.kind==='card'?(o.widthPct??72):o.kind==='text'?(o.widthPct??86):(o.widthPct??56))/100*w*scale;
+      const oh=o.kind==='icon'?ow:o.kind==='image'||o.kind==='video'?ow/(o.aspect??16/9):h*.12*scale;
+      this.regions.push({clipId:o.id??o.kind,kind:'overlay',x:cx,y:top+oh/2,width:ow,height:oh,rotation:o.rotationDeg??0});
+    }
+    if(burn.logo&&!drawLogo(ctx,burn.logo))this.lastBurnStats.skipped.push({id:'logo',reason:'logo image not loaded/decoded yet'});
+    if(burn.progressBar)drawProgressBar(ctx,burn.progressBar,comp.duration>0?time/comp.duration:0);
   }
   issue(comp:Composition,time:number){
     for(const c of comp.clips){if(!compositionHasSource(c,comp.tracks))continue;if(!c.src&&(c.mediaKey||c.mediaId))return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;

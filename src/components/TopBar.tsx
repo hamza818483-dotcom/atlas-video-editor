@@ -1,3 +1,4 @@
+import { DesktopToggle } from "./DesktopToggle";
 interface TopBarProps {
   name: string;
   setName: (name: string) => void;
@@ -139,7 +140,7 @@ export default function TopBar({
           />
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2"><DesktopToggle />
           {onToggleTheme && (
             <button
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
