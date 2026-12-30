@@ -132,3 +132,20 @@ Validation: `npm test` includes schema, source-time automation and measurement;
 `python tests/audio-effects.browser.py` checks actual stereo preview, EQ in
 decoded export, project reload, and undo/redo. `composition.browser.py` checks
 existing split, compound, track visibility/solo and audio/video export.
+
+### Local voiceover recording
+
+Open Audio → Record voiceover. With an unlocked audio track, the recorder
+captures the current playhead anchor, pauses playback, and requests microphone
+permission. Stop recording, then explicitly Insert voiceover or Discard take.
+The take is decoded to a mono, 16-bit PCM WAV so it has finite, seekable source
+duration; it uses the existing asset registration and timeline history path.
+The recording remains local; the microphone stops as soon as recording stops,
+on discard, or if the panel is left. The take limit is 120 seconds. A project
+change or locked audio tracks block insertion rather than silently losing the
+take. The browser must support secure-context microphone recording and decoding
+its MediaRecorder output. This is not play-through recording or AI enhancement.
+
+The voiceover browser regression uses a synthetic test signal and verifies
+microphone tracks stop, insertion at the original playhead (even after moving
+it), undo/redo, reload and actual exported audio.

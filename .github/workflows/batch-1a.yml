@@ -45,3 +45,5 @@ jobs:
         run: python tests/share-project.browser.py
       - name: Audio DSP, automation and decoded export
         run: python tests/audio-effects.browser.py
+      - name: Voiceover recording and export
+        run: python tests/voiceover.browser.py
