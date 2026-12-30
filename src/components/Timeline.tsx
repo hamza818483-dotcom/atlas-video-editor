@@ -18,6 +18,7 @@ const TRACKS: { kind: TrackKind; label: string }[] = [
 ];
 
 const LABEL_W = 88;
+const TRACK_COLORS: Record<TrackKind,string> = {video:'#3E4A5A',stock:'#3F5A4C',graphic:'#5A4A3A',text:'#7A4E38',audio:'#3A4A66'};
 const MIN_CLIP = 0.2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -129,9 +130,9 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
   }
 
   return (
-    <section className="flex min-h-0 flex-col border-t border-neutral-200 bg-white dark:bg-[#15181d] text-neutral-800">
+    <section className="flex h-full min-h-0 flex-col border-t border-neutral-200 bg-white text-neutral-800 dark:border-[#26282E] dark:bg-[#14161A] dark:text-neutral-200">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-3 py-2 dark:border-[#26282E]">
         <span className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Timeline</span>
         <span className="rounded bg-neutral-100 px-2 py-0.5 font-mono text-xs text-neutral-700">
           {fmt(time)} / {fmt(total)}
@@ -140,7 +141,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           type="button"
           onClick={splitAtPlayhead}
           disabled={!canSplit}
-          className="rounded-md border border-neutral-300 bg-white dark:bg-[#15181d] px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 rounded-md border border-neutral-300 bg-white px-2.5 text-xs dark:border-[#26282E] dark:bg-[#181A1F] dark:text-neutral-200 dark:hover:bg-[#20222A] font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
           title="Split clip(s) at the playhead"
         >
           Split at playhead
@@ -149,7 +150,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           type="button"
           onClick={deleteSelected}
           disabled={!selected}
-          className="rounded-md border border-neutral-300 bg-white dark:bg-[#15181d] px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 rounded-md border border-neutral-300 bg-white px-2.5 text-xs dark:border-[#26282E] dark:bg-[#181A1F] dark:text-neutral-200 dark:hover:bg-[#20222A] font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Delete selected
         </button>
@@ -167,23 +168,23 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
             step={4}
             value={pxPerSec}
             onChange={(e) => setPxPerSec(Number(e.target.value))}
-            className="w-32 accent-neutral-800"
+            className="w-32 accent-[#FF8A50]"
             aria-label="Timeline zoom"
           />
         </label>
       </div>
 
       {/* Scrollable tracks */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-neutral-50">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-neutral-50 dark:bg-[#101114]">
         <div className="relative" style={{ width: LABEL_W + width }}>
           {/* Ruler */}
-          <div className="sticky top-0 z-20 flex bg-white dark:bg-[#15181d]">
+          <div className="sticky top-0 z-20 flex bg-white dark:bg-[#14161A]">
             <div
-              className="sticky left-0 z-30 shrink-0 border-r border-b border-neutral-200 bg-white dark:bg-[#15181d]"
+              className="sticky left-0 z-30 shrink-0 border-r border-b border-neutral-200 bg-white dark:border-[#26282E] dark:bg-[#14161A]"
               style={{ width: LABEL_W }}
             />
             <div
-              className="relative h-7 shrink-0 cursor-pointer border-b border-neutral-200 select-none"
+              className="relative h-7 shrink-0 cursor-pointer border-b border-neutral-200 select-none dark:border-[#26282E]"
               style={{ width }}
               onPointerDown={seekFromEvent}
               role="slider"
@@ -195,7 +196,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
               {ticks.map((t) => (
                 <div
                   key={t}
-                  className="absolute top-0 h-full border-l border-neutral-200"
+                  className="absolute top-0 h-full border-l border-neutral-200 dark:border-[#26282E]"
                   style={{ left: t * pxPerSec }}
                 >
                   <span className="absolute top-1 left-1 text-[10px] whitespace-nowrap text-neutral-400">
@@ -210,13 +211,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           {TRACKS.map(({ kind, label }) => (
             <div key={kind} className="flex">
               <div
-                className="sticky left-0 z-10 flex h-14 shrink-0 items-center border-r border-b border-neutral-200 bg-white dark:bg-[#15181d] px-3 text-xs font-medium text-neutral-600"
+                className="sticky left-0 z-10 flex h-12 shrink-0 items-center border-r border-b border-neutral-200 bg-white dark:border-[#26282E] dark:bg-[#14161A] px-3 text-xs font-medium text-neutral-600"
                 style={{ width: LABEL_W }}
               >
                 {label}
               </div>
               <div
-                className="relative h-14 shrink-0 border-b border-neutral-200 bg-white dark:bg-[#15181d]"
+                className="relative h-12 shrink-0 border-b border-neutral-200 bg-white dark:border-[#26282E] dark:bg-[#14161A]"
                 style={{ width }}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) {
@@ -229,7 +230,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
                 {ticks.map((t) => (
                   <div
                     key={t}
-                    className="pointer-events-none absolute top-0 h-full border-l border-neutral-100"
+                    className="pointer-events-none absolute top-0 h-full border-l border-neutral-100 dark:border-[#1B1D22]"
                     style={{ left: t * pxPerSec }}
                   />
                 ))}
@@ -242,28 +243,28 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
                         key={clip.id}
                         onPointerDown={(e) => startDrag(e, clip, 'move')}
                         onClick={() => setSelectedId(clip.id)}
-                        className={`absolute top-1.5 flex h-11 cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 select-none active:cursor-grabbing ${
+                        className={`absolute top-1 flex h-10 cursor-grab touch-none items-center overflow-hidden rounded-md border px-2 select-none active:cursor-grabbing ${
                           isSelected
-                            ? 'border-neutral-900 ring-2 ring-neutral-900/70'
-                            : 'border-neutral-300 hover:border-neutral-500'
+                            ? 'border-[#FF8A50] ring-1 ring-[#FF8A50]'
+                            : 'border-black/25 hover:border-white/40'
                         }`}
                         style={{
                           left: clip.start * pxPerSec,
                           width: Math.max(14, clip.duration * pxPerSec),
-                          backgroundColor: clip.color || '#e5e5e5',
+                          backgroundColor: TRACK_COLORS[clip.track] || clip.color || '#3E4A5A',
                         }}
                         title={`${clip.title} — drag to move, drag right edge to trim`}
                       >
-                        <span className="pointer-events-none truncate text-[11px] font-medium text-neutral-800">
+                        <span className="pointer-events-none truncate text-[11px] font-medium text-white/90">
                           {clip.title}
                         </span>
-                        <span className="pointer-events-none ml-1 shrink-0 text-[10px] text-neutral-500">
+                        <span className="pointer-events-none ml-1 shrink-0 text-[10px] text-white/55">
                           {clip.duration.toFixed(1)}s
                         </span>
                         {/* Trim handle (right edge) */}
                         <div
                           onPointerDown={(e) => startDrag(e, clip, 'trim')}
-                          className="absolute top-0 right-0 h-full w-2.5 cursor-ew-resize touch-none bg-neutral-900/15 hover:bg-neutral-900/30"
+                          className="absolute top-0 right-0 h-full w-2.5 cursor-ew-resize touch-none bg-black/25 hover:bg-black/40"
                           title="Drag to trim"
                         />
                       </div>
@@ -275,10 +276,10 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
 
           {/* Playhead */}
           <div
-            className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-red-600"
+            className="pointer-events-none absolute top-0 bottom-0 z-20 w-[2px] bg-[#FF8A50]"
             style={{ left: LABEL_W + time * pxPerSec }}
           >
-            <div className="absolute top-0 -left-[5px] h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-red-600" />
+            <div className="absolute top-0 -left-[5px] h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-[#FF8A50]" />
           </div>
         </div>
       </div>

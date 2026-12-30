@@ -30,7 +30,7 @@ const COLOR_SWATCHES = [
   '#ffffff',
   '#18181b',
   '#793cd5',
-  '#f05623',
+  '#FF8A50',
   '#f59e0b',
   '#16a34a',
   '#2563eb',
@@ -39,7 +39,7 @@ const COLOR_SWATCHES = [
 
 const GRADIENT_PRESETS: { name: string; from: string; to: string }[] = [
   { name: 'Violet', from: '#793cd5', to: '#c084fc' },
-  { name: 'Sunset', from: '#f05623', to: '#f59e0b' },
+  { name: 'Sunset', from: '#FF8A50', to: '#f59e0b' },
   { name: 'Gold', from: '#f59e0b', to: '#fde68a' },
   { name: 'Ocean', from: '#2563eb', to: '#22d3ee' },
   { name: 'Emerald', from: '#16a34a', to: '#a3e635' },
@@ -50,13 +50,13 @@ const labelClass =
   'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400';
 
 const inputClass =
-  'w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/10 dark:border-zinc-700/80 dark:bg-zinc-800/70 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:bg-zinc-800 dark:focus:ring-white/10';
+  'w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/10 dark:border-[#26282E]/80 dark:bg-[#20222A]/70 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:bg-zinc-800 dark:focus:ring-white/10';
 
 const chipClass = (active: boolean) =>
   `rounded-md px-2.5 py-1 text-xs font-medium tabular-nums transition ${
     active
       ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100'
+      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:bg-[#20222A] dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100'
   }`;
 
 export default function TextPanel({ onAdd }: TextPanelProps) {
@@ -113,7 +113,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
   };
 
   return (
-    <section className="w-full rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
+    <section className="w-full rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-[#26282E] dark:bg-[#181A1F] dark:shadow-none">
       <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Text</h2>
 
       <form onSubmit={handleSubmit} className="mt-3.5 space-y-4">
@@ -162,8 +162,8 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
                   onClick={() => setFont(preset.value)}
                   className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition ${
                     active
-                      ? 'border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900 dark:border-zinc-100 dark:bg-zinc-800 dark:ring-zinc-100'
-                      : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700/80 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/60'
+                      ? 'border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900 dark:border-zinc-100 dark:bg-[#20222A] dark:ring-zinc-100'
+                      : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:border-[#26282E]/80 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/60'
                   }`}
                 >
                   <span
@@ -222,7 +222,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
         <div>
           <span className={labelClass}>Position</span>
           <div
-            className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800"
+            className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-[#20222A]"
             role="group"
             aria-label="Position"
           >
@@ -236,7 +236,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
                   onClick={() => setPosition(option.value)}
                   className={`rounded-md px-2 py-1.5 text-xs font-medium transition ${
                     active
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-100 dark:shadow-none dark:ring-1 dark:ring-zinc-700'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-[#181A1F] dark:text-zinc-100 dark:shadow-none dark:ring-1 dark:ring-zinc-700'
                       : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                   }`}
                 >
@@ -274,7 +274,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
               value={color}
               onChange={(event) => setColor(event.target.value)}
               aria-label="Custom color"
-              className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-800"
+              className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-[#26282E] dark:bg-[#20222A]"
             />
             <span className="text-xs font-medium uppercase tabular-nums text-zinc-600 dark:text-zinc-400">
               {color}
@@ -343,14 +343,14 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
                 type="color"
                 value={gradientEnd}
                 onChange={(event) => setGradientEnd(event.target.value)}
-                className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-[#26282E] dark:bg-[#20222A]"
               />
               <span className="text-xs font-medium uppercase tabular-nums text-zinc-600 dark:text-zinc-400">
                 {gradientEnd}
               </span>
               <span
                 aria-hidden="true"
-                className="ml-auto h-6 flex-1 rounded-md border border-zinc-200 dark:border-zinc-700"
+                className="ml-auto h-6 flex-1 rounded-md border border-zinc-200 dark:border-[#26282E]"
                 style={{ backgroundImage: `linear-gradient(90deg, ${color}, ${gradientEnd})` }}
               />
             </div>

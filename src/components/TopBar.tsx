@@ -9,10 +9,10 @@ interface TopBarProps {
 }
 
 const secondaryButtonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] font-semibold text-gray-800 transition-colors hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-100 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10 sm:px-3.5";
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] font-semibold text-gray-800 transition-colors hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-100 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:focus-visible:ring-offset-[#101114] dark:active:bg-white/10 sm:px-3.5";
 
 const primaryButtonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#f05623] px-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#d94a1d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-[#c4421a] dark:focus-visible:ring-offset-[#111113] sm:px-3.5";
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#FF8A50] px-2.5 text-[13px] font-semibold text-[#20140D] shadow-sm transition-colors hover:bg-[#FF9A68] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-1 active:bg-[#F07A3E] dark:focus-visible:ring-offset-[#101114] sm:px-3.5";
 
 const iconProps = {
   "aria-hidden": true,
@@ -89,12 +89,12 @@ export default function TopBar({
   const isDark = theme === "dark";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#111113]/95">
-      <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#14161A]/95">
+      <div className="mx-auto flex h-[52px] w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"
-            className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
+            className="h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-black/5 dark:ring-white/10"
             src="/logo-icon.png"
           />
           <h1 className="hidden truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-white min-[480px]:block">
@@ -110,7 +110,7 @@ export default function TopBar({
           </label>
           <input
             aria-label="Project name"
-            className="h-9 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-3 text-sm font-medium text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:bg-gray-200/70 focus:border-[#f05623] focus:bg-white focus:ring-2 focus:ring-[#f05623]/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-gray-500 dark:hover:bg-white/[0.09] dark:focus:bg-white/[0.04] sm:max-w-xs"
+            className="h-8 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-3 text-sm font-medium text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:bg-gray-200/70 focus:border-[#FF8A50] focus:bg-white focus:ring-2 focus:ring-[#FF8A50]/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-gray-500 dark:hover:bg-white/[0.09] dark:focus:bg-white/[0.04] sm:max-w-xs"
             id="atlas-project-name"
             onChange={(event) => setName(event.target.value)}
             placeholder="Untitled project"
@@ -124,7 +124,7 @@ export default function TopBar({
             <button
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
               aria-pressed={isDark}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-offset-[#101114] dark:active:bg-white/10"
               onClick={onToggleTheme}
               title={isDark ? "Switch to light theme" : "Switch to dark theme"}
               type="button"

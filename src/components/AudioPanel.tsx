@@ -98,7 +98,7 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
         <label htmlFor={id} className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">
           {label}
         </label>
-        <span className="min-w-[44px] rounded-md bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-right text-[12px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">
+        <span className="min-w-[44px] rounded-md bg-gray-100 dark:bg-[#181A1F] px-2 py-0.5 text-right text-[12px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">
           {Math.round(percent)}%
         </span>
       </div>
@@ -111,7 +111,7 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
             muted
               ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
-              : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:bg-[#1c2027] hover:text-gray-900 dark:text-gray-100'
+              : 'border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:bg-[#181A1F] hover:text-gray-900 dark:text-gray-100'
           }`}
         >
           <VolumeIcon muted={muted} />
@@ -186,7 +186,7 @@ export default function AudioPanel({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                     active
                       ? 'border-green-600 bg-green-50'
-                      : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]'
+                      : 'border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#181A1F]'
                   }`}
                 >
                   <span className="min-w-0">
@@ -230,7 +230,7 @@ export default function AudioPanel({
               type="button"
               onClick={() => handleAdd(sfx.id, sfx.name)}
               title={sfx.use}
-              className="rounded-xl border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-2 py-2.5 text-center transition-colors hover:border-green-600 hover:bg-green-50"
+              className="rounded-xl border border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] px-2 py-2.5 text-center transition-colors hover:border-green-600 hover:bg-green-50"
             >
               <span className="block text-[13px] font-semibold text-gray-900 dark:text-gray-100">{sfx.name}</span>
               <span className="mt-0.5 block text-[10px] font-medium text-green-700">+ Add</span>
@@ -243,7 +243,7 @@ export default function AudioPanel({
       </div>
 
       {/* Volume sliders */}
-      <div className="mt-5 space-y-4 border-t border-gray-100 dark:border-[#262c36] pt-4">
+      <div className="mt-5 space-y-4 border-t border-gray-100 dark:border-[#26282E] pt-4">
         <VolumeSlider
           id="audio-music-volume"
           label="Music volume"
@@ -261,7 +261,7 @@ export default function AudioPanel({
       </div>
 
       {/* Voice ducking */}
-      <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-gray-200 dark:border-[#262c36] bg-gray-50 dark:bg-[#1c2027] px-3.5 py-3">
+      <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-gray-200 dark:border-[#26282E] bg-gray-50 dark:bg-[#181A1F] px-3.5 py-3">
         <div>
           <p id="audio-ducking-label" className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">
             Voice ducking
@@ -283,7 +283,7 @@ export default function AudioPanel({
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#15181d] shadow transition-all ${
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#14161A] shadow transition-all ${
               ducking ? 'left-[22px]' : 'left-0.5'
             }`}
           />

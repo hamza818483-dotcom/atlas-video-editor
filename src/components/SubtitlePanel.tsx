@@ -36,7 +36,7 @@ function Toggle({ id, title, hint, checked, onChange, swatch }: ToggleProps) {
   return (
     <label
       htmlFor={id}
-      className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 transition hover:border-[var(--accent)]/50"
+      className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 transition hover:border-[var(--accent)]/50"
     >
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold text-[var(--text)]">{title}</span>
@@ -181,7 +181,7 @@ export default function SubtitlePanel({ subtitle, setSubtitle }: SubtitlePanelPr
                 value={heroColor}
                 onChange={(event) => update('heroColor', event.target.value)}
                 disabled={subtitle.gradient}
-                className="h-9 w-12 cursor-pointer rounded-[10px] border border-[var(--border)] bg-[var(--surface2)] p-1 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 w-12 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface2)] p-1 disabled:cursor-not-allowed disabled:opacity-40"
               />
               <span className="font-mono text-xs uppercase text-[var(--muted)]">{heroColor}</span>
             </div>

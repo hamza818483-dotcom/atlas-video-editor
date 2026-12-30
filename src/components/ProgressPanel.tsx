@@ -73,7 +73,7 @@ function TimelineBarPreview({ progress }: { progress: number }) {
         <span className="text-emerald-700 dark:text-emerald-400">{progress}% watched</span>
         <span>00:30</span>
       </div>
-      <div className="relative h-2.5 overflow-visible rounded-full bg-gray-200 dark:bg-neutral-700/80">
+      <div className="relative h-2.5 overflow-visible rounded-full bg-gray-200 dark:bg-[#20222A]/80">
         <div
           className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500"
           style={{ width: `${progress}%` }}
@@ -81,7 +81,7 @@ function TimelineBarPreview({ progress }: { progress: number }) {
         {[25, 50, 75].map((tick) => (
           <span
             key={tick}
-            className="absolute top-0 h-full w-px bg-white/80 dark:bg-neutral-900/70"
+            className="absolute top-0 h-full w-px bg-white/80 dark:bg-[#14161A]/70"
             style={{ left: `${tick}%` }}
           />
         ))}
@@ -97,7 +97,7 @@ function TimelineBarPreview({ progress }: { progress: number }) {
             className={`truncate rounded-md px-1.5 py-1 text-center text-[8px] font-semibold ${
               progress >= (index + 1) * 25
                 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
-                : "bg-gray-100 text-gray-400 dark:bg-neutral-800 dark:text-neutral-500"
+                : "bg-gray-100 text-gray-400 dark:bg-[#181A1F] dark:text-neutral-500"
             }`}
           >
             {label}
@@ -113,7 +113,7 @@ function DottedTimelinePreview({ progress }: { progress: number }) {
   return (
     <div className="flex h-full flex-col justify-center px-4">
       <div className="relative mx-2">
-        <div className="absolute left-0 right-0 top-[7px] border-t-2 border-dotted border-gray-300 dark:border-neutral-700" />
+        <div className="absolute left-0 right-0 top-[7px] border-t-2 border-dotted border-gray-300 dark:border-[#26282E]" />
         <div
           className="absolute left-0 top-[7px] border-t-2 border-dotted border-emerald-600 transition-all dark:border-emerald-500 duration-500"
           style={{ width: `${progress}%` }}
@@ -127,7 +127,7 @@ function DottedTimelinePreview({ progress }: { progress: number }) {
               <div key={label} className="flex w-10 flex-col items-center gap-2">
                 <span
                   className={`h-4 w-4 rounded-full border-[3px] border-white shadow-sm transition-colors dark:border-neutral-900 ${
-                    active ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-300 dark:bg-neutral-700"
+                    active ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-300 dark:bg-[#20222A]"
                   } ${current ? "pp-pulse" : ""}`}
                 />
                 <span
@@ -162,7 +162,7 @@ function StepDotsPreview({ progress }: { progress: number }) {
                     ? "bg-emerald-600 text-white dark:bg-emerald-500"
                     : current
                       ? "bg-gray-900 text-white ring-4 ring-gray-200 dark:bg-neutral-100 dark:text-neutral-900 dark:ring-neutral-700/60"
-                      : "bg-gray-200 text-gray-500 dark:bg-neutral-800 dark:text-neutral-400"
+                      : "bg-gray-200 text-gray-500 dark:bg-[#181A1F] dark:text-neutral-400"
                 }`}
               >
                 {done ? (
@@ -185,7 +185,7 @@ function StepDotsPreview({ progress }: { progress: number }) {
               {step < 4 && (
                 <span
                   className={`h-0.5 w-7 sm:w-9 ${
-                    step < currentStep ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-200 dark:bg-neutral-800"
+                    step < currentStep ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-200 dark:bg-[#181A1F]"
                   }`}
                 />
               )}
@@ -217,7 +217,7 @@ function CounterPreview({ progress }: { progress: number }) {
           <span
             key={height}
             className={`w-2.5 rounded-t transition-all duration-500 ${
-              progress >= (index + 1) * 16 ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-200 dark:bg-neutral-700/80"
+              progress >= (index + 1) * 16 ? "bg-emerald-600 dark:bg-emerald-500" : "bg-gray-200 dark:bg-[#20222A]/80"
             }`}
             style={{ height: `${height}%` }}
           />
@@ -283,7 +283,7 @@ function LineFillPreview({ progress }: { progress: number }) {
           <span className="text-xs text-gray-400 dark:text-neutral-500">%</span>
         </span>
       </div>
-      <div className="relative h-[3px] rounded-full bg-gray-200 dark:bg-neutral-700/80">
+      <div className="relative h-[3px] rounded-full bg-gray-200 dark:bg-[#20222A]/80">
         <div
           className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500"
           style={{ width: `${progress}%` }}
@@ -315,7 +315,7 @@ function CardStaggerPreview({ progress }: { progress: number }) {
         return (
           <div
             key={card.title}
-            className="w-[31%] rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm dark:border-neutral-700/70 dark:bg-neutral-800/70 dark:shadow-none transition-all duration-500"
+            className="w-[31%] rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm dark:border-[#26282E]/70 dark:bg-[#181A1F]/70 dark:shadow-none transition-all duration-500"
             style={{
               opacity: visible ? 1 : 0.28,
               transform: visible
@@ -332,8 +332,8 @@ function CardStaggerPreview({ progress }: { progress: number }) {
               {card.detail}
             </p>
             <div className="mt-2.5 space-y-1" aria-hidden="true">
-              <span className="block h-1 rounded bg-gray-200 dark:bg-neutral-700/80" />
-              <span className="block h-1 w-2/3 rounded bg-gray-200 dark:bg-neutral-700/80" />
+              <span className="block h-1 rounded bg-gray-200 dark:bg-[#20222A]/80" />
+              <span className="block h-1 w-2/3 rounded bg-gray-200 dark:bg-[#20222A]/80" />
             </div>
           </div>
         );
@@ -405,7 +405,7 @@ export default function ProgressPanel({
         @media (prefers-reduced-motion: reduce) { .pp-pulse { animation: none; } }
       `}</style>
 
-      <header className="border-b border-gray-200 bg-white px-4 dark:border-neutral-800 dark:bg-neutral-900 pb-4 pt-4">
+      <header className="border-b border-gray-200 bg-white px-4 dark:border-[#26282E] dark:bg-[#14161A] pb-4 pt-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-bold tracking-tight">
@@ -426,11 +426,11 @@ export default function ProgressPanel({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search progress elements"
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-emerald-500 dark:focus:bg-neutral-900 dark:focus:ring-emerald-500/15"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10 dark:border-[#26282E] dark:bg-[#181A1F]/60 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-emerald-500 dark:focus:bg-neutral-900 dark:focus:ring-emerald-500/15"
           />
         </label>
 
-        <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-3 dark:border-neutral-800 dark:bg-neutral-800/50">
+        <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-3 dark:border-[#26282E] dark:bg-[#181A1F]/50">
           <div className="flex items-center justify-between text-xs">
             <label htmlFor="progress-preview" className="font-semibold">
               Preview progress
@@ -460,7 +460,7 @@ export default function ProgressPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {visibleElements.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white dark:border-neutral-700 dark:bg-neutral-900 px-4 py-10 text-center">
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white dark:border-[#26282E] dark:bg-[#14161A] px-4 py-10 text-center">
             <p className="text-sm font-semibold">No element found</p>
             <p className="mt-1 text-xs text-gray-500 dark:text-neutral-400">
               Try “timeline”, “ring” or “counter”.
@@ -478,16 +478,16 @@ export default function ProgressPanel({
             {visibleElements.map((element) => (
               <article
                 key={element.id}
-                className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition hover:border-gray-300 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none dark:hover:border-neutral-700"
+                className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition hover:border-gray-300 dark:border-[#26282E] dark:bg-[#14161A] dark:shadow-none dark:hover:border-neutral-700"
               >
-                <div className="h-[118px] border-b border-gray-100 bg-[#fbfbfa] dark:border-neutral-800 dark:bg-neutral-800/40">
+                <div className="h-[118px] border-b border-gray-100 bg-[#fbfbfa] dark:border-[#26282E] dark:bg-[#181A1F]/40">
                   <Preview kind={element.id} progress={progress} />
                 </div>
                 <div className="flex items-start gap-3 px-4 py-3.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold">{element.name}</h3>
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:bg-neutral-800 dark:text-neutral-400">
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:bg-[#181A1F] dark:text-neutral-400">
                         {element.meta}
                       </span>
                     </div>

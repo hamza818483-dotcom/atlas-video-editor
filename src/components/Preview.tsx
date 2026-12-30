@@ -211,7 +211,7 @@ export default function Preview({
   const subtitleWidth = layout === 'mobile-tab' ? 'w-[60%]' : 'w-[90%]';
 
   return (
-    <section className="card p-4" aria-label="Video preview">
+    <section className="preview-panel card flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">Preview</h2>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
@@ -315,7 +315,7 @@ export default function Preview({
                   {heroWords.map((word, index) => (
                     <span
                       key={`${word}-${index}`}
-                      className="inline-block transition-all duration-200"
+                      className="inline-block transition-all duration-150"
                       style={{
                         opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34,
                         transform: index === activeWord ? 'scale(1.07)' : 'scale(1)',
@@ -336,12 +336,12 @@ export default function Preview({
         </div>
       </div>
 
-      <div className="mx-auto mt-4 flex w-full max-w-[440px] items-center gap-2.5 rounded-2xl bg-gray-950 px-3 py-2.5 shadow-lg ring-1 ring-white/10">
+      <div className="mx-auto mt-3 flex h-[52px] w-full max-w-[440px] shrink-0 items-center gap-2.5 rounded-md bg-[#14161A] px-3 shadow-lg ring-1 ring-white/10">
         <button
           type="button"
           onClick={togglePlaying}
           aria-label={playing ? 'Pause' : 'Play'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F97316] text-white shadow-md shadow-orange-500/30 transition hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#FF8A50] text-[#20140D] text-white shadow-md shadow-orange-500/30 transition hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950"
         >
           {playing ? (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">

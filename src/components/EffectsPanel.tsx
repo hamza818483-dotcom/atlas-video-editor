@@ -120,14 +120,14 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <h2 className="text-sm font-bold tracking-tight text-gray-900 dark:text-gray-100">Effects</h2>
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gray-500 dark:bg-[#262c36] dark:text-gray-400">
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gray-500 dark:bg-[#26282E] dark:text-gray-400">
             {EFFECTS.length}
           </span>
         </div>
         <button
           type="button"
           onClick={resetAll}
-          className="shrink-0 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-gray-300 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] dark:border-[#262c36] dark:bg-[#1c2027] dark:text-gray-300 dark:hover:border-[#333b47] dark:hover:text-gray-100"
+          className="shrink-0 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-gray-300 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-300 dark:hover:border-[#333b47] dark:hover:text-gray-100"
         >
           Reset all
         </button>
@@ -143,10 +143,10 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={active}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] ${
                 active
                   ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:bg-[#1c2027] dark:text-gray-400 dark:hover:bg-[#262c36] dark:hover:text-gray-100'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:bg-[#181A1F] dark:text-gray-400 dark:hover:bg-[#26282E] dark:hover:text-gray-100'
               }`}
             >
               {f}
@@ -189,7 +189,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
                 return (
                   <article
                     key={effect.id}
-                    className="group rounded-xl border border-gray-200 bg-white p-2.5 transition hover:border-gray-300 hover:shadow-sm dark:border-[#262c36] dark:bg-[#1c2027] dark:hover:border-[#333b47] dark:hover:shadow-none"
+                    className="group rounded-xl border border-gray-200 bg-white p-2.5 transition hover:border-gray-300 hover:shadow-sm dark:border-[#26282E] dark:bg-[#181A1F] dark:hover:border-[#333b47] dark:hover:shadow-none"
                   >
                     <div className="relative h-16 overflow-hidden rounded-lg bg-gray-900 ring-1 ring-black/5 dark:ring-white/10">
                       <div
@@ -198,7 +198,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
                       />
                       {modified && (
                         <span
-                          className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#f05623] ring-2 ring-black/25"
+                          className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#FF8A50] ring-2 ring-black/25"
                           title="Modified from default"
                         />
                       )}
@@ -217,7 +217,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
                           onClick={() => setValue(effect.id, effect.def)}
                           title={`Reset to ${formatValue(effect, effect.def)}`}
                           aria-label={`Reset ${effect.name} to ${formatValue(effect, effect.def)}`}
-                          className="shrink-0 rounded px-1 text-[11px] font-semibold tabular-nums text-[#f05623] transition hover:bg-orange-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] dark:hover:bg-orange-500/10"
+                          className="shrink-0 rounded px-1 text-[11px] font-semibold tabular-nums text-[#FF8A50] transition hover:bg-orange-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] dark:hover:bg-orange-500/10"
                         >
                           {formatValue(effect, value)} ↺
                         </button>
@@ -251,7 +251,7 @@ export default function EffectsPanel({ onAdd }: EffectsPanelProps) {
                         type="button"
                         onClick={() => add(effect)}
                         aria-label={`Add ${effect.name} at ${formatValue(effect, value)}`}
-                        className="shrink-0 rounded-lg bg-gradient-to-br from-[#f05623] to-[#ff8a3d] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:scale-[0.97] dark:focus-visible:ring-offset-[#1c2027]"
+                        className="shrink-0 rounded-lg bg-gradient-to-br from-[#FF8A50] to-[#FF8A50] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-1 active:scale-[0.97] dark:focus-visible:ring-offset-[#181A1F]"
                       >
                         + Add
                       </button>

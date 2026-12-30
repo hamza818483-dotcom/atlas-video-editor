@@ -27,11 +27,11 @@ export default function App(){
  const chooseMode=(m:'auto'|'mobile'|'desktop')=>{setMode(m);localStorage.setItem('atlas-editor-mode',m)};const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
  const [subtitle,setSubtitle]=useState<SubtitleStyle>({small:'কেমিস্ট্রিতে দক্ষতা চাই',hero:'কেমিস্ট্রি ২০+',heroColor:'#F05623',gradient:false,scrimOpacity:0.42,size:1,entrance:'fade-blur-drift',sfx:true});
  const [clips,setClips]=useState<Clip[]>([
-  {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#111827'},
-  {id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#16a34a'},
-  {id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#d97706'},
-  {id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#ea580c'},
-  {id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#2563eb'}]);
+  {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},
+  {id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#3F5A4C'},
+  {id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#5A4A3A'},
+  {id:'c4',track:'text',title:'Subtitle bottom',start:0,duration:24,color:'#7A4E38'},
+  {id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#3A4A66'}]);
  const project:Project=useMemo(()=>({name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume}),[name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume]);
  const stateRef=useRef({project,tab,time,playing});stateRef.current={project,tab,time,playing};
 
@@ -124,15 +124,15 @@ export default function App(){
 
  return <div className={"min-h-screen mode-"+effectiveMode} data-mode={effectiveMode}>
   <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}/>
-  <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 pt-3 sm:px-4">
+  <div className="layout-mode-bar mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 pt-3 sm:px-4">
    <p className="truncate text-xs font-semibold muted">{effectiveMode==='mobile'?'Mobile layout':'Desktop layout'}{mode==='auto'?' (auto)':''}</p>
    <div className="flex shrink-0 rounded-[10px] border p-1 card" role="group" aria-label="Layout mode">
     {(['auto','mobile','desktop'] as const).map(m=><button key={m} type="button" onClick={()=>chooseMode(m)} aria-pressed={mode===m}
-      className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold capitalize ${mode===m?'bg-[#f05623] text-white':'muted'}`}>{m}</button>)}
+      className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold capitalize ${mode===m?'bg-[#FF8A50] text-white':'muted'}`}>{m}</button>)}
    </div></div>
-  <div className="editor-grid mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-3 pb-28 pt-3 sm:gap-4 sm:p-4 lg:pb-4 lg:grid-cols-[232px_minmax(280px,320px)_minmax(0,1fr)] xl:grid-cols-[232px_minmax(280px,320px)_minmax(0,1fr)_300px]">
+  <div className="editor-grid mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-3 pb-28 pt-3 sm:gap-4 sm:p-4 lg:pb-4 lg:grid-cols-[56px_260px_minmax(0,1fr)_304px] lg:gap-0 lg:p-0">
    <Sidebar tab={tab} setTab={setTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
-   <section className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto" aria-label={tab+' panel'}>
+   <section className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[52px] lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto" aria-label={tab+' panel'}>
     <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-[15px] font-bold">{tab}</h2>
      {apiStatus&&<span className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
     {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
@@ -158,10 +158,10 @@ export default function App(){
    </section>
    <main className="editor-main order-1 min-w-0 lg:order-none">
     <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} videoSrc={videoSrc}/>
-    <div className="card mt-3 overflow-x-auto p-2 [-webkit-overflow-scrolling:touch] sm:mt-4 sm:p-3" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
+    <div className="editor-timeline card mt-3 overflow-hidden p-0 sm:mt-4 lg:mt-0" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
      <Timeline clips={clips} setClips={setClips} time={time} setTime={setTime} duration={duration}/></div>
    </main>
-   <aside className="editor-inspector order-3 min-w-0 space-y-4 lg:order-none lg:col-span-3 xl:col-span-1">
+   <aside className="editor-inspector order-3 min-w-0 space-y-4 lg:order-none lg:col-span-1 lg:h-[calc(100dvh-52px)] lg:overflow-y-auto">
     <Inspector selected={selected} onDelete={()=>setClips(c=>c.filter(x=>x.id!==selectedId))} onDuplicate={()=>selected&&setClips(c=>[...c,{...selected,id:'c'+Date.now(),start:selected.start+selected.duration}])}/>
     <div className="card flex items-center justify-between p-3 text-xs font-semibold muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>

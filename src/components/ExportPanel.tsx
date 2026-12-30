@@ -73,10 +73,10 @@ function Segmented<T extends string | number>(props: {
               aria-pressed={active}
               onClick={() => props.onChange(option.value)}
               className={
-                'relative rounded-[12px] border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
+                'relative rounded-md border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
                 (active
                   ? 'border-primary bg-primary/10 ring-1 ring-primary dark:bg-primary/15'
-                  : 'border-gray-200 bg-white hover:border-gray-400 dark:border-gray-700 dark:bg-gray-800/60 dark:hover:border-gray-500')
+                  : 'border-gray-200 bg-white hover:border-gray-400 dark:border-[#26282E] dark:bg-[#181A1F]/60 dark:hover:border-gray-500')
               }
             >
               <span
@@ -377,7 +377,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
             {projectName.trim() || 'Untitled project'} · vertical 9:16
           </p>
         </div>
-        <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+        <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-600 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-gray-300">
           Preview: WebM · Final: ffmpeg
         </span>
       </div>
@@ -413,7 +413,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
         <div>
           <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Quality (CRF)
-            <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[12px] font-bold normal-case tracking-normal text-gray-900 dark:bg-gray-800 dark:text-gray-100">
+            <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[12px] font-bold normal-case tracking-normal text-gray-900 dark:bg-[#181A1F] dark:text-gray-100">
               {crf}
             </span>
           </p>
@@ -434,14 +434,14 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-gray-200 bg-gray-200 text-[12px] dark:border-gray-700 dark:bg-gray-700 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-gray-200 bg-gray-200 text-[12px] dark:border-[#26282E] dark:bg-gray-700 sm:grid-cols-4">
         {[
           ['Output', outputName],
           ['Size', `${width} x ${height}`],
           ['Settings', `${fps} fps · CRF ${crf}`],
           ['Preview est.', `~${formatBytes((bitrate * PREVIEW_SECONDS) / 8)}`],
         ].map(([term, value]) => (
-          <div key={term} className="min-w-0 bg-gray-50 px-3 py-2.5 dark:bg-gray-800/60">
+          <div key={term} className="min-w-0 bg-gray-50 px-3 py-2.5 dark:bg-[#181A1F]/60">
             <dt className="font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">{term}</dt>
             <dd className="mt-0.5 truncate font-semibold text-gray-900 dark:text-gray-100" title={value}>
               {value}
@@ -459,7 +459,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
             ref={canvasRef}
             width={width}
             height={height}
-            className="aspect-[9/16] w-full rounded-[12px] border border-gray-200 bg-gray-900 dark:border-gray-700"
+            className="aspect-[9/16] w-full rounded-md border border-gray-200 bg-gray-900 dark:border-[#26282E]"
             aria-label={`Preview placeholder frame at ${width} by ${height}`}
           />
           <p className="mt-1.5 text-[12px] text-gray-500 dark:text-gray-400">
@@ -468,7 +468,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-[12px] border border-gray-200 bg-gray-50 p-3.5 text-[13px] leading-relaxed text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+          <div className="rounded-md border border-gray-200 bg-gray-50 p-3.5 text-[13px] leading-relaxed text-gray-700 dark:border-[#26282E] dark:bg-[#181A1F]/60 dark:text-gray-300">
             <p className="font-semibold text-gray-900 dark:text-gray-100">Browser preview (WebM)</p>
             <p className="mt-1">
               Records this placeholder for {PREVIEW_SECONDS}s at {width} x {height}, {fps} fps
@@ -483,7 +483,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
 
           {!supported ? (
             <p
-              className="rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+              className="rounded-md border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
               role="alert"
             >
               This browser cannot record the WebM preview (no canvas captureStream / MediaRecorder).
@@ -545,7 +545,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
 
           {error ? (
             <p
-              className="rounded-[12px] border border-red-200 bg-red-50 p-3.5 text-[13px] text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+              className="rounded-md border border-red-200 bg-red-50 p-3.5 text-[13px] text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
               role="alert"
             >
               {error}
@@ -554,7 +554,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
 
           {status === 'done' && result ? (
             <p
-              className="rounded-[12px] border border-green-200 bg-green-50 p-3.5 text-[13px] text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200"
+              className="rounded-md border border-green-200 bg-green-50 p-3.5 text-[13px] text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200"
               aria-live="polite"
             >
               Downloaded: <span className="font-semibold">{result.fileName}</span> ({formatBytes(result.size)},{' '}
@@ -581,7 +581,7 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
           Renders {outputName} at {width} x {height}, {fps} fps, CRF {crf}.
           {format === 'WebM' ? ' VP9 CRF scale is 0–63 — check quality after first render.' : ''}
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-[12px] border border-gray-200 bg-gray-900 p-3.5 font-mono text-[12px] leading-relaxed text-gray-100 dark:border-gray-700 dark:bg-black/60">
+        <pre className="mt-2 overflow-x-auto rounded-md border border-gray-200 bg-gray-900 p-3.5 font-mono text-[12px] leading-relaxed text-gray-100 dark:border-[#26282E] dark:bg-black/60">
           {ffmpegCommand}
         </pre>
       </div>

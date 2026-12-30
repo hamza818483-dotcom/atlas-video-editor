@@ -284,7 +284,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="mt-5 border-t border-gray-100 dark:border-[#262c36] pt-4 first:mt-0 first:border-t-0 first:pt-0 dark:border-white/10">
+    <fieldset className="mt-5 border-t border-gray-100 dark:border-[#26282E] pt-4 first:mt-0 first:border-t-0 first:pt-0 dark:border-white/10">
       <legend className="float-left mb-2.5 flex w-full items-baseline justify-between gap-2">
         <span className="label">{title}</span>
         {aside ? (
@@ -313,19 +313,19 @@ function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-3 rounded-[10px] border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-3 py-2.5 text-left transition hover:border-gray-300 dark:border-white/10 dark:bg-white dark:bg-[#15181d]/5 dark:hover:border-white/20"
+      className="flex w-full items-center justify-between gap-3 rounded-md border border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] px-3 py-2.5 text-left transition hover:border-gray-300 dark:border-white/10 dark:bg-white dark:bg-[#14161A]/5 dark:hover:border-white/20"
     >
       <span className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">{label}</span>
       <span
         aria-hidden="true"
         className={
           'relative h-6 w-11 shrink-0 rounded-full transition-colors ' +
-          (checked ? 'bg-[#f05623]' : 'bg-gray-200 dark:bg-white dark:bg-[#15181d]/15')
+          (checked ? 'bg-[#FF8A50]' : 'bg-gray-200 dark:bg-white dark:bg-[#14161A]/15')
         }
       >
         <span
           className={
-            'absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#15181d] shadow transition-all ' +
+            'absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#14161A] shadow transition-all ' +
             (checked ? 'left-[22px]' : 'left-0.5')
           }
         />
@@ -726,7 +726,7 @@ export default function FineControlsPanel(props: FineControlsPanelProps) {
               {state.keyframes.map((kf) => (
                 <li
                   key={kf.id}
-                  className="flex items-center justify-between gap-2 rounded-[10px] border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-2.5 py-1.5 text-xs tabular-nums text-gray-600 dark:border-white/10 dark:bg-white dark:bg-[#15181d]/5 dark:text-gray-300"
+                  className="flex items-center justify-between gap-2 rounded-md border border-gray-200 dark:border-[#26282E] bg-white dark:bg-[#14161A] px-2.5 py-1.5 text-xs tabular-nums text-gray-600 dark:border-white/10 dark:bg-white dark:bg-[#14161A]/5 dark:text-gray-300"
                 >
                   <span className="min-w-0 truncate">
                     <span className="font-semibold text-gray-900 dark:text-gray-100">{kf.property}</span>
@@ -737,7 +737,7 @@ export default function FineControlsPanel(props: FineControlsPanelProps) {
                     type="button"
                     onClick={() => removeKeyframe(kf.id)}
                     aria-label={`Delete ${kf.property} keyframe at ${kf.time.toFixed(2)} seconds`}
-                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400 transition hover:bg-gray-100 dark:bg-[#1c2027] hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white dark:bg-[#15181d]/10 dark:hover:text-white"
+                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400 transition hover:bg-gray-100 dark:bg-[#181A1F] hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white dark:bg-[#14161A]/10 dark:hover:text-white"
                   >
                     Delete
                   </button>

@@ -120,10 +120,10 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
           return (
             <article
               key={option.id}
-              className={`overflow-hidden rounded-xl border bg-white dark:bg-[#15181d] transition ${
+              className={`overflow-hidden rounded-xl border bg-white dark:bg-[#14161A] transition ${
                 selected
                   ? 'border-green-600 ring-2 ring-green-600/20'
-                  : 'border-gray-200 dark:border-[#262c36] hover:border-gray-300'
+                  : 'border-gray-200 dark:border-[#26282E] hover:border-gray-300'
               }`}
             >
               <button
@@ -133,7 +133,7 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
                 className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
               >
                 <span className={`relative block h-14 w-full ${option.previewClassName}`}>
-                  <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white dark:bg-[#15181d]/70" />
+                  <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white dark:bg-[#14161A]/70" />
                   {selected && (
                     <span className="absolute right-2 top-2 rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                       Active

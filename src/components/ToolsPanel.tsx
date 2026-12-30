@@ -195,8 +195,8 @@ export default function ToolsPanel() {
   };
 
   return (
-    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-[#262c36] dark:bg-[#15181d] dark:shadow-none">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 px-3 py-2.5 dark:border-[#262c36] sm:px-4">
+    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-[#26282E] dark:bg-[#14161A] dark:shadow-none">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 px-3 py-2.5 dark:border-[#26282E] sm:px-4">
         <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-[#f3f4f6]">
           Tools
         </h2>
@@ -222,13 +222,13 @@ export default function ToolsPanel() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search tools"
             aria-label="Search tools"
-            className="h-8 w-full rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-12 text-[13px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/5 dark:border-[#262c36] dark:bg-[#0b0d10] dark:text-[#f3f4f6] dark:placeholder:text-[#9aa3b2] dark:focus:border-zinc-600 dark:focus:bg-[#0b0d10] dark:focus:ring-white/10"
+            className="h-8 w-full rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-12 text-[13px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/5 dark:border-[#26282E] dark:bg-[#101114] dark:text-[#f3f4f6] dark:placeholder:text-[#9aa3b2] dark:focus:border-zinc-600 dark:focus:bg-[#101114] dark:focus:ring-white/10"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#262c36] dark:hover:text-[#f3f4f6]"
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#26282E] dark:hover:text-[#f3f4f6]"
             >
               Clear
             </button>
@@ -237,7 +237,7 @@ export default function ToolsPanel() {
       </div>
 
       <div
-        className="flex gap-1 overflow-x-auto border-b border-zinc-200 px-3 py-2 dark:border-[#262c36] sm:px-4"
+        className="flex gap-1 overflow-x-auto border-b border-zinc-200 px-3 py-2 dark:border-[#26282E] sm:px-4"
         role="group"
         aria-label="Filter by category"
       >
@@ -254,7 +254,7 @@ export default function ToolsPanel() {
               className={
                 active
                   ? 'shrink-0 rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition dark:bg-[#f3f4f6] dark:text-zinc-900'
-                  : 'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#1c2027] dark:hover:text-[#f3f4f6]'
+                  : 'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#181A1F] dark:hover:text-[#f3f4f6]'
               }
             >
               {item}
@@ -280,13 +280,13 @@ export default function ToolsPanel() {
       ) : (
         groups.map((group) => (
           <div key={group.name}>
-            <h3 className="flex items-baseline gap-2 bg-zinc-50 px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:bg-[#0b0d10]/60 dark:text-[#9aa3b2] sm:px-4">
+            <h3 className="flex items-baseline gap-2 bg-zinc-50 px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:bg-[#101114]/60 dark:text-[#9aa3b2] sm:px-4">
               {group.name}
               <span className="tabular-nums font-medium normal-case tracking-normal">
                 {group.tools.length}
               </span>
             </h3>
-            <ul className="divide-y divide-zinc-100 dark:divide-[#262c36]/70">
+            <ul className="divide-y divide-zinc-100 dark:divide-[#26282E]/70">
               {group.tools.map((tool) => {
                 const open = openId === tool.id;
                 return (
@@ -295,7 +295,7 @@ export default function ToolsPanel() {
                       type="button"
                       onClick={() => setOpenId(open ? null : tool.id)}
                       aria-expanded={open}
-                      className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-zinc-50 dark:hover:bg-[#1c2027] sm:px-4"
+                      className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-zinc-50 dark:hover:bg-[#181A1F] sm:px-4"
                     >
                       <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
                         <span className="block truncate text-[13px] font-medium text-zinc-900 dark:text-[#f3f4f6] sm:w-56 sm:shrink-0">
@@ -322,7 +322,7 @@ export default function ToolsPanel() {
                       </svg>
                     </button>
                     {open && (
-                      <div className="border-t border-zinc-100 bg-zinc-50/70 px-3 py-3 dark:border-[#262c36]/70 dark:bg-[#0b0d10]/60 sm:px-4 sm:pl-[15.75rem]">
+                      <div className="border-t border-zinc-100 bg-zinc-50/70 px-3 py-3 dark:border-[#26282E]/70 dark:bg-[#101114]/60 sm:px-4 sm:pl-[15.75rem]">
                         <p className="max-w-3xl text-[13px] leading-relaxed text-zinc-600 dark:text-[#c6ccd6]">
                           {tool.description}
                         </p>
@@ -340,7 +340,7 @@ export default function ToolsPanel() {
                               type="button"
                               onClick={() => setQuery(tag)}
                               title={`Search for ${tag}`}
-                              className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-[#262c36] dark:bg-[#15181d] dark:text-[#9aa3b2] dark:hover:border-zinc-600 dark:hover:text-[#f3f4f6]"
+                              className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-[#26282E] dark:bg-[#14161A] dark:text-[#9aa3b2] dark:hover:border-zinc-600 dark:hover:text-[#f3f4f6]"
                             >
                               {tag}
                             </button>

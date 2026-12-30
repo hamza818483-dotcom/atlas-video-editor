@@ -12,7 +12,7 @@ const clamp = (value: number, min: number, max: number) =>
 
 function Header({ subtitle }: { subtitle: string }) {
   return (
-    <div className="border-b border-gray-200 px-4 py-3 dark:border-zinc-800">
+    <div className="border-b border-gray-200 px-4 py-3 dark:border-[#26282E]">
       <h2 className="text-sm font-semibold tracking-wide text-gray-900 dark:text-zinc-50">
         Inspector
       </h2>
@@ -21,13 +21,11 @@ function Header({ subtitle }: { subtitle: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900">
-      <dt className="label">{label}</dt>
-      <dd className="mt-1 truncate text-[13px] font-semibold tabular-nums text-gray-900 dark:text-zinc-100">
-        {value}
-      </dd>
+    <div className="grid min-h-8 grid-cols-[92px_minmax(0,1fr)] items-center gap-2">
+      <span className="label truncate">{label}</span>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -52,16 +50,16 @@ function FineControl({
     if (Number.isFinite(next)) onChange(clamp(next, min, max));
   };
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <label htmlFor={id} className="label">
+    <div className="grid min-h-8 grid-cols-[92px_minmax(0,1fr)] items-center gap-2">
+      <div className="min-w-0">
+        <label htmlFor={id} className="label block truncate">
           {label}
         </label>
         <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">
           {min}–{max}%
         </span>
       </div>
-      <div className="flex items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <input
           id={id}
           type="range"
@@ -104,11 +102,11 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
 
   if (!selected) {
     return (
-      <aside className="flex h-full w-full flex-col bg-white text-gray-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <aside className="flex h-full w-full flex-col bg-white text-gray-900 dark:bg-[#14161A] dark:text-zinc-100">
         <Header subtitle="Clip properties" />
         <div className="flex flex-1 items-center justify-center px-6 py-10 text-center">
           <div>
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-400 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-zinc-500">
               <svg
                 aria-hidden="true"
                 className="h-5 w-5"
@@ -142,7 +140,7 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
   ];
 
   return (
-    <aside className="flex h-full w-full flex-col overflow-y-auto bg-white text-gray-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <aside className="flex h-full w-full flex-col overflow-y-auto bg-white text-gray-900 dark:bg-[#14161A] dark:text-zinc-100">
       <Header subtitle={`${selected.track} clip`} />
 
       <div className="space-y-5 px-4 py-4">
@@ -150,7 +148,7 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           <div className="flex items-start gap-3">
             <span
               aria-hidden="true"
-              className="mt-0.5 h-9 w-9 shrink-0 rounded-lg border border-black/10 dark:border-white/15"
+              className="mt-0.5 h-8 w-8 shrink-0 rounded-md border border-black/10 dark:border-white/15"
               style={{ backgroundColor: selected.color }}
             />
             <div className="min-w-0 flex-1">
@@ -169,32 +167,21 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
             </div>
           </div>
 
-          <dl className="mt-4 grid grid-cols-3 gap-2">
-            <Stat label="Start" value={seconds(selected.start)} />
-            <Stat label="Duration" value={seconds(selected.duration)} />
-            <Stat label="End" value={seconds(selected.start + selected.duration)} />
-          </dl>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div>
-              <span className="label">Track</span>
-              <input className="field mt-1.5 capitalize" value={selected.track} readOnly />
-            </div>
-            <div>
-              <span className="label">Color</span>
-              <input className="field mt-1.5 tabular-nums" value={selected.color} readOnly />
-            </div>
+          <div className="mt-4 space-y-1">
+            <PropertyRow label="Start"><span className="text-[13px] font-semibold tabular-nums">{seconds(selected.start)}</span></PropertyRow>
+            <PropertyRow label="Duration"><span className="text-[13px] font-semibold tabular-nums">{seconds(selected.duration)}</span></PropertyRow>
+            <PropertyRow label="End"><span className="text-[13px] font-semibold tabular-nums">{seconds(selected.start + selected.duration)}</span></PropertyRow>
+            <PropertyRow label="Track"><input className="field capitalize" value={selected.track} readOnly /></PropertyRow>
+            <PropertyRow label="Color"><input className="field tabular-nums" value={selected.color} readOnly /></PropertyRow>
+            {details.map(([label, value]) => (
+              <PropertyRow key={label} label={label}>
+                <p className="field whitespace-pre-wrap break-words leading-5">{value}</p>
+              </PropertyRow>
+            ))}
           </div>
-
-          {details.map(([label, value]) => (
-            <div key={label} className="mt-3">
-              <span className="label">{label}</span>
-              <p className="field mt-1.5 whitespace-pre-wrap break-words leading-5">{value}</p>
-            </div>
-          ))}
         </section>
 
-        <section className="space-y-4 border-t border-gray-200 pt-4 dark:border-zinc-800">
+        <section className="space-y-4 border-t border-gray-200 pt-4 dark:border-[#26282E]">
           <div className="flex items-center justify-between">
             <h3 className="label">Transform</h3>
             <button
@@ -228,14 +215,14 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           />
         </section>
 
-        <section className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-4 dark:border-zinc-800">
+        <section className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-4 dark:border-[#26282E]">
           <button type="button" onClick={onDuplicate} className="btn2">
             Duplicate
           </button>
           <button
             type="button"
             onClick={onDelete}
-            className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-600 transition hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
+            className="h-8 rounded-md border border-red-200 bg-red-50 px-3 text-[13px] font-semibold text-red-600 transition hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
           >
             Delete
           </button>

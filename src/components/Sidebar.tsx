@@ -35,30 +35,30 @@ function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
 
 function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:EditorTab)=>void}){
  return <button type="button" title={item.hint} onClick={()=>onPick(item.tab)} aria-current={active?'page':undefined}
-  className={`relative flex min-h-[42px] w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623]/60 ${active
-   ?'bg-[#f05623]/10 font-semibold text-[#c2410c] dark:bg-[#f05623]/15 dark:text-[#ff8a3d]'
-   :'font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-[#c6cdd8] dark:hover:bg-[#1c2027] dark:hover:text-white'}`}>
-  {active&&<span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#f05623]"/>}
-  <span className={active?'text-[#f05623]':'text-gray-400 dark:text-[#9aa3b2]'}><Icon path={item.path}/></span>
-  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+  className={`relative flex min-h-[42px] w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
+   ?'bg-[#FF8A50]/10 font-semibold text-[#C25E2E] dark:bg-[#FF8A50]/15 dark:text-[#FF8A50]'
+   :'font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-[#c6cdd8] dark:hover:bg-[#181A1F] dark:hover:text-white'}`}>
+  {active&&<span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#FF8A50]"/>}
+  <span className={active?'text-[#FF8A50]':'text-gray-400 dark:text-[#9aa3b2]'}><Icon path={item.path}/></span>
+  <span className="nav-label min-w-0 flex-1 truncate">{item.label}</span>
  </button>;
 }
 
 function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
  return <nav aria-label="Editor" className="space-y-5 p-2.5">
   {sections.map(s=><div key={s.title}>
-   <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">{s.title}</p>
+   <p className="nav-section-title px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">{s.title}</p>
    <div className="space-y-0.5">{s.items.map(it=><NavItem key={it.tab} item={it} active={tab===it.tab} onPick={onPick}/>)}</div>
   </div>)}
  </nav>;
 }
 
 function Brand({onClose}:{onClose?:()=>void}){
- return <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-[#262c36]">
-  <img src="/logo-icon.png" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#262c36]"/>
-  <p className="min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-gray-50">ATLAS Editor</p>
+ return <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-[#26282E]">
+  <img src="/logo-icon.png" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#26282E]"/>
+  <p className="brand-title min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-gray-50">ATLAS Editor</p>
   {onClose&&<button type="button" autoFocus aria-label="Close menu" onClick={onClose}
-   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623]/60 dark:text-[#9aa3b2] dark:hover:bg-[#1c2027] dark:hover:text-white">
+   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:text-[#9aa3b2] dark:hover:bg-[#181A1F] dark:hover:text-white">
    <Icon path="M6 6l12 12M18 6L6 18"/></button>}
  </div>;
 }
@@ -84,13 +84,13 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
  },[tab]);
 
  const pick=(x:EditorTab)=>{setTab(x);setDrawer(false);};
- const projectBtn='flex min-h-[40px] items-center justify-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623]/60 dark:border-[#262c36] dark:bg-[#1c2027] dark:text-[#c6cdd8] dark:hover:border-[#333b47] dark:hover:bg-[#222833] dark:hover:text-white';
+ const projectBtn='flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-[#c6cdd8] dark:hover:border-[#333b47] dark:hover:bg-[#222833] dark:hover:text-white';
 
  return <>
-  <aside className="sidebar-desktop hidden overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(16,24,40,.06)] dark:border-[#262c36] dark:bg-[#15181d] dark:shadow-[0_8px_24px_rgba(0,0,0,.28)] lg:sticky lg:top-[84px] lg:block lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto">
+  <aside className="sidebar-desktop hidden overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(16,24,40,.06)] dark:border-[#26282E] dark:bg-[#14161A] dark:shadow-[0_8px_24px_rgba(0,0,0,.28)] lg:sticky lg:top-[52px] lg:block lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto">
    <Brand/>
    <NavSections tab={tab} onPick={setTab}/>
-   <div className="border-t border-gray-100 p-3 dark:border-[#262c36]">
+   <div className="sidebar-project border-t border-gray-100 p-3 dark:border-[#26282E]">
     <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">Project</p>
     <div className="grid grid-cols-2 gap-2">
      <button type="button" onClick={onCopyJson} className={projectBtn}>
@@ -106,13 +106,13 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
   </aside>
 
   <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={()=>setDrawer(true)}
-   className="fixed left-3 top-[72px] z-50 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white/95 text-gray-700 shadow-md backdrop-blur transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623]/60 dark:border-[#262c36] dark:bg-[#15181d]/95 dark:text-[#c6cdd8] dark:hover:text-white lg:hidden">
+   className="fixed left-3 top-[60px] z-50 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white/95 text-gray-700 shadow-md backdrop-blur transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:border-[#26282E] dark:bg-[#14161A]/95 dark:text-[#c6cdd8] dark:hover:text-white lg:hidden">
    <Icon path="M4 7h16M4 12h16M4 17h16"/></button>
 
   {drawer&&<div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Editor menu">
    <button type="button" aria-label="Close menu" onClick={()=>setDrawer(false)}
-    className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-200 ${shown?'opacity-100':'opacity-0'}`}/>
-   <aside className={`absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-200 ease-out dark:bg-[#15181d] ${shown?'translate-x-0':'-translate-x-full'}`}>
+    className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-150 ${shown?'opacity-100':'opacity-0'}`}/>
+   <aside className={`absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-150 ease-out dark:bg-[#14161A] ${shown?'translate-x-0':'-translate-x-full'}`}>
     <Brand onClose={()=>setDrawer(false)}/>
     <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
      <NavSections tab={tab} onPick={pick}/>
@@ -120,13 +120,13 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
    </aside>
   </div>}
 
-  <nav aria-label="Editor" className="sidebar-mobile fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,24,40,.08)] backdrop-blur dark:border-[#262c36] dark:bg-[#15181d]/95 dark:shadow-[0_-2px_12px_rgba(0,0,0,.4)] lg:hidden">
+  <nav aria-label="Editor" className="sidebar-mobile fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,24,40,.08)] backdrop-blur dark:border-[#26282E] dark:bg-[#14161A]/95 dark:shadow-[0_-2px_12px_rgba(0,0,0,.4)] lg:hidden">
    <div ref={bottomRef} className="flex snap-x overflow-x-auto px-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {allItems.map(it=>{const active=tab===it.tab;return <button key={it.tab} type="button" title={it.hint} onClick={()=>setTab(it.tab)} aria-current={active?'page':undefined}
-     className={`flex min-h-[60px] min-w-[68px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f05623]/60 ${active
-      ?'font-semibold text-[#c2410c] dark:text-[#ff8a3d]'
+     className={`flex min-h-[60px] min-w-[68px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A50]/60 ${active
+      ?'font-semibold text-[#C25E2E] dark:text-[#FF8A50]'
       :'font-medium text-gray-500 hover:text-gray-900 dark:text-[#9aa3b2] dark:hover:text-white'}`}>
-     <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active?'bg-[#f05623]/12 text-[#f05623] dark:bg-[#f05623]/20':'text-gray-400 dark:text-[#9aa3b2]'}`}>
+     <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active?'bg-[#FF8A50]/12 text-[#FF8A50] dark:bg-[#FF8A50]/20':'text-gray-400 dark:text-[#9aa3b2]'}`}>
       <Icon path={it.path}/></span>
      <span className="max-w-full truncate leading-tight">{it.label}</span>
     </button>;})}
