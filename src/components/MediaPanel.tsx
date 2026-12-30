@@ -94,12 +94,12 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
   };
 
   return (
-    <section className="card flex min-h-0 flex-col p-3.5" aria-label="Media panel">
+    <section className="flex min-h-0 flex-col" aria-label="Media panel">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-bold tracking-tight text-gray-900 dark:text-gray-50">
+        <h2 className="text-[13px] font-bold tracking-tight text-ink-primary">
           Media
         </h2>
-        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gray-500 dark:bg-white/[0.06] dark:text-gray-400">
+        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-muted">
           {items.length} file{items.length === 1 ? '' : 's'}
         </span>
       </div>
@@ -131,16 +131,16 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`group cursor-pointer rounded-xl border border-dashed px-4 py-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 ${
+        className={`group cursor-pointer rounded-control border border-dashed px-3 py-4 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 ${
           dragging
-            ? 'border-primary bg-orange-50 dark:bg-orange-500/10'
-            : 'border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100 dark:border-white/15 dark:bg-white/[0.03] dark:hover:border-white/25 dark:hover:bg-white/[0.05]'
+            ? 'border-accent bg-surface-hover'
+            : 'border-border-strong bg-surface-raised hover:border-accent hover:bg-surface-hover'
         }`}
       >
         <span
           className={`mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
             dragging
-              ? 'bg-primary text-white'
+              ? 'bg-accent text-ink-accent'
               : 'bg-gray-200/70 text-gray-500 group-hover:bg-gray-200 dark:bg-white/[0.07] dark:text-gray-400 dark:group-hover:bg-white/10'
           }`}
         >
@@ -159,10 +159,10 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
             <path d="M4 20h16" />
           </svg>
         </span>
-        <p className="text-[13px] font-semibold text-gray-900 dark:text-gray-50">
+        <p className="text-[13px] font-semibold text-ink-primary">
           {dragging ? 'Drop to upload' : 'Drop files or browse'}
         </p>
-        <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+        <p className="mt-0.5 text-[11px] text-ink-muted">
           Video · Audio · Image
         </p>
       </div>
@@ -186,7 +186,7 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
             {items.map((item) => (
               <article
                 key={item.id}
-                className={`overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-white/[0.03] ${
+                className={`min-w-0 overflow-hidden rounded-control border border-border-subtle bg-surface-raised ${
                   item.kind === 'audio' ? 'col-span-2' : ''
                 }`}
               >
@@ -252,12 +252,12 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
 
                 <div className="p-2">
                   <p
-                    className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100"
+                    className="truncate text-xs font-semibold text-ink-primary"
                     title={item.name}
                   >
                     {item.name}
                   </p>
-                  <p className="mt-0.5 text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+                  <p className="mt-0.5 text-[11px] tabular-nums text-ink-muted">
                     {formatSize(item.size)}
                   </p>
                   {item.kind === 'audio' && (
@@ -268,11 +268,11 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
                       className="mt-2 h-8 w-full"
                     />
                   )}
-                  <div className="mt-2 flex gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1">
                     <button
                       type="button"
                       onClick={() => addToTimeline(item)}
-                      className="flex-1 rounded-lg bg-primary px-2 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+                      className="btn min-w-0 flex-1 px-1 text-[11px]"
                     >
                       Add
                     </button>
@@ -280,7 +280,7 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
                       <button
                         type="button"
                         onClick={() => onVideo(item.url, item.name)}
-                        className="flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:bg-white/[0.08]"
+                        className="btn2 min-w-0 flex-1 px-1 text-[11px]"
                       >
                         Preview
                       </button>

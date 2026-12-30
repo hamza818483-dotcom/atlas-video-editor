@@ -12,20 +12,20 @@ const clamp = (value: number, min: number, max: number) =>
 
 function Header({ subtitle }: { subtitle: string }) {
   return (
-    <div className="border-b border-gray-200 px-4 py-3 dark:border-zinc-800">
-      <h2 className="text-sm font-semibold tracking-wide text-gray-900 dark:text-zinc-50">
+    <div className="border-b border-border-subtle px-3 py-2">
+      <h2 className="text-[13px] font-semibold text-ink-primary">
         Inspector
       </h2>
-      <p className="mt-0.5 text-xs capitalize text-gray-500 dark:text-zinc-500">{subtitle}</p>
+      <p className="mt-0.5 text-[11px] capitalize text-ink-muted">{subtitle}</p>
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="min-w-0 rounded-control border border-border-subtle bg-surface-raised px-2 py-1.5">
       <dt className="label">{label}</dt>
-      <dd className="mt-1 truncate text-[13px] font-semibold tabular-nums text-gray-900 dark:text-zinc-100">
+      <dd className="mt-1 truncate font-time text-[11px] font-medium tabular-nums text-ink-primary">
         {value}
       </dd>
     </div>
@@ -57,7 +57,7 @@ function FineControl({
         <label htmlFor={id} className="label">
           {label}
         </label>
-        <span className="text-[11px] tabular-nums text-gray-400 dark:text-zinc-500">
+        <span className="text-[11px] tabular-nums text-ink-muted">
           {min}–{max}%
         </span>
       </div>
@@ -70,7 +70,7 @@ function FineControl({
           step={1}
           value={value}
           onChange={(event) => set(event.target.value)}
-          className="min-w-0 flex-1 cursor-pointer"
+          className="atlas-range min-w-0 flex-1"
         />
         <div className="relative w-[76px] shrink-0">
           <input
@@ -84,7 +84,7 @@ function FineControl({
             className="field text-right tabular-nums"
             style={{ paddingRight: 24 }}
           />
-          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-zinc-500">
+          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted">
             %
           </span>
         </div>
@@ -104,11 +104,11 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
 
   if (!selected) {
     return (
-      <aside className="flex h-full w-full flex-col bg-white text-gray-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <aside className="flex min-h-[180px] w-full flex-col bg-panel text-ink-primary">
         <Header subtitle="Clip properties" />
         <div className="flex flex-1 items-center justify-center px-6 py-10 text-center">
           <div>
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-surface-raised text-ink-muted border-border-subtle">
               <svg
                 aria-hidden="true"
                 className="h-5 w-5"
@@ -124,8 +124,8 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
                 />
               </svg>
             </div>
-            <p className="text-sm font-medium text-gray-700 dark:text-zinc-300">No clip selected</p>
-            <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-zinc-500">
+            <p className="text-sm font-medium text-ink-secondary">No clip selected</p>
+            <p className="mt-1 text-xs leading-5 text-ink-muted">
               Select a clip on the timeline to view and adjust its properties.
             </p>
           </div>
@@ -142,10 +142,10 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
   ];
 
   return (
-    <aside className="flex h-full w-full flex-col overflow-y-auto bg-white text-gray-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <aside className="flex w-full min-w-0 flex-col bg-panel text-ink-primary">
       <Header subtitle={`${selected.track} clip`} />
 
-      <div className="space-y-5 px-4 py-4">
+      <div className="space-y-3 px-3 py-3">
         <section>
           <div className="flex items-start gap-3">
             <span
@@ -155,13 +155,13 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
             />
             <div className="min-w-0 flex-1">
               <h3
-                className="truncate text-sm font-semibold text-gray-900 dark:text-zinc-50"
+                className="truncate text-sm font-semibold text-ink-primary"
                 title={selected.title}
               >
                 {selected.title}
               </h3>
               <p
-                className="mt-0.5 truncate text-xs tabular-nums text-gray-500 dark:text-zinc-500"
+                className="mt-0.5 truncate text-xs tabular-nums text-ink-muted"
                 title={selected.id}
               >
                 {selected.id}
@@ -194,7 +194,7 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           ))}
         </section>
 
-        <section className="space-y-4 border-t border-gray-200 pt-4 dark:border-zinc-800">
+        <section className="space-y-3 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between">
             <h3 className="label">Transform</h3>
             <button
@@ -228,14 +228,14 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           />
         </section>
 
-        <section className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-4 dark:border-zinc-800">
+        <section className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
           <button type="button" onClick={onDuplicate} className="btn2">
             Duplicate
           </button>
           <button
             type="button"
             onClick={onDelete}
-            className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-600 transition hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
+            className="btn2 text-red-700 dark:text-[#F06A70]"
           >
             Delete
           </button>

@@ -122,19 +122,16 @@ export default function App(){
  const importJson=async(f:File)=>{try{applyProject(JSON.parse(await f.text()));setApiStatus('Imported '+f.name)}catch{alert('Invalid project JSON')}};
  const selected=clips.find(c=>c.id===selectedId)||null;
 
- return <div className={"min-h-screen mode-"+effectiveMode} data-mode={effectiveMode}>
-  <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}/>
-  <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 pt-3 sm:px-4">
-   <p className="truncate text-xs font-semibold muted">{effectiveMode==='mobile'?'Mobile layout':'Desktop layout'}{mode==='auto'?' (auto)':''}</p>
-   <div className="flex shrink-0 rounded-[10px] border p-1 card" role="group" aria-label="Layout mode">
+ return <div className={"atlas-editor mode-"+effectiveMode} data-mode={effectiveMode}>
+  <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}
+   layoutControls={<div className="atlas-layout-switch flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface-raised p-0.5" role="group" aria-label="Layout mode">
     {(['auto','mobile','desktop'] as const).map(m=><button key={m} type="button" onClick={()=>chooseMode(m)} aria-pressed={mode===m}
-      className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold capitalize ${mode===m?'bg-[#f05623] text-white':'muted'}`}>{m}</button>)}
-   </div></div>
-  <div className="editor-grid mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-3 pb-28 pt-3 sm:gap-4 sm:p-4 lg:pb-4 lg:grid-cols-[232px_minmax(280px,320px)_minmax(0,1fr)] xl:grid-cols-[232px_minmax(280px,320px)_minmax(0,1fr)_300px]">
+      className={`rounded-sm px-2 py-1.5 text-[11px] font-medium capitalize transition-colors duration-150 ${mode===m?'bg-surface-active text-ink-primary':'text-ink-secondary hover:bg-surface-hover'}`}>{m}</button>)}
+   </div>}/>
+  <div className="editor-grid">
    <Sidebar tab={tab} setTab={setTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
-   <section className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto" aria-label={tab+' panel'}>
-    <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-[15px] font-bold">{tab}</h2>
-     {apiStatus&&<span className="truncate text-[11px] font-medium text-emerald-500">{apiStatus}</span>}</div>
+   <section className="editor-panel min-h-0 min-w-0 w-full p-3" aria-label={tab+' panel'}>
+    {apiStatus&&<p role="status" className="mb-3 truncate border-b border-border-subtle pb-2 text-[11px] font-medium text-emerald-600 dark:text-[#4CC9A0]">{apiStatus}</p>}
     {tab==='Media'&&<MediaPanel onVideo={(u)=>setVideoSrc(u)} onAdd={(t)=>add(t,'video')}/>}
     {tab==='Subtitle'&&<SubtitlePanel subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Text'&&<TextPanel onAdd={(t)=>add(t,'text')}/>}
@@ -156,14 +153,14 @@ export default function App(){
     {tab==='Tools'&&<ToolsPanel/>}
     {tab==='Export'&&<ExportPanel projectName={name}/>}
    </section>
-   <main className="editor-main order-1 min-w-0 lg:order-none">
+   <main className="editor-main min-h-0 min-w-0">
     <Preview playing={playing} setPlaying={setPlaying} time={time} setTime={setTime} duration={duration} subtitle={subtitle} layout={layoutForPreview(layout)} videoSrc={videoSrc}/>
-    <div className="card mt-3 overflow-x-auto p-2 [-webkit-overflow-scrolling:touch] sm:mt-4 sm:p-3" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
-     <Timeline clips={clips} setClips={setClips} time={time} setTime={setTime} duration={duration}/></div>
    </main>
-   <aside className="editor-inspector order-3 min-w-0 space-y-4 lg:order-none lg:col-span-3 xl:col-span-1">
+   <section aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0" onClickCapture={(e:any)=>{const el=e.target.closest('[data-clip-id]');if(el)setSelectedId(el.dataset.clipId)}}>
+     <Timeline clips={clips} setClips={setClips} time={time} setTime={setTime} duration={duration}/></section>
+   <aside className="editor-inspector min-h-0 min-w-0">
     <Inspector selected={selected} onDelete={()=>setClips(c=>c.filter(x=>x.id!==selectedId))} onDuplicate={()=>selected&&setClips(c=>[...c,{...selected,id:'c'+Date.now(),start:selected.start+selected.duration}])}/>
-    <div className="card flex items-center justify-between p-3 text-xs font-semibold muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
+    <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-3 text-[11px] font-medium muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
   </div></div>
 }

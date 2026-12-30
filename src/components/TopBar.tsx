@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 interface TopBarProps {
   name: string;
   setName: (name: string) => void;
@@ -6,14 +7,11 @@ interface TopBarProps {
   onExport: () => void;
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
+  layoutControls?: ReactNode;
 }
 
-const secondaryButtonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] font-semibold text-gray-800 transition-colors hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-100 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10 sm:px-3.5";
-
-const primaryButtonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#f05623] px-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#d94a1d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-[#c4421a] dark:focus-visible:ring-offset-[#111113] sm:px-3.5";
-
+const secondaryButtonClass = "btn2 h-8 shrink-0 whitespace-nowrap";
+const primaryButtonClass = "btn h-8 shrink-0 whitespace-nowrap";
 const iconProps = {
   "aria-hidden": true,
   className: "h-4 w-4 shrink-0",
@@ -21,7 +19,7 @@ const iconProps = {
   stroke: "currentColor",
   strokeLinecap: "round",
   strokeLinejoin: "round",
-  strokeWidth: "2",
+  strokeWidth: "1.75",
   viewBox: "0 0 24 24",
 } as const;
 
@@ -85,24 +83,25 @@ export default function TopBar({
   onExport,
   theme = "light",
   onToggleTheme,
+  layoutControls,
 }: TopBarProps) {
   const isDark = theme === "dark";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#111113]/95">
-      <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+    <header className="atlas-topbar relative z-40">
+      <div className="atlas-topbar-inner flex h-[52px] w-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"
-            className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
+            className="h-7 w-7 shrink-0 rounded-control object-cover"
             src="/logo-icon.png"
           />
-          <h1 className="hidden truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-white min-[480px]:block">
-            ATLAS <span className="font-semibold text-gray-500 dark:text-gray-400">Video Editor</span>
+          <h1 className="hidden truncate text-[14px] font-semibold text-ink-primary min-[480px]:block">
+            ATLAS <span className="font-medium text-ink-secondary">Video Editor</span>
           </h1>
         </div>
 
-        <div className="mx-1 hidden h-6 w-px shrink-0 bg-gray-200 dark:bg-white/10 sm:block" aria-hidden="true" />
+        <div className="mx-1 hidden h-6 w-px shrink-0 bg-border-subtle sm:block" aria-hidden="true" />
 
         <div className="flex min-w-0 flex-1 items-center">
           <label className="sr-only" htmlFor="atlas-project-name">
@@ -110,7 +109,7 @@ export default function TopBar({
           </label>
           <input
             aria-label="Project name"
-            className="h-9 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-3 text-sm font-medium text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:bg-gray-200/70 focus:border-[#f05623] focus:bg-white focus:ring-2 focus:ring-[#f05623]/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-gray-500 dark:hover:bg-white/[0.09] dark:focus:bg-white/[0.04] sm:max-w-xs"
+            className="h-8 w-full min-w-0 rounded-input border border-transparent bg-transparent px-2 text-[13px] font-medium text-ink-primary placeholder:text-ink-muted hover:bg-surface-hover focus:border-accent focus:bg-surface-raised sm:max-w-xs"
             id="atlas-project-name"
             onChange={(event) => setName(event.target.value)}
             placeholder="Untitled project"
@@ -119,12 +118,13 @@ export default function TopBar({
           />
         </div>
 
+        {layoutControls}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onToggleTheme && (
             <button
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
               aria-pressed={isDark}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10"
+              className="atlas-ghost atlas-icon shrink-0"
               onClick={onToggleTheme}
               title={isDark ? "Switch to light theme" : "Switch to dark theme"}
               type="button"
