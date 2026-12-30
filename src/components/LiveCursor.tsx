@@ -8,7 +8,7 @@ const TAB_BN:Record<string,string>={Media:'ভিডিও',Subtitle:'সাব�
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 export default function LiveCursor({onTab,onAddClip,onSubtitle,onSeek}:{onTab:(t:any)=>void;onAddClip:(c:any)=>void;onSubtitle:(t:string)=>void;onSeek:(t:number)=>void}){
  const [session,setSession]=useState(()=>new URLSearchParams(location.search).get('live')||'');
- const [on,setOn]=useState(!!new URLSearchParams(location.search).get('live'));
+ const [on]=useState(!!new URLSearchParams(location.search).get('live'));
  const [pos,setPos]=useState({x:innerWidth/2,y:innerHeight/2});
  const [label,setLabel]=useState('');const [ripple,setRipple]=useState(0);
  const seen=useRef(0);const busy=useRef(false);const queue=useRef<any[]>([]);
@@ -52,9 +52,7 @@ export default function LiveCursor({onTab,onAddClip,onSubtitle,onSeek}:{onTab:(t
   tick();const iv=setInterval(tick,2000);return()=>{dead=true;clearInterval(iv)};
  },[on,session]);
  return <>
-  <button onClick={()=>{seen.current=0;queue.current=[];setOn(o=>!o);}}
-   style={{position:'fixed',right:12,bottom:86,zIndex:9998,background:on?'#ff8a50':'#181a1f',color:on?'#1a1206':'#ffb27a',border:'1px solid #ff8a50',borderRadius:999,padding:'8px 14px',fontWeight:800,fontSize:14}}>
-   {on?'Muse Live চলছে':'Muse Live দেখো'}</button>
+  {/* No UI button (user: dorkar nai) — live cursor shudhu ?live=SESSION param-e */}
   {on&&<div style={{position:'fixed',left:0,top:0,zIndex:9999,pointerEvents:'none',
     transform:`translate(${pos.x}px,${pos.y}px)`,transition:'transform .95s cubic-bezier(.4,.05,.2,1)'}}>
    {ripple>0&&<span key={ripple} style={{position:'absolute',left:-22,top:-22,width:44,height:44,borderRadius:'50%',border:'3px solid #ff8a50',animation:'atlasRipple .6s ease-out forwards'}}/>}

@@ -198,12 +198,14 @@ export async function cleanupStorageOnLoad(): Promise<CleanupReport> {
     unregisterServiceWorkers(),
     pruneIndexedDbVideos(1),
   ]);
+  // Phone-minimal: dedupe 3-DB media copies + 25MB cap + latest project.
+  const media = await pruneAllMedia();
   return {
     deletedCaches,
     unregisteredWorkers,
-    removedIdbRecords: idb.removedRecords,
+    removedIdbRecords: idb.removedRecords + media.removed,
     removedIdbDatabases: idb.removedDatabases,
-    prunedLocalStorageKeys: pruneLargeLocalStorageKeys(),
+    prunedLocalStorageKeys: [...pruneLargeLocalStorageKeys(), ...trimLocalStorageProjects()],
   };
 }
 
@@ -287,6 +289,7 @@ export function formatStorageBreakdown(b: StorageBreakdown): string {
     `Cache: ${b.cacheCount}টা (${b.cacheMB} MB)${b.cacheNames.length ? ` — ${b.cacheNames.join(', ')}` : ''}`,
     `Save করা ভিডিও: ${b.idbVideoMB} MB${b.idbVideoName ? ` (${b.idbVideoName})` : ''}`,
     `Settings/project (localStorage): ${b.localStorageKB} KB`,
+    `সীমা: ভিডিও সর্বোচ্চ ${MEDIA_CAP_MB} MB, একটাই copy, model download বন্ধ (subtitle Muse বসাবে)`,
   ];
   return lines.join('\n');
 }
@@ -295,6 +298,178 @@ export function formatStorageBreakdown(b: StorageBreakdown): string {
 export async function clearAllStorage(): Promise<void> {
   await Promise.all([deleteAllCaches(), unregisterServiceWorkers()]);
   pruneLargeLocalStorageKeys();
+  trimLocalStorageProjects();
   await clearVideoFile();
   await pruneIndexedDbVideos(0);
+  await deleteRecs(await listMediaRecs());
+}
+
+/* ---- Phone-minimal storage (2026-12-30, user: 318MB jamela) ----
+   Root cause: same video blob saved in 3 IndexedDBs (legacy
+   atlas-editor-media, atlas-timeline-media/assets, timeline/media),
+   never pruned, plus model cache + 20 snapshots + 100 my-videos.
+   Muse edits, user phone just watches: cap persisted media at 25MB,
+   ONE copy, latest small project only, auto-clean every load. */
+export const MEDIA_CAP_BYTES = 25 * MB;
+export const MEDIA_CAP_MB = 25;
+
+interface MediaRec { db: string; store: string; key: IDBValidKey; id: string; size: number; savedAt: number }
+const MEDIA_DBS: { db: string; store: string }[] = [
+  { db: 'atlas-video-editor-timeline', store: 'media' },
+  { db: 'atlas-timeline-media', store: 'assets' },
+  { db: MEDIA_DB, store: MEDIA_STORE },
+];
+function openDb(name: string): Promise<IDBDatabase | null> {
+  return new Promise((res) => {
+    try {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => res(r.result);
+      r.onerror = r.onblocked = () => res(null);
+    } catch { res(null); }
+  });
+}
+async function listMediaRecs(): Promise<MediaRec[]> {
+  const out: MediaRec[] = [];
+  let existing: (string | undefined)[] = [];
+  try { existing = (await indexedDB.databases?.())?.map((d) => d.name) ?? []; } catch { /* Safari */ }
+  for (const { db: dbName, store } of MEDIA_DBS) {
+    if (existing.length && !existing.includes(dbName)) continue;
+    const db = await openDb(dbName);
+    if (!db) continue;
+    try {
+      if (!db.objectStoreNames.contains(store)) continue;
+      const vals: any[] = await new Promise((res) => {
+        const rq = db.transaction(store).objectStore(store).getAll();
+        rq.onsuccess = () => res(rq.result ?? []);
+        rq.onerror = () => res([]);
+      });
+      const keys: IDBValidKey[] = await new Promise((res) => {
+        const rq = db.transaction(store).objectStore(store).getAllKeys();
+        rq.onsuccess = () => res(rq.result ?? []);
+        rq.onerror = () => res([]);
+      });
+      vals.forEach((v, i) => out.push({
+        db: dbName, store, key: keys[i],
+        id: String(v?.id ?? keys[i] ?? ''),
+        size: Number(v?.size) || Number(v?.blob?.size) || Number(v?.file?.size) || 0,
+        savedAt: Number(v?.savedAt) || Number(v?.lastModified) || 0,
+      }));
+    } catch { /* skip */ } finally { db.close(); }
+  }
+  return out;
+}
+async function deleteRecs(recs: MediaRec[]): Promise<number> {
+  let n = 0;
+  const byDb = new Map<string, MediaRec[]>();
+  for (const r of recs) byDb.set(r.db, [...(byDb.get(r.db) ?? []), r]);
+  for (const [dbName, list] of byDb) {
+    const db = await openDb(dbName);
+    if (!db) continue;
+    try {
+      await new Promise<void>((res) => {
+        const tx = db.transaction(list[0].store, 'readwrite');
+        const st = tx.objectStore(list[0].store);
+        for (const r of list) { st.delete(r.key); n++; }
+        tx.oncomplete = () => res();
+        tx.onerror = tx.onabort = () => res();
+      });
+    } catch { /* skip */ } finally { db.close(); }
+  }
+  return n;
+}
+function referencedMediaIds(): Set<string> {
+  const ids = new Set<string>();
+  try {
+    const s = JSON.parse(localStorage.getItem('atlas-editor-session-v1') || '{}');
+    for (const c of s?.project?.clips ?? []) {
+      if (c?.mediaKey) ids.add(String(c.mediaKey));
+      if (c?.mediaId) ids.add(String(c.mediaId));
+    }
+    if (s?.cueSource) ids.add(String(s.cueSource));
+  } catch { /* no session */ }
+  return ids;
+}
+/** Dedupe 3-DB copies, keep referenced/latest, enforce 25MB cap. */
+export async function pruneAllMedia(): Promise<{ removed: number; keptMB: number }> {
+  try {
+    const recs = await listMediaRecs();
+    if (!recs.length) return { removed: 0, keptMB: 0 };
+    const ref = referencedMediaIds();
+    // Prefer timeline/media copy; drop same-id duplicates elsewhere.
+    const seenId = new Set<string>();
+    const drop: MediaRec[] = [];
+    let keep: MediaRec[] = [];
+    for (const r of recs) {
+      if (r.id && seenId.has(r.id)) { drop.push(r); continue; }
+      if (r.id) seenId.add(r.id);
+      keep.push(r);
+    }
+    // Unreferenced + not newest = old video, delete.
+    const newest = [...keep].sort((a, b) => b.savedAt - a.savedAt)[0];
+    keep = keep.filter((r) => {
+      const ok = ref.has(r.id) || r === newest;
+      if (!ok) drop.push(r);
+      return ok;
+    });
+    // Cap: drop oldest first; single file over cap is not persisted.
+    let total = keep.reduce((s, r) => s + r.size, 0);
+    for (const r of [...keep].sort((a, b) => a.savedAt - b.savedAt)) {
+      if (total <= MEDIA_CAP_BYTES) break;
+      drop.push(r); total -= r.size; keep = keep.filter((k) => k !== r);
+    }
+    // Timeline projects: latest 1 only.
+    const tdb = await openDb('atlas-video-editor-timeline');
+    if (tdb) {
+      try {
+        if (tdb.objectStoreNames.contains('projects')) {
+          const vals: any[] = await new Promise((res) => {
+            const rq = tdb.transaction('projects').objectStore('projects').getAll();
+            rq.onsuccess = () => res(rq.result ?? []); rq.onerror = () => res([]);
+          });
+          const sorted = [...vals].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          const oldIds = sorted.slice(1).map((v) => v.id).filter(Boolean);
+          if (oldIds.length) await new Promise<void>((res) => {
+            const tx = tdb.transaction('projects', 'readwrite');
+            const st = tx.objectStore('projects');
+            for (const id of oldIds) st.delete(id);
+            tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => res();
+          });
+        }
+      } catch { /* skip */ } finally { tdb.close(); }
+    }
+    const removed = await deleteRecs(drop);
+    return { removed, keptMB: Math.round((total / MB) * 10) / 10 };
+  } catch { return { removed: 0, keptMB: 0 }; }
+}
+/** localStorage: snapshots newest 3/project, my-videos newest 5, saved projects newest 1. */
+export function trimLocalStorageProjects(): string[] {
+  const removed: string[] = [];
+  try {
+    const snaps = new Map<string, { key: string; at: number }[]>();
+    const projectKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const m = k.match(/^(atlas:project-autosave:v1:.+):snap:/);
+      if (m) {
+        let at = 0;
+        try { at = Number(JSON.parse(localStorage.getItem(k) || '{}')?.meta?.createdAt) || 0; } catch { /* 0 */ }
+        snaps.set(m[1], [...(snaps.get(m[1]) ?? []), { key: k, at }]);
+      } else if (k.startsWith('atlas-video-editor:project:')) projectKeys.push(k);
+    }
+    for (const [prefix, list] of snaps) {
+      const sorted = [...list].sort((a, b) => b.at - a.at);
+      for (const s of sorted.slice(3)) { localStorage.removeItem(s.key); removed.push(s.key); }
+      if (sorted.length > 3) localStorage.removeItem(`${prefix}:index`);
+    }
+    // Only latest small project: session project is the live one.
+    for (const k of projectKeys.slice(0, -1)) { localStorage.removeItem(k); removed.push(k); }
+    for (const k of ['atlas-auto:my-videos:v1', 'atlas-cutmaster:my-videos:v1']) {
+      try {
+        const v = JSON.parse(localStorage.getItem(k) || 'null');
+        if (Array.isArray(v) && v.length > 5) localStorage.setItem(k, JSON.stringify(v.slice(0, 5)));
+      } catch { /* skip */ }
+    }
+  } catch { /* LS blocked */ }
+  return removed;
 }

@@ -30,11 +30,11 @@ function openMediaDB():Promise<IDBDatabase>{
   });
 }
 export async function storeAsset(asset:MediaAsset){
-  if(!asset.file)return;
+  if(!asset.file||asset.file.size>25*1048576)return; // phone-minimal cap
   const db=await openMediaDB();
   try{await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction('assets','readwrite');
-    tx.objectStore('assets').put({id:asset.id,name:asset.name,kind:asset.kind,size:asset.size,duration:asset.duration,file:asset.file});
+    tx.objectStore('assets').put({id:asset.id,name:asset.name,kind:asset.kind,size:asset.size,duration:asset.duration,file:asset.file,savedAt:Date.now()});
     tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   })}finally{db.close()}
 }

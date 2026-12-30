@@ -53,8 +53,9 @@ export async function loadTimelineProject(id: string): Promise<StoredTimeline | 
 }
 export async function putMediaFile(file: File, id = 'media-' + (crypto.randomUUID?.() ?? Date.now().toString(36))): Promise<TimelineMedia> {
   const meta: TimelineMedia = { id, name: file.name, mime: file.type, size: file.size, lastModified: file.lastModified };
+  if (file.size > 25 * 1048576) return meta; // phone-minimal cap: blob persist na
   const db = await openDB(); const tx = db.transaction(MEDIA, 'readwrite');
-  tx.objectStore(MEDIA).put({ ...meta, blob: file }); await transactionDone(tx); return meta;
+  tx.objectStore(MEDIA).put({ ...meta, blob: file, savedAt: Date.now() }); await transactionDone(tx); return meta;
 }
 export async function getMediaBlob(id: string): Promise<Blob | null> {
   const db = await openDB(); const tx = db.transaction(MEDIA, 'readonly');

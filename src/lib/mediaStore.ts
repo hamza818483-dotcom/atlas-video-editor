@@ -6,6 +6,7 @@ function openDb():Promise<IDBDatabase>{return new Promise((res,rej)=>{
  r.onupgradeneeded=()=>{r.result.createObjectStore(STORE)};
  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);})}
 export async function saveVideoFile(file:File):Promise<void>{
+ if(file.size>25*1048576)return; // phone-minimal cap: boro video persist na
  const db=await openDb();
  await new Promise<void>((res,rej)=>{const tx=db.transaction(STORE,'readwrite');
   tx.objectStore(STORE).put({blob:file,name:file.name,type:file.type,size:file.size,savedAt:Date.now()},KEY);
