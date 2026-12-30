@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { playSendPop, playTypingKey, type SfxStop } from '../lib/sfx';
 import type { CSSProperties } from 'react';
 
 /**
@@ -217,7 +218,19 @@ export interface TextAnimPreviewProps {
   loop?: boolean;
   className?: string;
   style?: CSSProperties;
+  /**
+   * Typing/write-on SFX (typewriter, word/letter stagger): a soft key tap
+   * synced to each word/character reveal, then a send pop at the end.
+   * Low volume; stops on pause (playing=false / atlas-pause-all) and on
+   * unmount. Default off so grid hover previews stay silent.
+   */
+  sfx?: boolean;
+  /** False pauses the SFX schedule immediately. Default true. */
+  playing?: boolean;
 }
+
+/** Animations whose reveal is a typing/write-on moment. */
+const WRITE_ON_ANIMS: ReadonlySet<TextAnimId> = new Set(['typewriter', 'word-stagger', 'letter-stagger']);
 
 /** Renders animated text (handles word/letter splitting + injected keyframes). */
 export function TextAnimPreview({
@@ -228,6 +241,8 @@ export function TextAnimPreview({
   loop,
   className,
   style,
+  sfx = false,
+  playing = true,
 }: TextAnimPreviewProps) {
   const preset = getTextAnim(animId);
   const cls = `atlas-text-anim-${animId}`;
@@ -241,6 +256,51 @@ export function TextAnimPreview({
     () => generateTextAnimCSS(animId, { speed, className: cls, loop, itemCount }),
     [animId, speed, cls, loop, itemCount],
   );
+
+  // Typing SFX synced to the reveal: same step formula as the CSS stagger
+  // (items spread across ~55% of the duration), key tap per word/character,
+  // send pop when the last item lands. All timers + sounding synths are
+  // stopped on pause, replay, animation change and unmount.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const onPauseAll = () => setPaused(true);
+    window.addEventListener('atlas-pause-all', onPauseAll);
+    return () => window.removeEventListener('atlas-pause-all', onPauseAll);
+  }, []);
+  // A fresh replay / animation / text (or re-enabling sound) resumes SFX.
+  useEffect(() => { setPaused(false); }, [replayKey, animId, text, sfx, playing]);
+  useEffect(() => {
+    if (!sfx || !playing || paused || !WRITE_ON_ANIMS.has(animId)) return;
+    const durationMs = Math.round(preset.baseDurationMs / clampSpeed(speed));
+    const items = preset.split === 'word'
+      ? text.trim().split(/\s+/).filter(Boolean)
+      : splitGraphemes(text);
+    if (!items.length) return;
+    const stepMs = Math.max(16, Math.round((durationMs * 0.55) / Math.max(1, items.length)));
+    const timers: number[] = [];
+    const stops: SfxStop[] = [];
+    let cancelled = false;
+    const scheduleCycle = () => {
+      if (cancelled) return;
+      let lastKeyAt = -Infinity;
+      items.forEach((item, i) => {
+        if (!item.trim()) return; // spaces are silent
+        const at = i * stepMs;
+        if (at - lastKeyAt < 45) return; // very fast reveals: thin out, stay synced
+        lastKeyAt = at;
+        timers.push(window.setTimeout(() => { if (!cancelled) stops.push(playTypingKey(0.06)); }, at));
+      });
+      const sendAt = (items.length - 1) * stepMs + 160;
+      timers.push(window.setTimeout(() => { if (!cancelled) stops.push(playSendPop(0.12)); }, sendAt));
+      if (loop ?? preset.loop) timers.push(window.setTimeout(scheduleCycle, durationMs + 250));
+    };
+    scheduleCycle();
+    return () => {
+      cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
+      stops.forEach((stop) => stop());
+    };
+  }, [sfx, playing, paused, animId, text, speed, replayKey, loop, preset]);
 
   let body: React.ReactNode = text;
   if (preset.split === 'word') {
@@ -304,6 +364,7 @@ export default function TextAnimPanel({
   const [hoverId, setHoverId] = useState<TextAnimId | null>(null);
   const [replayKey, setReplayKey] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [sfxOn, setSfxOn] = useState(true);
 
   const selected = getTextAnim(selectedId);
   const durationMs = Math.round(selected.baseDurationMs / speed);
@@ -380,6 +441,7 @@ export default function TextAnimPanel({
           speed={speed}
           replayKey={replayKey}
           loop
+          sfx={sfxOn}
           style={{
             color: '#fff',
             fontFamily: 'var(--font-bengali, "Hind Siliguri", sans-serif)',
@@ -427,6 +489,30 @@ export default function TextAnimPanel({
         >
           Replay
         </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <button
+          type="button"
+          aria-pressed={sfxOn}
+          onClick={() => { setSfxOn((v) => !v); setReplayKey((k) => k + 1); }}
+          style={{
+            height: 28,
+            padding: '0 10px',
+            borderRadius: 999,
+            border: '1px solid var(--border-default, #cbd2dc)',
+            background: sfxOn ? 'var(--accent-soft, rgba(255,138,80,.12))' : 'var(--surface-raised, #f6f7f9)',
+            color: 'inherit',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Typing sound {sfxOn ? 'on' : 'off'}
+        </button>
+        <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>
+          Typewriter / stagger-e key tap + seshe send pop (halka volume)
+        </span>
       </div>
 
       {/* Speed */}

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { AUTO_SFX_MAP, DEFAULT_SFX_VOLUME, planAutoSfx, type AutoSfxPreset, type SfxName, type SfxTrigger } from '../lib/autoSfx';
+
+export { AUTO_SFX_MAP, DEFAULT_SFX_VOLUME, planAutoSfx };
+export type { AutoSfxPreset, SfxName, SfxTrigger };
 
 /**
  * SfxLibrary — synthesized WebAudio SFX library (no audio files).
@@ -13,20 +17,18 @@ import { useEffect, useRef, useState } from 'react';
  *   <SfxLibrary
  *     playheadTime={currentTime}          // seconds; Add stamps this time
  *     preset={presetId}                   // optional: highlights mapping row
- *     volume={sfxVolume}                  // optional controlled 0-100 (default 70)
+ *     volume={sfxVolume}                  // optional controlled 0-100 (default 45)
  *     onVolumeChange={setSfxVolume}       // optional
  *     onAdd={(name, atTime) => addSfxClip({ kind: name, at: atTime })}
  *   />
- * Auto-SFX: when a scene / keyword / number lands, look up
- *   AUTO_SFX_MAP[preset][trigger]  ->  SfxName | null
- * and schedule that effect at the event time (null = stay silent).
+ * Auto-SFX: plan the whole track with planAutoSfx(events, { preset })
+ * (src/lib/autoSfx.ts) — varied by moment (keyword=pop, number=ding,
+ * scene=whoosh on a real scene change only, card=swipe, correct=ding,
+ * wrong=buzz, steps=tick, chart=riser, message=pop, write=typing then
+ * send), sparse, never the same effect twice in a row, and never any
+ * beat/cue SFX. AUTO_SFX_MAP[preset][trigger] is the raw lookup.
  */
 
-export type SfxName =
-  | 'whoosh' | 'pop' | 'ding' | 'tick' | 'thud' | 'riser'
-  | 'click' | 'buzz' | 'typing' | 'send' | 'swipe' | 'boom';
-
-export const DEFAULT_SFX_VOLUME = 70;
 
 export interface SfxLibraryItem {
   name: SfxName;
@@ -51,27 +53,6 @@ export const SFX_LIBRARY: readonly SfxLibraryItem[] = [
   { name: 'boom', label: 'Boom', use: 'Big reveal sub hit', duration: 0.9 },
 ] as const;
 
-export type AutoSfxPreset = 'cutmaster' | 'sabbir' | 'mohai' | 'motocop-beat' | 'smartboard';
-export type SfxTrigger = 'scene' | 'keyword' | 'number';
-
-/**
- * Auto-SFX mapping per preset: which effect fires on a scene change, a
- * keyword reveal and a number reveal. null = no effect (voice stays clean).
- * Keep in sync with AUTO_SFX in atlas_edit.py.
- *  - cutmaster:    pop/whoosh/ding per scene (presets.json)
- *  - sabbir:       whoosh/thud scene + keyword, no music bed
- *  - mohai:        sub thud on scene, whoosh in the voice gap on keyword
- *                  (plus an opening riser in the pipeline)
- *  - motocop-beat: halka pop on beat resume (keyword), ding on number
- *  - smartboard:   tick/write on reveal only, scene stays voice-only
- */
-export const AUTO_SFX_MAP: Readonly<Record<AutoSfxPreset, Readonly<Record<SfxTrigger, SfxName | null>>>> = {
-  cutmaster: { scene: 'whoosh', keyword: 'pop', number: 'ding' },
-  sabbir: { scene: 'whoosh', keyword: 'thud', number: 'thud' },
-  mohai: { scene: 'thud', keyword: 'whoosh', number: 'thud' },
-  'motocop-beat': { scene: 'swipe', keyword: 'pop', number: 'ding' },
-  smartboard: { scene: null, keyword: 'tick', number: 'ding' },
-} as const;
 
 /* ---------------------------------------------------------- WebAudio synth */
 
@@ -109,7 +90,7 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
-function getNoise(audio: BaseAudioContext): AudioBuffer {
+function getNoise(audio: AudioContext): AudioBuffer {
   if (!noiseBuffer || noiseBuffer.sampleRate !== audio.sampleRate) {
     const len = Math.max(1, Math.floor(audio.sampleRate));
     noiseBuffer = audio.createBuffer(1, len, audio.sampleRate);
@@ -123,7 +104,7 @@ function getNoise(audio: BaseAudioContext): AudioBuffer {
   return noiseBuffer;
 }
 
-interface Voice { audio: BaseAudioContext; out: GainNode }
+interface Voice { audio: AudioContext; out: GainNode }
 
 function tone(
   v: Voice,
@@ -281,7 +262,7 @@ function synth(name: SfxName, v: Voice, start: number, duration: number): void {
   }
 }
 
-/** Preview one effect now. volume is percent 0-100 (default 70). */
+/** Preview one effect now. volume is percent 0-100 (default 45). */
 export function playSfxPreview(name: SfxName, volume: number = DEFAULT_SFX_VOLUME): boolean {
   const audio = getContext();
   if (!audio || !master) return false;
@@ -295,34 +276,14 @@ export function playSfxPreview(name: SfxName, volume: number = DEFAULT_SFX_VOLUM
   return true;
 }
 
-/** Render the same original synthesized sound as a real persistent WAV asset. */
-export async function renderSfxFile(name:SfxName):Promise<File>{
-  const item=SFX_LIBRARY.find(s=>s.name===name);
-  if(!item)throw new Error('Unknown sound effect');
-  if(typeof OfflineAudioContext==='undefined')throw new Error('Offline Web Audio is unavailable');
-  const rate=44100,frames=Math.ceil((item.duration+.04)*rate);
-  const audio=new OfflineAudioContext(1,frames,rate),out=audio.createGain();
-  out.gain.value=.8;out.connect(audio.destination);
-  synth(name,{audio,out},.01,item.duration);
-  const rendered=await audio.startRendering(),samples=rendered.getChannelData(0);
-  const buffer=new ArrayBuffer(44+samples.length*2),view=new DataView(buffer);
-  const tag=(offset:number,value:string)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i))};
-  tag(0,'RIFF');view.setUint32(4,36+samples.length*2,true);tag(8,'WAVE');tag(12,'fmt ');
-  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
-  view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
-  tag(36,'data');view.setUint32(40,samples.length*2,true);
-  for(let i=0;i<samples.length;i++){const v=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
-  return new File([buffer],name+'.wav',{type:'audio/wav'});
-}
-
 /* ---------------------------------------------------------------- component */
 
 export interface SfxLibraryProps {
   /** Add the effect at the playhead. atTime is seconds on the timeline. */
-  onAdd?: (name: SfxName, atTime: number) => void | Promise<void>;
+  onAdd?: (name: SfxName, atTime: number) => void;
   /** Current playhead position in seconds (default 0). */
   playheadTime?: number;
-  /** Controlled volume percent 0-100. Uncontrolled default is 70. */
+  /** Controlled volume percent 0-100. Uncontrolled default is 45. */
   volume?: number;
   defaultVolume?: number;
   onVolumeChange?: (volume: number) => void;
@@ -357,7 +318,6 @@ export function SfxLibrary({
     Math.min(100, Math.max(0, controlledVolume ?? defaultVolume)),
   );
   const [playing, setPlaying] = useState<SfxName | null>(null);
-  const [adding,setAdding]=useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -384,14 +344,14 @@ export function SfxLibrary({
     timerRef.current = window.setTimeout(() => setPlaying(null), item.duration * 1000 + 60);
   };
 
-  const add = async (item: SfxLibraryItem) => {
+  const add = (item: SfxLibraryItem) => {
     const atTime = Math.max(0, Number.isFinite(playheadTime) ? playheadTime : 0);
-    if(!onAdd||adding)return;
-    setAdding(true);
-    try{await onAdd(item.name,atTime);setStatus(`Added ${item.label} at playhead ${formatTime(atTime)}.`)}
-    catch(error){setStatus(error instanceof Error?error.message:String(error))}
-    finally{setAdding(false)}
-
+    if (onAdd) {
+      onAdd(item.name, atTime);
+      setStatus(`Added ${item.label} at playhead ${formatTime(atTime)}.`);
+    } else {
+      setStatus(`${item.label} ready at ${formatTime(atTime)} — wire onAdd(name, atTime) to place it.`);
+    }
   };
 
   return (
@@ -428,7 +388,7 @@ export function SfxLibrary({
           className="mt-1.5 h-2 w-full cursor-pointer"
         />
         <p className="mt-1 text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-          Default 70. Effects punctuate under the voice, never over it.
+          Default 45. Effects punctuate under the voice, never over it.
         </p>
       </div>
 
@@ -457,8 +417,7 @@ export function SfxLibrary({
               </button>
               <button
                 type="button"
-                disabled={!onAdd||adding}
-                onClick={() => void add(item)}
+                onClick={() => add(item)}
                 aria-label={`Add ${item.label} at playhead ${formatTime(playheadTime)}`}
                 className="min-h-[36px] flex-1 rounded-full bg-[#FF8A50] px-2 text-[11px] font-extrabold text-[#20140D]"
               >
@@ -473,13 +432,14 @@ export function SfxLibrary({
         <h3 className="text-[12px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Auto-SFX per preset
         </h3>
-        <table className="mt-2 w-full text-left text-[11px]">
+        <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-[11px]">
           <thead>
             <tr className="text-gray-500 dark:text-gray-400">
               <th className="py-1 pr-2 font-semibold">Preset</th>
-              <th className="py-1 pr-2 font-semibold">Scene</th>
-              <th className="py-1 pr-2 font-semibold">Keyword</th>
-              <th className="py-1 font-semibold">Number</th>
+              {(['keyword','number','scene','card','correct','wrong','steps','chart','message','write'] as SfxTrigger[]).map((t) => (
+                <th key={t} className="py-1 pr-2 font-semibold capitalize">{t}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -489,13 +449,17 @@ export function SfxLibrary({
                 className={preset === id ? 'font-bold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}
               >
                 <td className="py-1 pr-2">{id}</td>
-                <td className="py-1 pr-2">{AUTO_SFX_MAP[id].scene ?? '—'}</td>
-                <td className="py-1 pr-2">{AUTO_SFX_MAP[id].keyword ?? '—'}</td>
-                <td className="py-1">{AUTO_SFX_MAP[id].number ?? '—'}</td>
+                {(['keyword','number','scene','card','correct','wrong','steps','chart','message','write'] as SfxTrigger[]).map((t) => (
+                  <td key={t} className="py-1 pr-2">{AUTO_SFX_MAP[id][t] ?? '—'}{t === 'write' ? ' → send' : ''}</td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
+        <p className="mt-1 text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+          Auto plan is sparse, never repeats an effect back-to-back, scene whoosh only on a real scene change (8s apart), no beat/cue SFX.
+        </p>
       </div>
 
       {status && (

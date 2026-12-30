@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Clip, ClipTransform, SubtitleStyle } from '../types';
-import {TimelineRenderer,type Composition,type CompositionView,type HitRegion} from '../lib/timelineRenderer';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { SubtitleStyle } from '../types';
+import {TimelineRenderer,type Composition,type CompositionView} from '../lib/timelineRenderer';
 import {frameAt,kindOf,sourceTime,rateOf,activeAt} from '../lib/composition';
 import type { CaptionCue } from '../auto/captions';
+import {startFaceTracking,panForFaceX,type FaceTrackStatus} from '../lib/faceTrack';
 import ColorWheel from './ColorWheel';
-import {transformAt,writeKeyframe,normalizeTransform} from '../lib/clipVisuals';
 
 export interface PreviewProps {
   playing: boolean;
@@ -16,10 +16,6 @@ export interface PreviewProps {
   layout: string;
   composition?:Composition;
   onViewChange?:(view:CompositionView)=>void;
-  selectedClip?:Clip|null;
-  selectedLocked?:boolean;
-  onSelectClip?:(id:string)=>void;
-  onUpdateClip?:(id:string,patch:Partial<Clip>)=>void;
   cues?: CaptionCue[];
 
   onSubtitleChange?: (s: SubtitleStyle) => void;
@@ -35,12 +31,6 @@ function formatTime(seconds: number): string {
   return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
 }
 
-function normalizeOpacity(value: number): number {
-  if (!Number.isFinite(value)) return 0.42;
-  const normalized = value > 1 ? value / 100 : value;
-  return Math.min(0.85, Math.max(0, normalized));
-}
-
 export default function Preview({
   playing,
   setPlaying,
@@ -50,7 +40,6 @@ export default function Preview({
   subtitle,
   layout,
   composition,
-  selectedClip,selectedLocked,onSelectClip,onUpdateClip,
   onViewChange,
   cues,
 
@@ -60,17 +49,6 @@ export default function Preview({
   const canvasRef=useRef<HTMLCanvasElement|null>(null);
   const rendererRef=useRef<TimelineRenderer|null>(null);
   const [mediaIssue,setMediaIssue]=useState('');
-  const [hitRegion,setHitRegion]=useState<HitRegion|null>(null);
-  const [draftTransform,setDraftTransform]=useState<{id:string;value:ClipTransform}|null>(null);
-  const [inlineEdit,setInlineEdit]=useState<{id:string;text:string}|null>(null);
-  const clipGesture=useRef<{id:string;mode:'move'|'scale'|'rotate';x:number;y:number;cx:number;cy:number;w:number;h:number;initial:ClipTransform;value:ClipTransform}|null>(null);
-  const selectedRef=useRef(selectedClip?.id);selectedRef.current=selectedClip?.id;
-  useEffect(()=>{setInlineEdit(null);setDraftTransform(null);clipGesture.current=null},[selectedClip?.id]);
-  const syncRegion=()=>{
-    const next=selectedRef.current?rendererRef.current?.regionFor(selectedRef.current)??null:null;
-    setHitRegion(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
-  };
-
   const stageRef = useRef<HTMLDivElement | null>(null);
   // Frame resize + media zoom/pan (persisted): user/Muse dujonei frame choto-boro, zoom in/out korte parbe.
   const [frame, setFrame] = useState<'small'|'medium'|'large'|'full'>(() => { try { return (JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').frame) || 'large'; } catch { return 'large'; } });
@@ -81,13 +59,19 @@ export default function Preview({
   const [pinned,setPinned]=useState(false);
   const [beatCfg,setBeatCfg]=useState(()=>{try{return {enabled:true,interval:3.2,holdMs:140,...JSON.parse(localStorage.getItem('atlas-beat')||'{}')}}catch{return {enabled:true,interval:3.2,holdMs:140}}});
   useEffect(()=>{const f=(e:any)=>setBeatCfg((b:any)=>({...b,...e.detail}));window.addEventListener('atlas-beat',f);return()=>window.removeEventListener('atlas-beat',f)},[]);
-  const [compare,setCompare]=useState(()=>{try{const saved=localStorage.getItem('atlas-preview-compare');return saved===null?window.innerWidth>=1024:saved==='1'}catch{return false}});
+  const [compare,setCompare]=useState(()=>{try{const saved=localStorage.getItem('atlas-preview-compare');return saved===null?true:saved==='1'}catch{return true}});
   useEffect(()=>{try{localStorage.setItem('atlas-preview-compare',compare?'1':'0')}catch{}},[compare]);
-  const [compareSplit,setCompareSplit]=useState(()=>{try{const n=Number(localStorage.getItem('atlas-compare-split')||50);return Number.isFinite(n)?Math.max(30,Math.min(70,n)):50}catch{return 50}});
-  const compareRow=useRef<HTMLDivElement|null>(null);
-  useEffect(()=>{try{localStorage.setItem('atlas-compare-split',String(compareSplit))}catch{}},[compareSplit]);
-  const splitAt=(clientX:number)=>{const r=compareRow.current?.getBoundingClientRect();if(r&&r.width)setCompareSplit(Math.max(30,Math.min(70,(clientX-r.left)/r.width*100)))};
-
+  // Project share link: compare default on (applyProject dispatches this).
+  useEffect(()=>{const f=(e:any)=>setCompare(e.detail!==false);window.addEventListener('atlas-compare',f);return()=>window.removeEventListener('atlas-compare',f)},[]);
+  // Head tracking auto-reframe (default on): matha je dike norbe screen-o
+  // sedike norbe, speaker centred, EMA+deadzone so no jitter. Samples a
+  // hidden synced copy of the source; the raw compare video is untouched.
+  // No FaceDetector in this browser = honest fallback, manual pan stays.
+  const [headTracking,setHeadTracking]=useState(()=>{try{const s=localStorage.getItem('atlas-head-tracking');return s===null?true:s==='1'}catch{return true}});
+  useEffect(()=>{try{localStorage.setItem('atlas-head-tracking',headTracking?'1':'0')}catch{}},[headTracking]);
+  const sampleRef=useRef<HTMLVideoElement|null>(null);
+  const [track,setTrack]=useState<{cx:number;cy:number;aspect:number}|null>(null);
+  const [trackStatus,setTrackStatus]=useState<FaceTrackStatus>('idle');
   // Inline click-to-edit text (subtitle/headline/cue), drag move, resize handle.
   const [selText,setSelText]=useState<'small'|'hero'|'cue'|null>(null);
   const [editText,setEditText]=useState<string|null>(null);
@@ -108,12 +92,18 @@ export default function Preview({
   const frameScale=frame==='small'?.62:frame==='medium'?.82:frame==='full'?1:.95;
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const safeTime = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), safeDuration || 0);
-  const rawClip=composition?frameAt(composition.clips,safeTime,composition.tracks).visual.filter(c=>kindOf(c)==='video').slice(-1)[0]:undefined;
+  const rawClip=composition?frameAt(composition.clips,safeTime).visual.filter(c=>kindOf(c)==='video').slice(-1)[0]:undefined;
   const videoSrc=rawClip?.src;
-  const cueClip=composition?.cueSource?composition.clips.find(c=>activeAt(c,safeTime)&&(c.mediaKey===composition.cueSource||c.mediaId===composition.cueSource||c.captionSourceId===composition.cueSource||c.src===composition.cueSource)):undefined;
+  const cueClip=composition?.cueSource?composition.clips.find(c=>activeAt(c,safeTime)&&(c.mediaKey===composition.cueSource||c.src===composition.cueSource)):undefined;
   const cueClock=composition?.cueSource?(cueClip?sourceTime(cueClip,safeTime):-1):safeTime;
-  useEffect(()=>{onViewChange?.({zoom,pan,captionPosition:textPos,captionFont:textFont,beat:beatCfg})},[zoom,pan,textPos,textFont,beatCfg,onViewChange]);
-  const scrim = normalizeOpacity(subtitle.scrimOpacity);
+  // Effective pan: head tracking (when locked on) drives x so the face
+  // lands centred; y stays the manual pan so the face keeps its upper
+  // band clear of subtitles. Manual pan state/persistence is untouched.
+  const effectivePan=headTracking&&track&&(trackStatus==='tracking'||trackStatus==='no-face')
+    ?{x:panForFaceX(track.cx,{sourceAspect:track.aspect,stageAspect:9/16,zoom}),y:pan.y}
+    :pan;
+  const effPanX=effectivePan.x,effPanY=effectivePan.y;
+  useEffect(()=>{onViewChange?.({zoom,pan:{x:effPanX,y:effPanY},captionPosition:textPos,captionFont:textFont,beat:beatCfg})},[zoom,effPanX,effPanY,textPos,textFont,beatCfg,onViewChange]);
   // size arrives as a multiplier (1 = 100%) or px (42-64); normalize to px.
   const rawSize = Number.isFinite(subtitle.size) && subtitle.size > 0 ? subtitle.size : 64;
   const heroSize = rawSize <= 3 ? rawSize * 64 : rawSize;
@@ -126,8 +116,8 @@ export default function Preview({
   const beatScale = !beatCfg.enabled||beatPhase>=beatHold+0.45||beatPhase<beatHold?1:1+0.03*Math.exp(-(beatPhase-beatHold)/0.07);
   const mediaStyle: CSSProperties = {
     transform: `scale(${(punchScale*zoom*beatScale).toFixed(3)})`,
-    transformOrigin: `${pan.x}% ${pan.y}%`,
-    transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+    transformOrigin: `${effectivePan.x}% ${effectivePan.y}%`,
+    transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1), transform-origin 480ms cubic-bezier(0.22, 1, 0.36, 1)',
     // Warm grade: gentle sepia + saturation/contrast lift, skin stays natural.
     filter: 'sepia(0.22) saturate(1.22) contrast(1.06) brightness(1.03) hue-rotate(-8deg)',
   };
@@ -135,50 +125,36 @@ export default function Preview({
   const heroWords = (subtitle.hero || '').trim().split(/\s+/).filter(Boolean);
   const activeWord = heroWords.length ? Math.floor(safeTime / 0.45) % heroWords.length : 0;
 
-  const previewComposition=useMemo(()=>{
-    if(!composition||!draftTransform)return composition;
-    return {...composition,clips:composition.clips.map(c=>c.id===draftTransform.id?{...c,...(c.keyframes?.length?{keyframes:writeKeyframe(c,safeTime,draftTransform.value)}:{transform:draftTransform.value})}:c)};
-  },[composition,draftTransform,safeTime]);
-  const latest=useRef({composition:previewComposition,time:safeTime,playing});latest.current={composition:previewComposition,time:safeTime,playing};
-  const startGesture=(event:React.PointerEvent,mode:'move'|'scale'|'rotate')=>{
-    const canvas=canvasRef.current;if(!canvas||!selectedClip||selectedClip.compound||selectedLocked||!hitRegion)return;
-    event.preventDefault();event.stopPropagation();stageRef.current?.setPointerCapture(event.pointerId);setPlaying(false);
-    const r=canvas.getBoundingClientRect(),initial=transformAt(selectedClip,safeTime);
-    clipGesture.current={id:selectedClip.id,mode,x:event.clientX,y:event.clientY,cx:r.left+hitRegion.x/canvas.width*r.width,cy:r.top+hitRegion.y/canvas.height*r.height,w:r.width,h:r.height,initial,value:initial};
-  };
-  const updateGesture=(event:React.PointerEvent)=>{
-    const g=clipGesture.current;if(!g)return;event.stopPropagation();
-    const dx=event.clientX-g.x,dy=event.clientY-g.y;
-    const patch=g.mode==='move'?{x:g.initial.x+dx/g.w*100,y:g.initial.y+dy/g.h*100}:g.mode==='scale'?{scale:g.initial.scale*Math.exp(dx/g.w*2)}:{rotation:((g.initial.rotation+dx/g.w*360+540)%360)-180};
-    g.value=normalizeTransform({...g.initial,...patch});setDraftTransform({id:g.id,value:g.value});
-  };
-  const finishGesture=(event:React.PointerEvent,commit:boolean)=>{
-    const g=clipGesture.current;if(!g)return;event.stopPropagation();clipGesture.current=null;dragRef.current={x:event.clientX,y:event.clientY,moved:true};setDraftTransform(null);
-    if(commit&&selectedClip?.id===g.id&&JSON.stringify(g.initial)!==JSON.stringify(g.value))onUpdateClip?.(g.id,selectedClip.keyframes?.length?{keyframes:writeKeyframe(selectedClip,safeTime,g.value)}:{transform:g.value});
-  };
-  const hitAt=(event:React.MouseEvent<HTMLCanvasElement>)=>{
-    const canvas=event.currentTarget,r=canvas.getBoundingClientRect();return rendererRef.current?.hitTest((event.clientX-r.left)/r.width*canvas.width,(event.clientY-r.top)/r.height*canvas.height);
-  };
-  const commitInline=()=>{if(inlineEdit){onUpdateClip?.(inlineEdit.id,{text:inlineEdit.text,title:inlineEdit.text||'Text'});setInlineEdit(null)}};
-
+  const latest=useRef({composition,time:safeTime,playing});latest.current={composition,time:safeTime,playing};
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas||!composition)return;
     const renderer=new TimelineRenderer(canvas);rendererRef.current=renderer;
     let raf=0,last=0,lastComp:Composition|undefined;
     const tick=(now:number)=>{const state=latest.current;if(state.composition){
       if(lastComp!==state.composition){renderer.reconcile(state.composition.clips);lastComp=state.composition}
-      if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);syncRegion();setMediaIssue(renderer.issue(state.composition,state.time));last=now}
+      if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);setMediaIssue(renderer.issue(state.composition,state.time));last=now}
     }raf=requestAnimationFrame(tick)};
     raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);renderer.dispose();rendererRef.current=null;setMediaIssue('')}
   },[!!composition]);
-  useEffect(()=>{if(previewComposition){rendererRef.current?.render(previewComposition,safeTime,playing);syncRegion();if(!playing)rendererRef.current?.pause()}},[previewComposition,safeTime,playing,selectedClip?.id]);
-  const syncRaw=()=>{
-    const raw=rawRef.current;if(!raw||!rawClip)return;const target=sourceTime(rawClip,safeTime);
-    raw.muted=true;raw.playbackRate=rateOf(rawClip);
-    if(raw.readyState>=1&&Math.abs(raw.currentTime-target)>(playing ? .18 : .005)&&!raw.seeking)raw.currentTime=Math.min(raw.duration||target,target);
-    if(playing&&raw.paused)void raw.play().catch(()=>{});if(!playing)raw.pause()
-  };
-  useEffect(syncRaw,[compare,rawClip,safeTime,playing]);
+  useEffect(()=>{if(composition){rendererRef.current?.render(composition,safeTime,playing);if(!playing)rendererRef.current?.pause()}},[composition,safeTime,playing]);
+  useEffect(()=>{
+    if(!rawClip)return;const target=sourceTime(rawClip,safeTime);
+    // Raw compare video (untouched by tracking) + hidden head-track sampler.
+    for(const raw of [rawRef.current,sampleRef.current]){
+      if(!raw)continue;
+      raw.muted=true;raw.playbackRate=rateOf(rawClip);
+      if(raw.readyState>=1&&Math.abs(raw.currentTime-target)>(playing ? .18 : .005)&&!raw.seeking)raw.currentTime=Math.min(raw.duration||target,target);
+      if(playing&&raw.paused)void raw.play().catch(()=>{});if(!playing)raw.pause()
+    }
+  },[compare,headTracking,rawClip,safeTime,playing]);
+  useEffect(()=>{
+    const el=sampleRef.current;
+    if(!headTracking||!videoSrc||!el){setTrackStatus('idle');return}
+    const handle=startFaceTracking(el,(s)=>{
+      setTrack(prev=>prev&&Math.abs(prev.cx-s.cx)<0.001&&Math.abs(prev.cy-s.cy)<0.001&&prev.aspect===s.aspect?prev:{cx:s.cx,cy:s.cy,aspect:s.aspect});
+    },{onStatus:setTrackStatus});
+    return ()=>handle.stop();
+  },[headTracking,videoSrc]);
   const seekBoth=(t:number)=>setTime(t);
   useEffect(()=>{if(!playing){document.querySelectorAll('audio,video').forEach(el=>(el as HTMLMediaElement).pause());window.dispatchEvent(new CustomEvent('atlas-pause-all'))}},[playing]);
   const togglePlaying = () => {
@@ -334,6 +310,22 @@ export default function Preview({
   };
 
   const subtitleWidth = layout === 'mobile-tab' ? 'w-[60%]' : 'w-[90%]';
+  // No tight box/pill behind subtitle words: text sits directly on the
+  // full-width lower gradient scrim (edge-to-edge, bottom ~35%, black
+  // 0.6 at the bottom fading up to 0). White smaller top line, big
+  // keyword in orange gradient #FFE873 -> #F97316, black shadow,
+  // spoken word brighter. Bottom band only, face stays clear.
+  const gradientOn = !!subtitle.gradient;
+  const gradientText = (spoken = false): CSSProperties => gradientOn ? {
+    backgroundImage: 'linear-gradient(90deg, #FFE873, #F97316)',
+    WebkitBackgroundClip: 'text',
+    backgroundClip: 'text',
+    color: 'transparent',
+    filter: spoken
+      ? 'drop-shadow(0 2px 6px rgba(0,0,0,0.9)) brightness(1.18)'
+      : 'drop-shadow(0 2px 6px rgba(0,0,0,0.85))',
+  } : {};
+  const effectiveBottom = Math.min(26, Math.max(10, textPos.y));
 
   return (
     <section data-pinned={pinned} className="preview-panel card flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
@@ -363,28 +355,29 @@ export default function Preview({
         <button type="button" onClick={()=>{setFrame('large');setZoom(1);setPan({x:50,y:32})}} className="min-h-[36px] rounded-full bg-gray-100 px-3 text-xs font-bold text-gray-600">Reset</button>
         {zoom>1 && <span className="text-[11px] font-semibold text-gray-400">drag kore pan</span>}
         <button type="button" onClick={()=>setCompare(c=>!c)} aria-pressed={compare} className={`min-h-[36px] rounded-full px-3 text-xs font-extrabold ${compare?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600'}`}>{compare?'Single view':'Compare · পাশাপাশি'}</button>
+        <button type="button" onClick={()=>setHeadTracking(v=>!v)} aria-pressed={headTracking} title="Matha je dike norbe, screen-o sedike norbe — speaker centred" className={`min-h-[36px] rounded-full px-3 text-xs font-extrabold ${headTracking?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600'}`}>Head tracking</button>
+        {headTracking&&trackStatus==='unsupported'&&<span className="text-[11px] font-semibold text-gray-400">ei browser-e FaceDetector nai, manual pan cholbe</span>}
+        {headTracking&&trackStatus==='tracking'&&<span className="text-[11px] font-semibold text-emerald-600">matha track hocche</span>}
       </div>
 
-      <div ref={compareRow} className={`flex ${compare?'flex-row items-start justify-center gap-1':'justify-center'}`}>
+      <div className={`flex ${compare?'flex-row items-start justify-center gap-2':'justify-center'}`}>
         {compare && (
-          <figure className="min-w-0 flex-1" style={{flex:`0 1 ${compareSplit}%`}}>
+          <figure className="min-w-0 flex-1">
             <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">মূল ভিডিও</figcaption>
             <div className="raw-compare-stage relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
-              {videoSrc ? <video ref={rawRef} src={videoSrc} onLoadedMetadata={syncRaw} className="h-full w-full object-cover" playsInline preload="metadata" muted /> :
+              {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted /> :
               <div className="flex h-full items-center justify-center bg-gray-800 px-3 text-center text-xs font-bold text-gray-300">ভিডিও আপলোড করলে মূল ভিডিও এখানে</div>}
             </div>
           </figure>
         )}
-         {compare&&<div role="separator" aria-label="Compare divider" aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={Math.round(compareSplit)} tabIndex={0} className="mt-7 h-24 w-2 shrink-0 cursor-col-resize touch-none rounded bg-white/15 hover:bg-[#FF8A50]" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);splitAt(e.clientX)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))splitAt(e.clientX)}} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setCompareSplit(p=>Math.max(30,Math.min(70,p+(e.key==='ArrowLeft'?-5:5))))}}}/>}
-        <figure className={compare?'min-w-0 flex-1':'w-full flex flex-col items-center'} style={compare?{flex:`0 1 ${100-compareSplit}%`}:undefined}>
+        <figure className={compare?'min-w-0 flex-1':'w-full flex flex-col items-center'}>
         {compare && <figcaption className="mb-1 text-center text-xs font-extrabold text-[#FF8A50]">এডিট করা ভিডিও</figcaption>}
-        <div ref={stageRef}
+        <div ref={stageRef} data-head-tracking={headTracking?trackStatus:'off'}
           className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
           style={{ width: compare?'100%':`calc(var(--preview-frame-width) * ${frameScale})`, '--preview-stage-size':`calc(var(--preview-frame-width) * ${frameScale})`, maxWidth:'100%', containerType: 'inline-size', touchAction: zoom>1?'none':'auto' } as CSSProperties}
           onPointerDown={(e)=>{dragRef.current={x:e.clientX,y:e.clientY,moved:false}}}
-          onPointerMove={(e)=>{if(clipGesture.current){updateGesture(e);return}const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
-          onPointerUp={e=>{if(clipGesture.current){finishGesture(e,true);return}setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
-          onPointerCancel={e=>finishGesture(e,false)} onLostPointerCapture={e=>finishGesture(e,false)}
+          onPointerMove={(e)=>{const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){if(headTracking)setHeadTracking(false);setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
+          onPointerUp={()=>{setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
           onClick={togglePlaying}
           role="button"
           tabIndex={0}
@@ -396,36 +389,28 @@ export default function Preview({
             }
           }}
         >
-          {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" aria-label="Timeline composition"
-          onClick={e=>{const region=hitAt(e);if(region){e.stopPropagation();setPlaying(false);onSelectClip?.(region.clipId)}}}
-          onDoubleClick={e=>{const region=hitAt(e);const clip=composition.clips.find(c=>c.id===region?.clipId);if(clip?.track==='text'&&!clip.id.includes('::')&&!selectedLocked){e.stopPropagation();setPlaying(false);onSelectClip?.(clip.id);setInlineEdit({id:clip.id,text:clip.text??''})}}}/>
-          {hitRegion&&selectedClip&&hitRegion.clipId===selectedClip.id&&!selectedLocked&&!playing&&<>
-            <div data-testid="preview-selection" className="pointer-events-none absolute z-40 border border-[#FF8A50]" style={{left:`${hitRegion.x/540*100}%`,top:`${hitRegion.y/960*100}%`,width:`${hitRegion.width/540*100}%`,height:`${hitRegion.height/960*100}%`,transform:`translate(-50%,-50%) rotate(${hitRegion.rotation}deg)`}}/>
-            <div role="toolbar" aria-label="Selected clip transform" className="absolute inset-x-1 top-1 z-40 flex flex-wrap justify-center gap-1 rounded-lg bg-black/80 p-1" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
-              {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} title={mode==='move'?'Drag to move':mode==='scale'?'Drag horizontally to resize':'Drag horizontally to rotate'} className={`h-7 w-7 shrink-0 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'cursor-move':mode==='scale'?'cursor-ew-resize':'cursor-crosshair'}`} onPointerDown={e=>startGesture(e,mode)}>{mode==='move'?'✥':mode==='scale'?'↔':'↻'}</button>)}
-              {selectedClip.track==='text'&&<button type="button" className="rounded bg-black/90 px-2 py-1 text-xs text-white" onClick={()=>setInlineEdit({id:selectedClip.id,text:selectedClip.text??''})}>Edit text</button>}
-            </div>
-          </>}
-          {inlineEdit&&selectedClip?.id===inlineEdit.id&&!selectedLocked&&<div className="absolute inset-x-2 top-1/3 z-50 space-y-2 rounded-lg border border-[#FF8A50] bg-[#181a1f] p-2 text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
-            <textarea autoFocus aria-label="Inline clip text" value={inlineEdit.text} onChange={e=>setInlineEdit({...inlineEdit,text:e.target.value})} className="field w-full" rows={3}/>
-            <div className="flex justify-end gap-2"><button type="button" className="btn2" onClick={()=>setInlineEdit(null)}>Cancel</button><button type="button" className="btn" onClick={commitInline}>Apply text</button></div>
-          </div>}{mediaIssue&&<div role="status" className="absolute inset-x-2 top-2 z-40 rounded bg-black/80 p-2 text-white">{mediaIssue}</div>}</>:renderStageContent()}
+          {headTracking&&videoSrc&&<video ref={sampleRef} src={videoSrc} aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute h-px w-px opacity-0" playsInline preload="auto" muted />}
+          {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" style={{objectPosition:`${effectivePan.x}% ${effectivePan.y}%`,transition:'object-position 480ms cubic-bezier(0.22, 1, 0.36, 1)'}} aria-label="Timeline composition"/>{mediaIssue&&<div role="status" className="absolute inset-x-2 top-2 z-40 rounded bg-black/80 p-2 text-white">{mediaIssue}</div>}</>:renderStageContent()}
 
-          {/* Halka black shadow scrim behind the subtitle, fading upward. */}
+          {/* Full expanded lower gradient scrim: edge-to-edge across the
+              bottom ~35%, black 0.6 at the bottom fading up to 0.
+              No tight box/pill behind the words. Hidden with a
+              composition because the canvas renderer draws the same
+              scrim (timelineRenderer.ts) — never double-darken. */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[54%] ${composition?'hidden':''}`}
+            className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[35%] ${composition?'hidden':''}`}
             style={{
-              background: `linear-gradient(to top, rgba(0,0,0,${Math.min(0.9, scrim + 0.22)}) 0%, rgba(0,0,0,${scrim * 0.72}) 38%, rgba(0,0,0,${scrim * 0.28}) 68%, rgba(0,0,0,0) 100%)`,
+              background: 'linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.28) 55%, rgba(0,0,0,0) 100%)',
             }}
           />
 
           {/* Always in the bottom band: below the face, above platform UI. */}
           <div
             className={`absolute z-30 -translate-x-1/2 text-center ${subtitleWidth} ${selText?'outline-dashed outline-2 outline-[#FF8A50] rounded-lg':''}`}
-            style={{ fontFamily: textFont, pointerEvents:composition&&frameAt(composition.clips,safeTime,composition.tracks).text.length?'none':undefined, opacity: composition&&!selText?0:1, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
+            style={{ fontFamily: textFont, opacity: composition&&!selText?0:1, left:`${textPos.x}%`, bottom:`${effectiveBottom}%` }}
             onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:false,mode:'move'}}}
-            onPointerMove={(e)=>{const d=textDrag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;if(d.moved){if(d.mode==='resize'&&onSubtitleChange){onSubtitleChange({...subtitle,size:Math.min(90,Math.max(24,heroSize+dx*0.3))})}else{setTextPos(p=>({x:Math.min(85,Math.max(15,p.x+dx*0.12)),y:Math.min(70,Math.max(4,p.y-dy*0.12))}))}d.x=e.clientX;d.y=e.clientY}}}
+            onPointerMove={(e)=>{const d=textDrag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;if(d.moved){if(d.mode==='resize'&&onSubtitleChange){onSubtitleChange({...subtitle,size:Math.min(90,Math.max(24,heroSize+dx*0.3))})}else{setTextPos(p=>({x:Math.min(85,Math.max(15,p.x+dx*0.12)),y:Math.min(26,Math.max(10,p.y-dy*0.12))}))}d.x=e.clientX;d.y=e.clientY}}}
             onPointerUp={()=>{setTimeout(()=>textDrag.current=null,0)}}
             onClick={(e)=>e.stopPropagation()}
           >
@@ -440,8 +425,8 @@ export default function Preview({
                     return (
                       <span key={i} className="inline-block transition-all duration-100"
                         style={{
-                          color: state === 'now' ? '#FF8A50' : '#fff',
-                          opacity: state === 'next' ? 0.45 : 1,
+                          ...(gradientOn ? gradientText(state === 'now') : { color: state === 'now' ? '#F97316' : '#fff' }),
+                          opacity: state === 'next' ? 0.55 : 1,
                           transform: state === 'now' ? 'scale(1.14)' : 'scale(1)',
                         }}>
                         {w.word}{i < activeCue.words.length - 1 ? '\u00A0' : ''}
@@ -471,13 +456,13 @@ export default function Preview({
                   className="mt-1 cursor-text font-extrabold leading-[1.05] tracking-tight"
                   style={{
                     fontSize: `clamp(26px, ${(heroSize * 0.19).toFixed(2)}cqw, 68px)`,
-                    ...(subtitle.gradient?{backgroundImage:`linear-gradient(90deg, ${subtitle.heroColor||'#F97316'}, #FCD46C)`,WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent'}:{color:subtitle.heroColor||'#F97316'}),
+                    ...(gradientOn?gradientText(false):{color:subtitle.heroColor||'#F97316'}),
                     textShadow: '0 3px 16px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.9)',
                   }}
                 >
                   {heroWords.map((word, index) => (
                     <span key={`${word}-${index}`} className="inline-block transition-all duration-150"
-                      style={{ opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34, transform: index === activeWord ? 'scale(1.07)' : 'scale(1)' }}>
+                      style={{ opacity: index === activeWord ? 1 : index < activeWord ? 0.92 : 0.55, transform: index === activeWord ? 'scale(1.07)' : 'scale(1)', ...(gradientOn&&index===activeWord?{filter:'drop-shadow(0 2px 6px rgba(0,0,0,0.9)) brightness(1.25)'}:{}) }}>
                       {word}{index < heroWords.length - 1 ? '\u00A0' : ''}
                     </span>
                   ))}

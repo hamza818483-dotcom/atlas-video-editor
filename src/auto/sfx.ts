@@ -6,13 +6,13 @@
  * serves live preview (shared AudioContext, created lazily after a user
  * gesture) and export rendering (pass an OfflineAudioContext + destination).
  *
- * Gain is a percentage, 0–100, default {@link DEFAULT_SFX_GAIN} (70).
+ * Gain is a percentage, 0–100, default {@link DEFAULT_SFX_GAIN} (45).
  * Each effect can be muted individually; muted effects are skipped when
  * scheduled (pass `force: true` to preview a muted effect anyway).
  *
  * @example Live preview
  *   import { playSfx, setSfxGain, setSfxMuted } from './sfx';
- *   setSfxGain(70);
+ *   setSfxGain(45);
  *   setSfxMuted('buzz', true);
  *   playSfx('pop');
  *
@@ -53,7 +53,7 @@ export const SFX_KINDS: readonly SfxKind[] = [
 ] as const;
 
 /** Default master SFX gain, percent 0–100. */
-export const DEFAULT_SFX_GAIN = 70;
+export const DEFAULT_SFX_GAIN = 45;
 
 /** Nominal length of each effect in seconds (typing/riser/whoosh scale with `duration`). */
 export const SFX_DURATIONS: Readonly<Record<SfxKind, number>> = {
@@ -131,7 +131,7 @@ export interface SfxPlayOptions {
   at?: number;
   /** Seconds from now (or added to `at`) before the effect starts. */
   delay?: number;
-  /** Gain percent 0–100 for this play. Defaults to the master gain (70). */
+  /** Gain percent 0–100 for this play. Defaults to the master gain (45). */
   gain?: number;
   /** Alias for gain: values ≤ 1 are a fraction, values > 1 are a percent. */
   volume?: number;
@@ -270,7 +270,7 @@ export function onSfxSettingsChange(
   return () => listeners.delete(listener);
 }
 
-/** Master gain percent 0–100 (default 70). Applies to subsequent plays. */
+/** Master gain percent 0–100 (default 45). Applies to subsequent plays. */
 export function getSfxGain(): number {
   return gainPercent;
 }
@@ -349,7 +349,7 @@ export function setSfxSettings(
   return getSfxSettings();
 }
 
-/** Back to defaults: gain 70, nothing muted. */
+/** Back to defaults: gain 45, nothing muted. */
 export function resetSfxSettings(): SfxSettings {
   gainPercent = DEFAULT_SFX_GAIN;
   globalMuted = false;
