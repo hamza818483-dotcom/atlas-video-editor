@@ -7,7 +7,7 @@ import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel f
 import AudioPanel from './components/AudioPanel';import PresetsPanel from './components/PresetsPanel';import ToolsPanel from './components/ToolsPanel';
 import ExportPanel from './components/ExportPanel';import MediaPanel from './components/MediaPanel';import EffectsPanel from './components/EffectsPanel';
 import ProgressPanel from './components/ProgressPanel';import Inspector from './components/Inspector';
-import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';
+import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';
 import type {Clip,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl} from './lib/editorApi';
 
@@ -19,7 +19,7 @@ export default function App(){
  const [playing,setPlaying]=useState(false);const [time,setTime]=useState(0);const duration=30;
  const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState('full');const [transition,setTransition]=useState('light-leak');
  const [preset,setPreset]=useState('teaching');const [musicVolume,setMusicVolume]=useState(20);const [sfxVolume,setSfxVolume]=useState(60);
- const [selectedId,setSelectedId]=useState<string|null>(null);
+ const [selectedId,setSelectedId]=useState<string|null>(null);const undoRef=useRef<Clip[][]>([]);
  const [mode,setMode]=useState<'auto'|'mobile'|'desktop'>(()=>(localStorage.getItem('atlas-editor-mode') as any)||'auto');
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
  useEffect(()=>{const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
@@ -89,6 +89,7 @@ export default function App(){
 
  useEffect(()=>{const tabs:EditorTab[]=['Media','Subtitle','Text','Stock','Graphics','Layouts','Transitions','Effects','Audio','Progress','Presets','Tools','Export'];
   const onKey=(e:KeyboardEvent)=>{const el=e.target as HTMLElement;const typing=/INPUT|TEXTAREA|SELECT/.test(el.tagName)||el.isContentEditable;
+   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();const prev=undoRef.current.pop();if(prev)setClips(prev);return}
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();localStorage.setItem('atlas-editor-project',JSON.stringify(stateRef.current.project));setApiStatus('Saved (Ctrl+S)');return}
    if(typing)return;
    if(e.code==='Space'){e.preventDefault();setPlaying(p=>!p)}
@@ -97,7 +98,9 @@ export default function App(){
    else if((e.key==='Delete'||e.key==='Backspace')&&selectedId)setClips(c=>c.filter(x=>x.id!==selectedId));
    else if(/^[1-9]$/.test(e.key))setTab(tabs[Number(e.key)-1]);
    else if(e.key==='0')setTab('Progress');
-   else if(e.key.toLowerCase()==='e')setTab('Export')};
+   else if(e.key.toLowerCase()==='e')setTab('Export');
+   else if(e.key.toLowerCase()==='s'&&selectedId){undoRef.current.push(clips);setClips(c=>c.flatMap(x=>x.id!==selectedId?[x]:[{...x,duration:Math.max(0.5,time-x.start)},{...x,id:'c'+Date.now(),start:time,duration:Math.max(0.5,x.start+x.duration-time)}]))}
+   else if(e.key.toLowerCase()==='k')setTab('Canvas')};
   window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[selectedId]);
  const applySkill=(s:any)=>{setAppliedSkills(a=>a.includes(s.id)?a:[...a,s.id]);const code=s.applyPreset;
   if(['cutmaster','hero-stock','faceless'].includes(code)){setPreset(code);setApiStatus(s.name)}
@@ -147,6 +150,9 @@ export default function App(){
     {tab==='Systems'&&<SystemsPanel project={project} onApplySystem={applySystem} setPreset={setPreset} setLayout={setLayout} setTab={(x:string)=>setTab(x as EditorTab)}/>}
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Pro'&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
+    {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
+    {tab==='Canvas'&&<CanvasStage time={time} clips={clips} onAdd={add}/>}
+    {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}
     {tab==='Export'&&<ExportPanel projectName={name}/>}
    </section>

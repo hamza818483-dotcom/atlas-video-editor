@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'Export';
+export type EditorTab='Media'|'Subtitle'|'Text'|'Stock'|'Graphics'|'Layouts'|'Transitions'|'Effects'|'Audio'|'Progress'|'Presets'|'Tools'|'Skills'|'Systems'|'Fine'|'Pro'|'MotionPilot'|'Canvas'|'Thumbnail'|'Export';
 const sections:{title:string;items:{tab:EditorTab;label:string;hint:string;path:string}[]}[]=[
  {title:'Create',items:[
   {tab:'Media',label:'Media',hint:'Upload video',path:'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Zm6 4v6l5-3-5-3Z'},
@@ -20,6 +20,9 @@ const sections:{title:string;items:{tab:EditorTab;label:string;hint:string;path:
   {tab:'Systems',label:'Systems',hint:'One-click',path:'M5 12h14M12 5v14M5 5l14 14M19 5L5 19'},
   {tab:'Fine',label:'Fine',hint:'Exact values',path:'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4'},
   {tab:'Pro',label:'Pro',hint:'CapCut / Premiere',path:'M12 3v18M3 12h18M6 6l12 12M18 6L6 18'},
+  {tab:'MotionPilot',label:'MotionPilot',hint:'Recorder, 32 transitions',path:'M12 3v18M3 12h18'},
+  {tab:'Canvas',label:'Canvas',hint:'Drag, resize, layers',path:'M4 4h16v16H4zM4 12h16M12 4v16'},
+  {tab:'Thumbnail',label:'Thumbnail',hint:'FB / YouTube',path:'M4 5h16v14H4zM8 15l3-3 2 2 3-4 4 5'},
   {tab:'Tools',label:'Tools',hint:'ATLAS systems',path:'M14.7 6.3a4 4 0 0 0-5.4 5L4 16.6V20h3.4l5.3-5.3a4 4 0 0 0 5-5.4l-2.6 2.6-2.1-.7-.7-2.1 2.4-2.8Z'},
   {tab:'Export',label:'Export',hint:'Download video',path:'M12 3v12M7 10l5 5 5-5M5 21h14'}]}];
 function Icon({path}:{path:string}){return <svg aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>}
