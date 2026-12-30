@@ -7,7 +7,7 @@ import GraphicsPanel from './components/GraphicsPanel';import TransitionsPanel f
 import AudioPanel from './components/AudioPanel';import PresetsPanel from './components/PresetsPanel';import ToolsPanel from './components/ToolsPanel';
 import ExportPanel from './components/ExportPanel';import MediaPanel from './components/MediaPanel';import EffectsPanel from './components/EffectsPanel';
 import ProgressPanel from './components/ProgressPanel';import Inspector from './components/Inspector';
-import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';
+import SkillsPanel from './components/SkillsPanel';import SystemsPanel from './components/SystemsPanel';import FineControlsPanel,{DEFAULT_FINE_CONTROLS,type FineControlsState} from './components/FineControlsPanel';import ProPanel from './components/ProPanel';import MotionPilotPanel from './components/MotionPilotPanel';import CanvasStage from './components/CanvasStage';import ThumbnailPanel from './components/ThumbnailPanel';import CutMasterPanel from './components/CutMasterPanel';
 import type {Clip,Project,SubtitleStyle,TrackKind} from './types';
 import {EDITOR_API_VERSION,editorUrlForProject,normalizeClip,normalizeProject,projectFromUrl} from './lib/editorApi';
 
@@ -151,6 +151,7 @@ export default function App(){
     {tab==='Fine'&&<FineControlsPanel value={fine} onChange={setFine} time={time} setTime={setTime} duration={duration} selected={selected} subtitle={subtitle} setSubtitle={setSubtitle}/>}
     {tab==='Pro'&&<ProPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} onApply={(id:string)=>setApiStatus(id)}/>}
     {tab==='MotionPilot'&&<MotionPilotPanel onAdd={(title:string,track?:any)=>add(title,track||'graphic')} setTransition={setTransition} setSubtitle={setSubtitle} transition={transition}/>}
+    {tab==='CutMaster'&&<CutMasterPanel onAdd={(t:string)=>add(t,'graphic')} onVideo={(u:string)=>setVideoSrc(u)}/>}
     {tab==='Canvas'&&<CanvasStage time={time} clips={clips} onAdd={add}/>}
     {tab==='Thumbnail'&&<ThumbnailPanel/>}
     {tab==='Tools'&&<ToolsPanel/>}
