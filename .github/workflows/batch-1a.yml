@@ -1,0 +1,17 @@
+name: Batch 1A timeline validation
+on:
+  push:
+    branches: [batch-1a-timeline-engine]
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --experimental-strip-types --test tests/timeline-engine.test.mjs
