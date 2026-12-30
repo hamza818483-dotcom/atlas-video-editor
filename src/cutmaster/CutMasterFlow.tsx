@@ -142,7 +142,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const lastSceneRef = useRef<string | null>(null);
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
-  stateRef.current = { poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { step, poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -439,6 +439,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         progress: outDur > 0 ? outT / outDur : 0,
         overlays: st.overlays, poster: st.poster,
         subtitleOffset: (st.voiceSync || 0) / 100,
+        framingGuide: st.step === 0 && !!st.poster,
       });
       setTime((prev) => (Math.abs(prev - t) > 0.08 ? t : prev));
       if (rendering && outDur > 0) {
@@ -644,16 +645,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           const px = (e.clientX - rect.left) / rect.width;
           const py = (e.clientY - rect.top) / rect.height;
           if (step === 0 && framing.mode !== 'full') {
-            // Drag on preview: ring/box boro-choto, image fixed.
-            const resize = (ev: PointerEvent) => {
-              const nx = (ev.clientX - rect.left) / rect.width;
-              const ny = (ev.clientY - rect.top) / rect.height;
-              const dist = Math.hypot(nx - 0.5, (ny - 302 / 1280) * (1280 / 720));
-              setFraming((f) => ({ ...f, ringSize: Math.round(Math.min(92, Math.max(30, dist * 200))) }));
+            // CutMaster framing: drag/click moves the ring, image fixed.
+            const moveRing = (ev: PointerEvent) => {
+              const nx = Math.min(0.9, Math.max(0.1, (ev.clientX - rect.left) / rect.width));
+              const ny = Math.min(0.85, Math.max(0.08, (ev.clientY - rect.top) / rect.height));
+              setFraming((f) => ({ ...f, ringX: nx, ringY: ny }));
             };
-            resize(e.nativeEvent);
-            const up2 = () => { window.removeEventListener('pointermove', resize); window.removeEventListener('pointerup', up2); };
-            window.addEventListener('pointermove', resize);
+            moveRing(e.nativeEvent);
+            const up2 = () => { window.removeEventListener('pointermove', moveRing); window.removeEventListener('pointerup', up2); };
+            window.addEventListener('pointermove', moveRing);
             window.addEventListener('pointerup', up2);
             return;
           }
@@ -733,7 +733,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const framingControls = (
     <div className="space-y-3">
       <label className="block text-xs">Ring size · {framing.ringSize}
-        <input className="w-full" type="range" min={30} max={92} value={framing.ringSize}
+        <input className="w-full" type="range" min={10} max={60} value={framing.ringSize} aria-label="Ring size"
           onChange={(e) => setFraming((f) => ({ ...f, ringSize: Number(e.target.value) }))} />
       </label>
     </div>
@@ -781,14 +781,21 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
           {file && (
             <>
-              <h4 className="font-bold">Ring size</h4><p className="muted text-[12px]">Drag on the preview to make the ring bigger or smaller. The video stays fixed.</p>
+              <h4 className="font-bold">Put the ring around the head</h4><p className="muted text-[12px]">Drag on the picture to place it. Everything from hair to chin should be inside.</p>
               <div className="cm-frame-grid">
                 <div>{preview}</div>
                 <div className="space-y-3">{framingControls}</div>
               </div>
-              <button className="btn min-h-[56px] w-full text-base" disabled={!!busy} onClick={() => setStep(1)}>
-                Looks right
-              </button>
+              <div className="flex gap-2">
+                <label className="btn2 flex min-h-[56px] flex-1 cursor-pointer items-center justify-center text-base">
+                  Another video
+                  <input type="file" accept="video/*" className="hidden"
+                    onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+                <button className="btn min-h-[56px] flex-1 text-base" disabled={!!busy} onClick={() => setStep(1)}>
+                  Looks right
+                </button>
+              </div>
             </>
           )}
         </section>

@@ -100,7 +100,7 @@ test('style card shudhu CutMaster 5ta: Reel Edit FREE + Gold/Lime/Neon/Studio Pr
   const ui = listUiStyles();
   assert.deepEqual(ui.map((x) => x.name), ['Reel Edit', 'Gold', 'Lime', 'Neon', 'Studio']);
   assert.equal(ui[0].tier, 'free');
-  assert.equal(ui[0].layout.ringSize, 76);
+  assert.equal(ui[0].layout.ringSize, 59);
   for (const x of ui.slice(1)) assert.equal(x.tier, 'premium', x.name);
   // extra style pack delete: purono id ele Reel Edit-e fallback
   for (const id of ['atlas-navy-gold', 'doc', 'promo', 'animation', 'motion-graphics', 'auto-gold']) {
@@ -175,12 +175,12 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
 
 test('ring/box resize: centre fixed, diameter changes, image fixed window', async () => {
   const { ringGeometry, boxGeometry } = await import('../src/cutmaster/sceneDraw.ts');
-  const small = ringGeometry(30), mid = ringGeometry(59), big = ringGeometry(92);
+  const small = ringGeometry(10), mid = ringGeometry(35), big = ringGeometry(60);
   assert.equal(small.cx, mid.cx); assert.equal(mid.cx, big.cx);
   assert.equal(small.cy, mid.cy); assert.equal(mid.cy, big.cy);
   assert.ok(small.d < mid.d && mid.d < big.d);
-  assert.ok(Math.abs(mid.d - 424.8) < 0.1);
-  const b1 = boxGeometry('square-left', 40), b2 = boxGeometry('square-left', 80);
+  assert.ok(Math.abs(ringGeometry(59).d - 552.4) < 1, '59 proportional'); assert.ok(big.ry > big.rx, 'tall oval'); assert.equal(ringGeometry(5).d, ringGeometry(10).d); assert.equal(ringGeometry(99).d, ringGeometry(60).d);
+  const b1 = boxGeometry('square-left', 20), b2 = boxGeometry('square-left', 60);
   assert.equal(b1.x + b1.w / 2, b2.x + b2.w / 2);
   assert.equal(b1.y + b1.h / 2, b2.y + b2.h / 2);
   assert.ok(b2.w > b1.w);
@@ -251,18 +251,18 @@ test('retest mismatch: exact 7 Edit tab, face-safe default, MP4/WebM label', asy
   assert.ok(ui.includes('browserExportKind'), 'browser MP4 support check');
   const { FACE_SAFE_DEFAULT, faceSafeFraming, ringGeometry } =
     await import('../src/cutmaster/sceneDraw.ts');
-  assert.equal(FACE_SAFE_DEFAULT.ringSize, 76);
+  assert.equal(FACE_SAFE_DEFAULT.ringSize, 59);
   assert.ok(FACE_SAFE_DEFAULT.zoom < 1, 'zoom kom');
   assert.equal(FACE_SAFE_DEFAULT.offsetX, 0);
   assert.equal(FACE_SAFE_DEFAULT.offsetY, 0);
   // Boro face, off-centre — ager 0.22/-0.24 offset clip case
   const f = faceSafeFraming({ cx: 0.72, cy: 0.24, w: 0.55, h: 0.42 }, 720, 1280);
-  assert.equal(f.ringSize, 76);
+  assert.equal(f.ringSize, 59);
   assert.ok(f.zoom <= 0.84 && f.zoom >= 0.55, String(f.zoom));
-  assert.ok(Math.abs(f.offsetX) <= 0.18 && Math.abs(f.offsetY) <= 0.18,
-    `offset clamp ${f.offsetX}/${f.offsetY}`);
+  assert.equal(f.offsetX, 0); assert.equal(f.offsetY, 0); // image fixed, ring moves
+  assert.ok(f.ringX > 0.5, 'ring face-er dike move');
   // Face box corner ring-er vitore thake kina geometry diye verify
-  const { d, cx, cy } = ringGeometry(f.ringSize);
+  const { d, cx, cy } = ringGeometry(f.ringSize, f.ringX, f.ringY);
   const dw = 720 * f.zoom, dh = 1280 * f.zoom;
   const faceCx = (720 - dw) / 2 + 0.72 * dw + f.offsetX * 720;
   const faceCy = (1280 - dh) / 2 + 0.24 * dh + f.offsetY * 1280;

@@ -7,7 +7,7 @@
 import type { ResolvedScene, TimedCutWord } from './cutJson';
 import type { StyleConfig, VideoMode } from './styleRegistry';
 
-export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number }
+export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number; ringX?: number; ringY?: number }
 
 /** User-added text / picture / logo overlay (draggable in editor). */
 export interface SceneOverlay {
@@ -44,6 +44,8 @@ export interface DrawState {
   overlays?: SceneOverlay[];
   /** Voice-sync offset seconds applied to subtitle timing. */
   subtitleOffset?: number;
+  /** Step-1 framing guide: still frame + tall yellow oval, image fixed. */
+  framingGuide?: boolean;
 }
 
 export const STAGE_W = 720;
@@ -67,9 +69,13 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 /** Ring/box geometry: centre FIXED on screen, only diameter changes.
  *  Video image itself is drawn at fixed stage position (drawVideoFixed),
  *  so resizing the ring/box never moves or zooms the picture inside. */
-export function ringGeometry(ringSize: number) {
-  const d = (STAGE_W * Math.min(92, Math.max(30, ringSize))) / 100;
-  return { d, cx: STAGE_W / 2, cy: 302 };
+export const RING_MIN = 10, RING_MAX = 60;
+export const clampRingSize = (n: number) => Math.min(RING_MAX, Math.max(RING_MIN, n));
+/** CutMaster ring: slider 10-60 proportional, tall oval (ry > rx).
+ *  Centre movable (ringX/ringY 0..1); resizing keeps centre fixed. */
+export function ringGeometry(ringSize: number, ringX = 0.5, ringY = 302 / STAGE_H) {
+  const d = STAGE_W * 0.78 * (clampRingSize(ringSize) / RING_MAX);
+  return { d, rx: d / 2, ry: (d / 2) * 1.25, cx: ringX * STAGE_W, cy: ringY * STAGE_H };
 }
 export function boxGeometry(mode: VideoMode, ringSize: number) {
   const { d } = ringGeometry(ringSize);
@@ -80,7 +86,7 @@ export function boxGeometry(mode: VideoMode, ringSize: number) {
 
 /** Face-safe default: ring boro (76), zoom kom (0.84), offset 0 —
  *  pura face (forehead/ears shoho) ring-er vitore thake, clip hoy na. */
-export const FACE_SAFE_DEFAULT: Framing = { mode: 'ring', ringSize: 76, zoom: 0.84, offsetX: 0, offsetY: 0 };
+export const FACE_SAFE_DEFAULT: Framing = { mode: 'ring', ringSize: 59, zoom: 0.84, offsetX: 0, offsetY: 0, ringX: 0.5, ringY: 302 / STAGE_H };
 
 /** Face box (normalized cx/cy/w/h) theke framing: face ring-er
  *  centre-e, kintu zoom eto kom jate face box-er corner-o ring-er
@@ -90,7 +96,7 @@ export function faceSafeFraming(
   face: { cx: number; cy: number; w: number; h: number },
   videoW: number, videoH: number, mode: VideoMode = 'ring',
 ): Framing {
-  const ringSize = 76;
+  const ringSize = 59;
   const { d, cx, cy } = ringGeometry(ringSize);
   const vw = videoW || STAGE_W, vh = videoH || STAGE_H;
   const cover = Math.max(STAGE_W / vw, STAGE_H / vh);
@@ -99,11 +105,13 @@ export function faceSafeFraming(
   const fitZoom = (d * 0.9) / Math.max(1, faceDiag);
   const zoom = Math.min(0.84, Math.max(0.55, fitZoom));
   const dw = dw0 * zoom, dh = dh0 * zoom;
-  const clampOff = (n: number) => Math.min(0.18, Math.max(-0.18, n));
+  // Image fixed (offset 0): ring moves to the face, image never pans.
+  const fx = ((STAGE_W - dw) / 2 + face.cx * dw) / STAGE_W;
+  const fy = ((STAGE_H - dh) / 2 + face.cy * dh) / STAGE_H;
   return {
-    mode, ringSize, zoom,
-    offsetX: clampOff((cx - ((STAGE_W - dw) / 2 + face.cx * dw)) / STAGE_W),
-    offsetY: clampOff((cy - ((STAGE_H - dh) / 2 + face.cy * dh)) / STAGE_H),
+    mode, ringSize, zoom, offsetX: 0, offsetY: 0,
+    ringX: Math.min(0.85, Math.max(0.15, fx)),
+    ringY: Math.min(0.75, Math.max(0.12, fy)),
   };
 }
 /** Video at FIXED stage position: cover 720x1280, zoom/offset only.
@@ -148,8 +156,8 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 /** Area where scene graphics live, per framing mode. */
 function sceneArea(mode: VideoMode, ringSize: number) {
   if (mode === 'ring') {
-    const d = (STAGE_W * ringSize) / 100;
-    const top = Math.min(760, 302 + d / 2 + 36); return { x: 48, y: top, w: STAGE_W - 96, h: Math.max(180, STAGE_H - top - 210) };
+    const { ry, cy } = ringGeometry(ringSize);
+    const top = Math.min(760, cy + ry + 36); return { x: 48, y: top, w: STAGE_W - 96, h: Math.max(180, STAGE_H - top - 210) };
   }
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
@@ -172,6 +180,20 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
   const mode = s.scene?.layout || s.framing.mode;
+  // Framing guide (step 1): still frame completely fixed, tall yellow
+  // oval ring over it. Drag moves ring, slider resizes, image no zoom/pan.
+  if (s.framingGuide) {
+    const src: FrameSource | null = s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster
+      : (s.video && s.video.readyState >= 2 ? s.video : null);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    if (src) drawVideoFixed(ctx, src, { ...s.framing, zoom: 1, offsetX: 0, offsetY: 0 });
+    const g = ringGeometry(s.framing.ringSize, s.framing.ringX, s.framing.ringY);
+    ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#FFD400'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.beginPath(); ctx.arc(g.cx, g.cy, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFD400'; ctx.fill();
+    return;
+  }
   const sceneSpan = s.scene ? Math.max(0.3, s.scene.end - s.scene.start) : 1;
   const sceneP = s.scene ? clamp01((s.time - s.scene.start) / sceneSpan) : 0;
   const effFraming = s.scene?.payload?.zoom
@@ -188,15 +210,15 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     } else if (mode === 'ring') {
-      const { d, cx, cy } = ringGeometry(ringSize);
+      const g = ringGeometry(ringSize, s.framing.ringX, s.framing.ringY);
       ctx.save();
-      ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
-      drawVideoFixed(ctx, frameSrc, effFraming);
+      ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx, g.ry, 0, 0, Math.PI * 2); ctx.clip();
+      drawVideoFixed(ctx, frameSrc, { ...effFraming, offsetX: 0, offsetY: 0 });
       ctx.restore();
-      ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 3, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx + 3, g.ry + 3, 0, 0, Math.PI * 2);
       ctx.strokeStyle = accent; ctx.lineWidth = style.variant === 'premium' ? 7 : 5; ctx.stroke();
       if (style.variant === 'premium') {
-        ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 14, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.ellipse(g.cx, g.cy, g.rx + 14, g.ry + 14, 0, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(245,197,66,0.35)'; ctx.lineWidth = 2; ctx.stroke();
       }
     } else if (mode === 'square-left') {
