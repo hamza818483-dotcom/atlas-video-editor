@@ -1,3 +1,6 @@
+import {drawTextLines} from './drawTextMotion';
+import {motionPose,textMotionProgress} from './textMotion';
+import {ClipAudioGraph} from './clipAudioGraph';
 import {needsPixelEffects,processPixelEffects} from './pixelEffects';
 import {normalizeLayerStyle,hasLayerProcessing,processLayerPixels} from './layerStyle';
 import type {Clip,SubtitleStyle} from '../types';
@@ -26,7 +29,7 @@ export interface Composition {view?:CompositionView;clips:Clip[];tracks?:Timelin
  burnStoredOverlay?:boolean}
 export interface HitRegion {clipId:string;kind:'media'|'text'|'overlay';x:number;y:number;width:number;height:number;rotation:number}
 type Element=HTMLMediaElement|HTMLImageElement;
-interface Entry{source:string;el:Element;gain?:GainNode}
+interface Entry{source:string;el:Element;graph?:ClipAudioGraph}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
 
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:number,color:string,width:number,font='Hind Siliguri, Inter, sans-serif'){
@@ -69,7 +72,7 @@ function drawClip(ctx:CanvasRenderingContext2D,el:Element,c:Clip,time:number,x:n
 export class TimelineRenderer {
   private entries=new Map<string,Entry>();
   private audio?:AudioContext;
-  private destination?:MediaStreamAudioDestinationNode;
+  private destination?:AudioNode;
   private disposed=false;
   private regions:HitRegion[]=[];
   private layerCanvas?:HTMLCanvasElement;
@@ -129,8 +132,17 @@ export class TimelineRenderer {
   }
   constructor(private canvas:HTMLCanvasElement){}
   async enableAudio(){
-    this.audio=new AudioContext();this.destination=this.audio.createMediaStreamDestination();
-    await this.audio.resume();return this.destination.stream;
+    this.audio=new AudioContext();const destination=this.audio.createMediaStreamDestination();this.destination=destination;
+    await this.audio.resume();for(const entry of this.entries.values())this.attachAudio(entry);return destination.stream;
+  }
+  async enablePreviewAudio(){
+    if(this.disposed)return;
+    if(!this.audio){this.audio=new AudioContext();this.destination=this.audio.destination}
+    if(this.audio.state!=='running')await this.audio.resume();
+    if(!this.disposed)for(const entry of this.entries.values())this.attachAudio(entry);
+  }
+  private attachAudio(entry:Entry){
+    if(!entry.graph&&isMedia(entry.el)&&this.audio?.state==='running'&&this.destination)entry.graph=new ClipAudioGraph(this.audio,entry.el,this.destination);
   }
   private entry(clip:Clip):Entry|undefined{
     if(!clip.src||this.disposed)return;
@@ -140,17 +152,12 @@ export class TimelineRenderer {
     const kind=kindOf(clip),el=kind==='image'?new Image():document.createElement(kind);
     // Cross-origin media must explicitly permit canvas/audio access.
     el.crossOrigin='anonymous';
-    let gain:GainNode|undefined;
     if(isMedia(el)){
       el.preload='auto';if(el instanceof HTMLVideoElement)el.playsInline=true;
-      if(this.audio&&this.destination){
-        gain=this.audio.createGain();gain.gain.value=0;
-        this.audio.createMediaElementSource(el).connect(gain).connect(this.destination);
-      }
     }
-    el.src=clip.src;const entry={source:clip.src,el,gain};this.entries.set(clip.id,entry);return entry;
+    el.src=clip.src;const entry:Entry={source:clip.src,el};this.attachAudio(entry);this.entries.set(clip.id,entry);return entry;
   }
-  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.gain?.disconnect()}
+  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.graph?.dispose()}
   reconcile(clips:Clip[]){
     const ids=new Set(clips.map(c=>c.id));for(const [id,e] of this.entries)if(!ids.has(id)){this.release(e);this.entries.delete(id)}
     // Load source metadata/data ahead of playback; cap only active decode via pause.
@@ -190,7 +197,7 @@ export class TimelineRenderer {
       const bus=rawBus===undefined?1:Math.max(0,Math.min(1,rawBus/unit));
       const voice=comp.duckMusic&&c.audioRole==='music'&&frame.audible.some(other=>other.id!==c.id&&!other.audioRole);
       const volume=audible.has(c.id)?audioLevel(c,time,bus*(voice?.25:1)):0;
-      if(e.gain&&this.audio)e.gain.gain.setTargetAtTime(volume,this.audio.currentTime,.025);else{el.volume=volume;el.muted=volume===0}
+      if(e.graph)e.graph.update(c,time,volume);else{el.volume=volume;el.muted=volume===0}
       if(!active){el.pause();continue}
       if(el.readyState>=1){
         const target=Math.max(0,Math.min(sourceTime(c,time),Number.isFinite(el.duration)?Math.max(0,el.duration-.001):Infinity));
@@ -290,14 +297,13 @@ export class TimelineRenderer {
       const t=transformAt(c,time),px=(c.textSize??64)*scale,lines=(c.text||'').split(/\r?\n/);
       const baseX=w/2,baseY=y;
       ctx.save();ctx.translate(baseX+t.x*w/100,baseY+t.y*h/100);ctx.rotate(t.rotation*Math.PI/180);ctx.scale(t.scale/100,t.scale/100);ctx.translate(-baseX,-baseY);ctx.globalAlpha=t.opacity/100;
-      ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
-      const width=Math.min(w*.9,Math.max(px,...lines.map(line=>ctx.measureText(line).width)));
-      if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
-      if(c.text)lines.forEach((line,i)=>ctx.fillText(line,w/2,y-(lines.length-1-i)*px*1.15,w*.9));
+      const {width,leading}=drawTextLines(ctx,c,time,w/2,y,px,w*.9,scale,lines);
       if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9);
       ctx.restore();
-      const localY=-(lines.length-1)*px*.575+(c.hero?size*.5:0),a=t.rotation*Math.PI/180;
-      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100-localY*t.scale/100*Math.sin(a),y:baseY+t.y*h/100+localY*t.scale/100*Math.cos(a),width:Math.max(width,c.hero?w*.8:0)*t.scale/100,height:(lines.length*px*1.15+(c.hero?size:0))*t.scale/100,rotation:t.rotation});
+      const pose=motionPose(c.textMotion?.id,textMotionProgress(c,time)),a=t.rotation*Math.PI/180,localY=-(lines.length-1)*leading/2;
+      const dx=c.hero?0:pose.x*px-localY*pose.sy*Math.sin(pose.rotation);
+      const dy=c.hero?localY+size*.5:pose.y*px+localY*pose.sy*Math.cos(pose.rotation);
+      if(t.opacity>0)this.regions.push({clipId:c.id,kind:'text',x:baseX+t.x*w/100+(dx*Math.cos(a)-dy*Math.sin(a))*t.scale/100,y:baseY+t.y*h/100+(dx*Math.sin(a)+dy*Math.cos(a))*t.scale/100,width:Math.max(width*pose.sx,c.hero?w*.8:0)*t.scale/100,height:(lines.length*leading*pose.sy+(c.hero?size:0))*t.scale/100,rotation:t.rotation+pose.rotation*180/Math.PI});
     });
     // Burn layer, topmost: graphic/card/icon/stock overlays, then logo,
     // then progress bar. Same render() serves Preview and ExportPanel
