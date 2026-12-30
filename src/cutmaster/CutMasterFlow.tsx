@@ -25,7 +25,7 @@ import {
   getStyle, listUiStyles,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
-import { STAGE_H, STAGE_W, drawSceneFrame, type Framing, type SceneOverlay } from './sceneDraw';
+import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
 const PROVIDERS = [
@@ -36,6 +36,14 @@ const PROVIDERS = [
 ] as const;
 const TABS = ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses'] as const;
 type Tab = (typeof TABS)[number];
+/** Browser MP4 (avc1) record korte pare kina — na parle label-e WebM.
+ *  MP4 bole WebM deya misleading, tai label dynamic. */
+const MP4_MIMES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2'];
+export function browserExportKind(): 'MP4' | 'WebM' {
+  try {
+    return typeof MediaRecorder !== 'undefined' && MP4_MIMES.some((m) => MediaRecorder.isTypeSupported(m)) ? 'MP4' : 'WebM';
+  } catch { return 'WebM'; }
+}
 // Colour tab 10 swatch: blue/purple/rose/orange/yellow/green/sky/near-black/lime/pink
 const ACCENTS = ['#1F5BFF', '#7C3AED', '#E11D48', '#F97316', '#FACC15', '#16A34A', '#0EA5E9', '#111827', '#C6F01C', '#EC4899'];
 const FONTS: [string, string][] = [
@@ -67,7 +75,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [styleId, setStyleId] = useState('reel-edit');
   const style = getStyle(styleId);
   const [accent, setAccent] = useState(style.colors.accent);
-  const [framing, setFraming] = useState<Framing>({ mode: 'ring', ringSize: 59, zoom: 1, offsetX: 0, offsetY: 0 });
+  const [framing, setFraming] = useState<Framing>(FACE_SAFE_DEFAULT);
   const [playing, setPlaying] = useState(false);
   const [poster, setPoster] = useState<HTMLImageElement | null>(null);
   const [time, setTime] = useState(0);
@@ -104,7 +112,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   // render
   const [rendering, setRendering] = useState(false);
   const [renderPct, setRenderPct] = useState(0);
-  const [download, setDownload] = useState<{ url: string; name: string; size: number } | null>(null);
+  const [download, setDownload] = useState<{ url: string; name: string; size: number; kind: 'MP4' | 'WebM' } | null>(null);
   const [overlays, setOverlays] = useState<SceneOverlay[]>([]);
   const [overlayText, setOverlayText] = useState('');
   const [overlayScope, setOverlayScope] = useState<'scene' | 'whole'>('scene');
@@ -112,6 +120,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [musicMode, setMusicMode] = useState<'none' | 'soft' | 'own'>('none');
   const [cleanedVoice, setCleanedVoice] = useState(false);
   const [exportRes, setExportRes] = useState<'1080' | '720'>('1080'); // ATLAS default Full HD
+  const exportKind = browserExportKind();
   const [renderPaused, setRenderPaused] = useState(false);
   const [renderEta, setRenderEta] = useState(0);
   const [renderDone, setRenderDone] = useState<{ sec: number; size: number; res: string } | null>(null);
@@ -192,7 +201,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const key = `${f.name}:${f.size}:${f.lastModified}`;
     if (key === fileKeyRef.current) { setNote('এই ভিডিওটাই আছে — duplicate copy বানানো হয়নি'); return; }
     fileKeyRef.current = key;
-    setFile(f); setScenes([]); setWords([]); setDownload(null); setKeepWhole(false);
+    setFile(f); setScenes([]); setWords([]); setDownload(null); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
     setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
     if (!fromHome) props.onVideo(f);
@@ -233,14 +242,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         img.onload = () => { if (!dead) setPoster(img); };
         img.src = c.toDataURL('image/jpeg', 0.82);
         // Face centre: FaceDetector thakle tai, na hole skin-tone centroid (upper 2/3).
-        let fx = 0.5, fy = 0.38, found = false;
+        let fx = 0.5, fy = 0.38, fw = 0.46, fh = 0.36, found = false;
         const FD = (window as any).FaceDetector;
         if (FD) {
           try {
             const faces = await new FD({ fastMode: true }).detect(c);
             if (faces?.[0]?.boundingBox) {
               const b = faces[0].boundingBox;
-              fx = (b.x + b.width / 2) / c.width; fy = (b.y + b.height / 2) / c.height; found = true;
+              fx = (b.x + b.width / 2) / c.width; fy = (b.y + b.height / 2) / c.height; fw = b.width / c.width; fh = b.height / c.height; found = true;
             }
           } catch { /* heuristic below */ }
         }
@@ -251,26 +260,19 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           if (sctx) {
             sctx.drawImage(v, 0, 0, sw, sh);
             const data = sctx.getImageData(0, 0, sw, sh).data;
-            let sx = 0, sy = 0, n = 0;
+            let sx = 0, sy = 0, n = 0, minX = sw, maxX = 0, minY = sh, maxY = 0;
             for (let y = 0; y < sh * 0.72; y++) for (let x = 0; x < sw; x++) {
               const i = (y * sw + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
               if (r > 95 && g > 40 && b > 20 && r > g && r > b && r - Math.min(g, b) > 15 && Math.abs(r - g) > 15) {
-                sx += x; sy += y; n++;
+                sx += x; sy += y; n++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
               }
             }
-            if (n > sw * sh * 0.004) { fx = sx / n / sw; fy = sy / n / sh; found = true; }
+            if (n > sw * sh * 0.004) { fx = sx / n / sw; fy = sy / n / sh; fw = Math.min(0.8, Math.max(0.3, (maxX - minX) / sw)); fh = Math.min(0.6, Math.max(0.28, (maxY - minY) / sh)); found = true; }
           }
         }
         if (found && !dead) {
-          const vw = c.width, vh = c.height;
-          const scale = Math.max(720 / vw, 1280 / vh);
-          const dw = vw * scale, dh = vh * scale;
-          const clampOff = (n: number) => Math.min(0.4, Math.max(-0.4, n));
-          setFraming((f) => ({
-            ...f,
-            offsetX: clampOff((360 - ((720 - dw) / 2 + fx * dw)) / 720),
-            offsetY: clampOff((302 - ((1280 - dh) / 2 + fy * dh)) / 1280),
-          }));
+          // Face-safe: ring boro, zoom kom, offset clamp — forehead/ears clip na.
+          setFraming((f) => faceSafeFraming({ cx: fx, cy: fy, w: fw, h: fh }, c.width, c.height, f.mode));
         }
       } catch { /* poster optional */ }
     };
@@ -565,7 +567,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       const blob = new Blob(chunks, { type: mime.split(';')[0] });
       const name = (file.name.replace(/\.[^.]+$/, '') || 'atlas-reel') + '-atlas.' + (isMp4 ? 'mp4' : 'webm');
       const dlUrl = URL.createObjectURL(blob);
-      setDownload({ url: dlUrl, name, size: blob.size });
+      setDownload({ url: dlUrl, name, size: blob.size, kind: isMp4 ? 'MP4' : 'WebM' });
       const a = document.createElement('a');
       a.href = dlUrl; a.download = name; a.click();
       const renderSec = Math.round((Date.now() - renderStartRef.current) / 1000);
@@ -741,7 +743,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           onChange={(e) => setFraming((f) => ({ ...f, ringSize: Number(e.target.value) }))} />
       </label>
       <label className="block text-xs">Zoom · {framing.zoom.toFixed(2)}x
-        <input className="w-full" type="range" min={1} max={2.2} step={0.02} value={framing.zoom}
+        <input className="w-full" type="range" min={0.55} max={2.2} step={0.02} value={framing.zoom}
           onChange={(e) => setFraming((f) => ({ ...f, zoom: Number(e.target.value) }))} />
       </label>
       <div className="grid grid-cols-2 gap-2">
@@ -902,7 +904,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             </div>
           ) : (
             <button className="btn min-h-[56px] w-full text-base" disabled={!file} onClick={() => void makeMp4()}>
-              Make MP4
+              Make {exportKind}
             </button>
           )}
           {renderDone && (
@@ -910,7 +912,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <p>Done: {renderDone.sec}s-এ render · {(renderDone.size / 1048576).toFixed(1)} MB · {renderDone.res}</p>
               {download && (
                 <a className="btn flex min-h-[48px] items-center justify-center" href={download.url} download={download.name}>
-                  Download MP4
+                  Download {download.kind}
                 </a>
               )}
               {exportRes === '720' && (
@@ -937,7 +939,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </button>
               )}
               <button className="btn min-h-[48px] px-5 text-base" disabled={!file} onClick={() => setStep(3)}>
-                Make MP4
+                Make {exportKind}
               </button>
             </div>
             {silence && (

@@ -100,7 +100,7 @@ test('style card shudhu CutMaster 5ta: Reel Edit FREE + Gold/Lime/Neon/Studio Pr
   const ui = listUiStyles();
   assert.deepEqual(ui.map((x) => x.name), ['Reel Edit', 'Gold', 'Lime', 'Neon', 'Studio']);
   assert.equal(ui[0].tier, 'free');
-  assert.equal(ui[0].layout.ringSize, 59);
+  assert.equal(ui[0].layout.ringSize, 76);
   for (const x of ui.slice(1)) assert.equal(x.tier, 'premium', x.name);
   // extra style pack delete: purono id ele Reel Edit-e fallback
   for (const id of ['atlas-navy-gold', 'doc', 'promo', 'animation', 'motion-graphics', 'auto-gold']) {
@@ -152,7 +152,7 @@ test('premium styles are config, no paywall; remove[] ranges', () => {
 test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-paste nai', async () => {
   const { readFileSync } = await import('node:fs');
   const ui = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
-  const order = ['Looks right', 'Download audio', 'Copy prompt', "The AI's answer", 'Open in editor', 'Make MP4'];
+  const order = ['Looks right', 'Download audio', 'Copy prompt', "The AI's answer", 'Open in editor', 'Make {exportKind}'];
   let at = -1;
   for (const label of order) {
     const i = ui.indexOf(label, at + 1);
@@ -234,4 +234,38 @@ test('mismatch fixes: parts 2.33s, Message naming, CutMaster JSON schema', async
   assert.ok(app.includes('max-w-[1240px]'), 'desktop wide');
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.ok(css.includes('cm-edit-grid') && !css.includes('overflow-x: auto'), 'tab overflow na');
+});
+
+
+test('retest mismatch: exact 7 Edit tab, face-safe default, MP4/WebM label', async () => {
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  const tabs = ui.match(/const TABS = \[([^\]]+)\]/)[1]
+    .split(',').map((x) => x.trim().replace(/'/g, ''));
+  assert.deepEqual(tabs, ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses']);
+  for (const extra of ['Scenes', 'Cuts', 'Background', 'Effects']) {
+    assert.ok(!tabs.includes(extra), 'extra tab delete: ' + extra);
+  }
+  assert.ok(ui.includes('Download {download.kind}'), 'download label dynamic');
+  assert.ok(!ui.includes('Download MP4'), 'misleading static MP4 label nai');
+  assert.ok(ui.includes('browserExportKind'), 'browser MP4 support check');
+  const { FACE_SAFE_DEFAULT, faceSafeFraming, ringGeometry } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  assert.equal(FACE_SAFE_DEFAULT.ringSize, 76);
+  assert.ok(FACE_SAFE_DEFAULT.zoom < 1, 'zoom kom');
+  assert.equal(FACE_SAFE_DEFAULT.offsetX, 0);
+  assert.equal(FACE_SAFE_DEFAULT.offsetY, 0);
+  // Boro face, off-centre — ager 0.22/-0.24 offset clip case
+  const f = faceSafeFraming({ cx: 0.72, cy: 0.24, w: 0.55, h: 0.42 }, 720, 1280);
+  assert.equal(f.ringSize, 76);
+  assert.ok(f.zoom <= 0.84 && f.zoom >= 0.55, String(f.zoom));
+  assert.ok(Math.abs(f.offsetX) <= 0.18 && Math.abs(f.offsetY) <= 0.18,
+    `offset clamp ${f.offsetX}/${f.offsetY}`);
+  // Face box corner ring-er vitore thake kina geometry diye verify
+  const { d, cx, cy } = ringGeometry(f.ringSize);
+  const dw = 720 * f.zoom, dh = 1280 * f.zoom;
+  const faceCx = (720 - dw) / 2 + 0.72 * dw + f.offsetX * 720;
+  const faceCy = (1280 - dh) / 2 + 0.24 * dh + f.offsetY * 1280;
+  const corner = Math.hypot(faceCx - cx + (0.55 * dw) / 2, faceCy - cy + (0.42 * dh) / 2);
+  assert.ok(corner <= d / 2, `face corner ${corner} <= ring radius ${d / 2}`);
 });

@@ -77,6 +77,35 @@ export function boxGeometry(mode: VideoMode, ringSize: number) {
   const w = d * 0.9, h = w * (800 / 380);
   return { x: STAGE_W / 2 - w / 2, y: 456 - h / 2, w, h };
 }
+
+/** Face-safe default: ring boro (76), zoom kom (0.84), offset 0 —
+ *  pura face (forehead/ears shoho) ring-er vitore thake, clip hoy na. */
+export const FACE_SAFE_DEFAULT: Framing = { mode: 'ring', ringSize: 76, zoom: 0.84, offsetX: 0, offsetY: 0 };
+
+/** Face box (normalized cx/cy/w/h) theke framing: face ring-er
+ *  centre-e, kintu zoom eto kom jate face box-er corner-o ring-er
+ *  vitore thake (margin shoho). Offset clamp ±0.18 — ager
+ *  0.22/-0.24 type extreme offset-e forehead/ears kete jeto. */
+export function faceSafeFraming(
+  face: { cx: number; cy: number; w: number; h: number },
+  videoW: number, videoH: number, mode: VideoMode = 'ring',
+): Framing {
+  const ringSize = 76;
+  const { d, cx, cy } = ringGeometry(ringSize);
+  const vw = videoW || STAGE_W, vh = videoH || STAGE_H;
+  const cover = Math.max(STAGE_W / vw, STAGE_H / vh);
+  const dw0 = vw * cover, dh0 = vh * cover;
+  const faceDiag = Math.hypot(Math.max(0.05, face.w) * dw0, Math.max(0.05, face.h) * dh0);
+  const fitZoom = (d * 0.9) / Math.max(1, faceDiag);
+  const zoom = Math.min(0.84, Math.max(0.55, fitZoom));
+  const dw = dw0 * zoom, dh = dh0 * zoom;
+  const clampOff = (n: number) => Math.min(0.18, Math.max(-0.18, n));
+  return {
+    mode, ringSize, zoom,
+    offsetX: clampOff((cx - ((STAGE_W - dw) / 2 + face.cx * dw)) / STAGE_W),
+    offsetY: clampOff((cy - ((STAGE_H - dh) / 2 + face.cy * dh)) / STAGE_H),
+  };
+}
 /** Video at FIXED stage position: cover 720x1280, zoom/offset only.
  *  Ring/box is just a window over it — resize reveals more/less,
  *  picture does not jump, move or scale. */
