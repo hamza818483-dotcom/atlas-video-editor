@@ -54,6 +54,24 @@ with TemporaryDirectory() as tmp:
   assert len(last)==3 and last[2]>last[0]+70,last
   peak=subprocess.check_output(['ffmpeg','-v','error','-i',str(out),'-map','0:a','-f','s16le','-ac','1','-']).strip()
   assert any(peak), 'No audio signal exported'
+  # Hide the video track, keep audio audible, then verify the shared export renderer.
+  page.evaluate('ATLAS_EDITOR.seek(1)')
+  page.get_by_role('button',name='Hide Video',exact=True).click()
+  page.wait_for_function(f'() => {{const p=({pixel})();return p[0]<25&&p[2]<25}}')
+  page.get_by_role('button',name='Solo Audio',exact=True).click()
+  page.wait_for_function('ATLAS_EDITOR.getTimeline().tracks.find(t=>t.kind==="audio").solo===true')
+  with page.expect_download(timeout=30000) as hidden_dl:
+   page.get_by_role('button',name='Export video').click()
+  hidden=tmp/'hidden.webm';hidden_dl.value.save_as(hidden)
+  rgb=subprocess.check_output(['ffmpeg','-v','error','-ss','0.4','-i',str(hidden),'-frames:v','1','-vf','scale=1:1','-f','rawvideo','-pix_fmt','rgb24','-'])
+  assert len(rgb)==3 and max(rgb)<30,rgb
+  signal=subprocess.check_output(['ffmpeg','-v','error','-i',str(hidden),'-map','0:a','-f','s16le','-ac','1','-'])
+  assert any(signal),'Solo audio missing from export'
+  page.get_by_role('button',name='Undo',exact=True).click()
+  page.get_by_role('button',name='Undo',exact=True).click()
+  page.evaluate('ATLAS_EDITOR.seek(.4)')
+  page.wait_for_function(f'() => {{const p=({pixel})();return p[0]>180&&p[2]<80}}')
+  print('PASS track hide/solo export parity, undo and audible audio')
   assert not errors,errors
   print('PASS source-accurate split, real preview, persisted media, audio/video WebM export, decoded red/blue output',flush=True)
   # Mobile image/video preview uses the same renderer.

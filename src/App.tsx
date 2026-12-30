@@ -76,7 +76,7 @@ export default function App(){
  const realMode=clips.length===0||clips.some(c=>c.src||c.mediaKey||c.mediaId||c.text||c.hero)||!clips.some(c=>c.id==='c1'&&c.title==='Speaker main');
  const duration=realMode?Math.max(.1,timelineEnd(clips)):Math.max(demoDuration,timelineEnd(clips));
  const resolvedClips=useMemo(()=>clips.map(c=>c.mediaKey||c.mediaId?{...c,src:assets.find(a=>a.id===(c.mediaKey||c.mediaId))?.url||(c.src&&ownedUrls.current.has(c.src)?c.src:undefined)}:c),[clips,assets]);
- const composition:Composition=useMemo(()=>({clips:resolvedClips,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[resolvedClips,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
+ const composition:Composition=useMemo(()=>({clips:resolvedClips,tracks:timeline.tracks,subtitle,layout:layoutForPreview(layout),duration,cues,cueSource,view:compositionView,musicVolume,sfxVolume,duckMusic}),[resolvedClips,timeline.tracks,subtitle,layout,duration,cues,cueSource,compositionView,musicVolume,sfxVolume,duckMusic]);
  useEffect(()=>{setTime(t=>Math.min(t,duration))},[duration]);
  // Media URLs are owned by the app rather than a transient panel. Undo and tab navigation stay valid.
  useEffect(()=>{const needed=clips.map(c=>c.mediaKey||c.mediaId).filter((id):id is string=>!!id);
@@ -283,7 +283,7 @@ export default function App(){
    <section aria-label="Timeline workspace" className="editor-timeline min-h-0 min-w-0">
      <Timeline clips={resolvedClips} setClips={setClips} time={time} setTime={setTime} duration={duration} selectedId={activeSelectedId} onSelect={setSelectedId} onSplit={splitAtPlayhead} canSplit={canSplit} onDelete={deleteSelected} onRippleDelete={ripple} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} timeline={timeline} onCommand={timelineCommand}/></section>
    <aside className="editor-inspector min-h-0 min-w-0">
-    <Inspector selected={selected} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!(selected?.mediaKey||selected?.mediaId)&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const copy={...selected,id:newClipId(),startFrame:undefined,start:selected.start+selected.duration};setClips(c=>[...c,copy]);setSelectedId(copy.id)}}}/>
+    <Inspector selected={selected} time={time} onSeek={t=>{setPlaying(false);setTime(t)}} missingMedia={!!(selected?.mediaKey||selected?.mediaId)&&!resolvedClips.find(c=>c.id===selected.id)?.src} onRelink={relinkSelected} onUpdate={updateSelected} onDelete={deleteSelected} onDuplicate={()=>{if(selected){const copy={...selected,id:newClipId(),groupId:undefined,startFrame:undefined,start:selected.start+selected.duration};setClips(c=>[...c,copy]);setSelectedId(copy.id)}}}/>
     <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-3 text-[11px] font-medium muted"><span>{preset} · {layout}</span><span>{appliedSkills.length} skills</span></div>
    </aside>
   </div>

@@ -1,4 +1,5 @@
 import type { Clip } from '../types';
+import type { TimelineTrack } from '../timeline/schema.ts';
 
 export const rateOf=(clip:Clip)=>Math.max(.25,Math.min(4,clip.rate??1));
 export const offsetOf=(clip:Clip)=>Math.max(0,clip.sourceOffset??0);
@@ -11,12 +12,23 @@ export function maxDuration(clip:Clip) {
   return clip.sourceDuration!==undefined&&kindOf(clip)!=='image'
     ? Math.max(0,(clip.sourceDuration-offsetOf(clip))/rateOf(clip)) : Infinity;
 }
-export function frameAt(clips:Clip[],time:number) {
-  const active=clips.filter(c=>activeAt(c,time));
+// Track state is evaluated once per composition frame and shared by preview/export.
+export function trackChannels(clip:Clip,tracks?:readonly TimelineTrack[]){
+  const track=tracks?.find(t=>t.id===clip.trackId);
+  const solo=!!tracks?.some(t=>t.solo);
+  const allowed=!solo||!!track?.solo;
+  const kind=kindOf(clip);
+  return {visual:allowed&&!track?.hidden&&kind!=='audio',audio:allowed&&!track?.muted&&!clip.muted&&kind!=='image'&&clip.track!=='text'&&(clip.volume??1)>0};
+}
+export function compositionHasSource(clip:Clip,tracks?:readonly TimelineTrack[]){
+  const channels=trackChannels(clip,tracks);return channels.visual||channels.audio;
+}
+export function frameAt(clips:Clip[],time:number,tracks?:readonly TimelineTrack[]) {
+  const active=clips.filter(c=>activeAt(c,time)).map(c=>({c,channels:trackChannels(c,tracks)}));
   return {
-    visual: active.filter(c=>!!c.src&&kindOf(c)!=='audio'),
-    audible: active.filter(c=>!!c.src&&kindOf(c)!=='image'&&!c.muted&&(c.volume??1)>0),
-    text: active.filter(c=>c.track==='text'&&(c.text||c.hero)),
+    visual: active.filter(({c,channels})=>!!c.src&&channels.visual).map(({c})=>c),
+    audible: active.filter(({c,channels})=>!!c.src&&channels.audio).map(({c})=>c),
+    text: active.filter(({c,channels})=>channels.visual&&c.track==='text'&&(c.text||c.hero)).map(({c})=>c),
   };
 }
 export function rippleDelete(clips:Clip[],id:string) {

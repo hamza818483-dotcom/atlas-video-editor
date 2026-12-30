@@ -1,6 +1,7 @@
 import type {Clip,SubtitleStyle} from '../types';
 import type {CaptionCue} from '../auto/captions';
-import {frameAt,kindOf,sourceTime,rateOf,activeAt} from './composition';
+import type {TimelineTrack} from '../timeline/schema';
+import {frameAt,kindOf,sourceTime,rateOf,activeAt,compositionHasSource,trackChannels} from './composition';
 import {transformAt,audioLevel} from './clipVisuals';
 export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
 export function readCompositionView():CompositionView{
@@ -8,7 +9,7 @@ export function readCompositionView():CompositionView{
  try{const f=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}'),p=JSON.parse(localStorage.getItem('atlas-text-pos')||'null');
  return {...fallback,zoom:Number.isFinite(f.zoom)?Math.max(.5,Math.min(2.5,f.zoom)):1,pan:f.pan&&Number.isFinite(f.pan.x)&&Number.isFinite(f.pan.y)?f.pan:fallback.pan,captionPosition:p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:fallback.captionPosition,captionFont:localStorage.getItem('atlas-text-font')||fallback.captionFont}}catch{return fallback}
 }
-export interface Composition {view?:CompositionView;clips:Clip[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
+export interface Composition {view?:CompositionView;clips:Clip[];tracks?:TimelineTrack[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number;musicVolume?:number;sfxVolume?:number;duckMusic?:boolean}
 type Element=HTMLMediaElement|HTMLImageElement;
 interface Entry{source:string;el:Element;gain?:GainNode}
 const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
@@ -76,7 +77,7 @@ export class TimelineRenderer {
     clips.forEach(c=>this.entry(c));
   }
   async prepare(comp:Composition,signal:AbortSignal){
-    this.reconcile(comp.clips);
+    this.reconcile(comp.clips.filter(c=>compositionHasSource(c,comp.tracks)));
     const wait=(el:Element,ready:()=>boolean)=>new Promise<void>((resolve,reject)=>{
       const done=(error?:Error)=>{clearInterval(timer);clearTimeout(timeout);signal.removeEventListener('abort',abort);error?reject(error):resolve()};
       const abort=()=>done(new Error('Cancelled'));
@@ -84,20 +85,20 @@ export class TimelineRenderer {
       const timeout=setTimeout(()=>done(new Error('Media load or seek timed out')),12000);
       signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();else if(ready())done();
     });
-    await Promise.all(comp.clips.filter(c=>c.src).map(async c=>{
+    await Promise.all(comp.clips.filter(c=>c.src&&compositionHasSource(c,comp.tracks)).map(async c=>{
       const e=this.entry(c)!;await wait(e.el,()=>isMedia(e.el)?e.el.readyState>=2:e.el.complete&&!!e.el.naturalWidth);
       if(isMedia(e.el)){const el=e.el;if(sourceTime(c,c.start+c.duration)>el.duration+.05)throw new Error('Clip exceeds source duration: '+c.title);el.currentTime=Math.min(Math.max(0,el.duration-.001),sourceTime(c,c.start));await wait(el,()=>!el.seeking&&el.readyState>=2)}
     }));
   }
   render(comp:Composition,time:number,playing:boolean){
     const ctx=this.canvas.getContext('2d');if(!ctx||this.disposed)return;
-    const frame=frameAt(comp.clips,time);
+    const frame=frameAt(comp.clips,time,comp.tracks);
     const audible=new Set(frame.audible.map(c=>c.id));
     const wanted=new Set([...frame.visual,...frame.audible].map(c=>c.id));
     // A single project clock drives every media element. Seek only to correct
     // material drift while playing; while paused seek to the exact source position.
     for(const c of comp.clips){
-      const e=this.entry(c);if(!e||!isMedia(e.el))continue;
+      const e=this.entries.get(c.id)??(compositionHasSource(c,comp.tracks)?this.entry(c):undefined);if(!e||!isMedia(e.el))continue;
       const el=e.el,active=wanted.has(c.id);
       const rawBus=c.audioRole==='music'?comp.musicVolume:c.audioRole==='sfx'?comp.sfxVolume:undefined;
       const unit=(comp.musicVolume??20)>1||(comp.sfxVolume??60)>1?100:1;
@@ -127,7 +128,7 @@ export class TimelineRenderer {
     if(comp.layout==='closing-lower-third'&&frame.visual.length){ctx.fillStyle='#fff';ctx.fillRect(0,h*.66,w,h*.1);text(ctx,s.hero||'ATLAS',w/2,h*.71,w*.045,'#222',w*.9)}
 
     const primary=frame.visual[frame.visual.length-1];
-    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&(c.mediaKey===comp.cueSource||c.src===comp.cueSource)):undefined;
+    const source=comp.cueSource?comp.clips.find(c=>activeAt(c,time)&&trackChannels(c,comp.tracks).visual&&(c.mediaKey===comp.cueSource||c.mediaId===comp.cueSource||c.src===comp.cueSource)):undefined;
     const cueTime=comp.cueSource?(source?sourceTime(source,time):-1):time;
     const cue=comp.cues?.find(c=>cueTime>=c.start&&cueTime<c.end);
     // Source-timed auto captions follow a moved/trimmed/split source.
@@ -160,7 +161,7 @@ export class TimelineRenderer {
     });
   }
   issue(comp:Composition,time:number){
-    for(const c of comp.clips){if(!c.src&&(c.mediaKey||c.mediaId))return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
+    for(const c of comp.clips){if(!compositionHasSource(c,comp.tracks))continue;if(!c.src&&(c.mediaKey||c.mediaId))return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
       const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.error:el.complete&&!el.naturalWidth))return `Cannot decode ${c.title}`;
     }return '';
   }

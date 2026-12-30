@@ -3,13 +3,15 @@ import { secondsToFrame, frameToSeconds, normalizeTimelineClip, type TimelineCli
 
 export type TimelineCommand =
   | { type: 'addTrack'; track: TimelineTrack }
-  | { type: 'updateTrack'; trackId: string; patch: Partial<Pick<TimelineTrack, 'name' | 'locked' | 'muted' | 'hidden'>> }
+  | { type: 'updateTrack'; trackId: string; patch: Partial<Pick<TimelineTrack, 'name' | 'locked' | 'muted' | 'hidden' | 'solo'>> }
   | { type: 'removeTrack'; trackId: string }
   | { type: 'addClip'; clip: Partial<Clip> & Pick<Clip, 'id' | 'track' | 'title'>; atFrame?: number }
   | { type: 'moveClip'; clipId: string; toFrame: number; trackId?: string; snap?: boolean }
   | { type: 'trimClip'; clipId: string; edge: 'start' | 'end'; toFrame: number; snap?: boolean }
   | { type: 'splitClip'; clipId: string; atFrame: number; newClipId: string }
   | { type: 'deleteClip'; clipId: string }
+  | { type: 'groupClips'; clipIds: string[]; groupId: string }
+  | { type: 'ungroupClips'; clipId: string }
   | { type: 'rippleDelete'; clipId: string; scope?: 'track' | 'all' }
   | { type: 'addMarker'; marker: TimelineMarker }
   | { type: 'deleteMarker'; markerId: string }
@@ -24,6 +26,7 @@ const end = (c: TimelineClip) => c.startFrame + c.durationFrames;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const trackFor = (s: TimelineState, id: string) => s.tracks.find(t => t.id === id);
 const unlocked = (s: TimelineState, c: TimelineClip) => trackFor(s, c.trackId)?.locked === false;
+const groupMembers = (s:TimelineState,c:TimelineClip) => c.groupId ? s.clips.filter(x=>x.groupId===c.groupId) : [c];
 const withClip = (c: TimelineClip, patch: Partial<TimelineClip>, fps: number): TimelineClip => {
   const n = { ...c, ...patch };
   return { ...n, start: frameToSeconds(n.startFrame, fps), duration: frameToSeconds(n.durationFrames, fps), sourceOffset: frameToSeconds(n.sourceInFrame, fps), sourceDuration: frameToSeconds(n.sourceDurationFrames, fps) };
@@ -32,7 +35,8 @@ const withClip = (c: TimelineClip, patch: Partial<TimelineClip>, fps: number): T
 export function snapFrame(state: TimelineState, target: number, excludeClipId?: string, thresholdFrames = Math.max(1, Math.round(state.fps * 0.15))): number {
   const t = frame(target);
   const points = [0, state.playheadFrame, ...state.markers.map(m => m.frame)];
-  for (const c of state.clips) if (c.id !== excludeClipId) points.push(c.startFrame, end(c));
+  const excludedGroup=state.clips.find(c=>c.id===excludeClipId)?.groupId;
+  for (const c of state.clips) if (c.id !== excludeClipId && (!excludedGroup||c.groupId!==excludedGroup)) points.push(c.startFrame, end(c));
   let best = t, distance = thresholdFrames + 1;
   for (const p of points) {
     const d = Math.abs(p - t);
@@ -98,9 +102,13 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
       const c = state.clips.find(x => x.id === command.clipId);
       const target = command.trackId ? trackFor(state, command.trackId) : c && trackFor(state, c.trackId);
       if (!c || !target || !unlocked(state, c) || target.locked || target.kind !== c.track) return state;
-      const startFrame = command.snap === false ? frame(command.toFrame) : snapFrame(state, command.toFrame, c.id);
-      if (startFrame === c.startFrame && target.id === c.trackId) return state;
-      return { ...state, clips: state.clips.map(x => x.id === c.id ? withClip(c, { startFrame, trackId: target.id }, state.fps) : x) };
+      const members=groupMembers(state,c);
+      if(members.some(x=>!unlocked(state,x))||(members.length>1&&target.id!==c.trackId))return state;
+      const desired = command.snap === false ? frame(command.toFrame) : snapFrame(state, command.toFrame, c.id);
+      const delta=Math.max(-Math.min(...members.map(x=>x.startFrame)),desired-c.startFrame);
+      if (delta === 0 && target.id === c.trackId) return state;
+      const ids=new Set(members.map(x=>x.id));
+      return { ...state, clips: state.clips.map(x => ids.has(x.id) ? withClip(x, { startFrame:x.startFrame+delta, trackId:x.id===c.id?target.id:x.trackId }, state.fps) : x) };
     }
     case 'trimClip': {
       const c = state.clips.find(x => x.id === command.clipId);
@@ -131,13 +139,33 @@ export function applyTimelineCommand(state: TimelineState, command: TimelineComm
     }
     case 'deleteClip': {
       const c = state.clips.find(x => x.id === command.clipId);
-      return !c || !unlocked(state, c) ? state : { ...state, clips: state.clips.filter(x => x.id !== c.id) };
+      if(!c)return state;
+      const members=groupMembers(state,c);
+      if(members.some(x=>!unlocked(state,x)))return state;
+      const ids=new Set(members.map(x=>x.id));
+      return {...state,clips:state.clips.filter(x=>!ids.has(x.id))};
+    }
+    case 'groupClips': {
+      if(!command.groupId.trim()||state.clips.some(c=>c.groupId===command.groupId))return state;
+      const requested=[...new Set(command.clipIds)];
+      const clips=requested.map(id=>state.clips.find(c=>c.id===id));
+      if(clips.some(c=>!c))return state;
+      const ids=new Set(clips.flatMap(c=>c?groupMembers(state,c).map(x=>x.id):[]));
+      if(ids.size<2||state.clips.some(c=>ids.has(c.id)&&!unlocked(state,c)))return state;
+      return {...state,clips:state.clips.map(c=>ids.has(c.id)?{...c,groupId:command.groupId}:c)};
+    }
+    case 'ungroupClips': {
+      const c=state.clips.find(x=>x.id===command.clipId);
+      if(!c?.groupId)return state;
+      const members=groupMembers(state,c);
+      if(members.some(x=>!unlocked(state,x)))return state;
+      return {...state,clips:state.clips.map(x=>x.groupId===c.groupId?{...x,groupId:undefined}:x)};
     }
     case 'rippleDelete': {
       const c = state.clips.find(x => x.id === command.clipId);
-      if (!c || !unlocked(state, c)) return state;
+      if (!c || c.groupId || !unlocked(state, c)) return state;
       const affected = state.clips.filter(x => x.id !== c.id && x.startFrame >= end(c) && (command.scope === 'all' || x.trackId === c.trackId));
-      if (affected.some(x => !unlocked(state, x))) return state;
+      if (affected.some(x => !unlocked(state, x)||!!x.groupId)) return state;
       const ids = new Set(affected.map(x => x.id));
       return {
         ...state,

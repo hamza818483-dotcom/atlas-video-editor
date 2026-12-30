@@ -11,6 +11,7 @@ export interface TimelineTrack {
   locked: boolean;
   muted: boolean;
   hidden: boolean;
+  solo?: boolean;
 }
 
 export interface TimelineMarker {
@@ -81,7 +82,7 @@ function normalizeTrack(raw: unknown, index: number): TimelineTrack | null {
     id: string(raw.id, 'track-' + kind + '-' + (index + 1)),
     kind,
     name: string(raw.name, kind.charAt(0).toUpperCase() + kind.slice(1)),
-    locked: raw.locked === true, muted: raw.muted === true, hidden: raw.hidden === true,
+    locked: raw.locked === true, muted: raw.muted === true, hidden: raw.hidden === true, solo: raw.solo === true,
   };
 }
 

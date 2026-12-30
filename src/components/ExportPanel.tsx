@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {TimelineRenderer,type Composition} from '../lib/timelineRenderer';
-import {timelineEnd,kindOf} from '../lib/composition';
+import {timelineEnd,kindOf,compositionHasSource} from '../lib/composition';
 
 const mimeFor=(format:string)=>{
   const candidates=format==='MP4'?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4']:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -14,10 +14,11 @@ export default function ExportPanel({projectName,composition,onStart}:{projectNa
   const width=ratio==='16:9'?Math.round(resolution*16/9/2)*2:resolution;
   const height=ratio==='9:16'?Math.round(resolution*16/9/2)*2:resolution;
   const duration=timelineEnd(composition.clips),mime=mimeFor(format);
-  const missing=composition.clips.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
-  const hasContent=composition.clips.some(c=>c.src||c.text||c.hero);
+  const enabled=composition.clips.filter(c=>compositionHasSource(c,composition.tracks));
+  const missing=enabled.filter(c=>(c.mediaKey||c.mediaId)&&!c.src);
+  const hasContent=enabled.some(c=>c.src||c.text||c.hero);
   // Unsupported placeholder effect tokens cannot silently become a claimed effect render.
-  const placeholders=composition.clips.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero);
+  const placeholders=enabled.filter(c=>!c.src&&!c.mediaKey&&!c.mediaId&&!c.text&&!c.hero);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;abortRef.current?.abort();if(resultRef.current)URL.revokeObjectURL(resultRef.current)}},[]);
   const exportTimeline=async()=>{
     const canvas=canvasRef.current;if(!canvas||busy||!mime||missing.length||!hasContent||duration<=0)return;

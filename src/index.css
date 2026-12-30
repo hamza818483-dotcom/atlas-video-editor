@@ -364,3 +364,8 @@ a img{-webkit-user-drag:none;user-drag:none}
  .mode-desktop.view-editor .editor-grid>.editor-main{position:relative;inset:auto;height:100%;max-height:100%;min-height:0;min-width:0}
  .mode-desktop.view-editor .editor-grid>.editor-timeline{position:relative;z-index:1;min-height:0}
 }
+.atlas-track-toggle{width:20px;height:20px;border:1px solid var(--border-subtle);border-radius:4px;font-size:10px;font-weight:600;color:var(--text-secondary);background:var(--surface-raised);touch-action:manipulation}
+.atlas-track-toggle:hover{border-color:var(--accent)}
+.atlas-track-toggle[aria-pressed=true]{color:var(--text-primary);border-color:var(--accent);background:rgba(255,138,80,.18)}
+.atlas-timeline-clip[data-track-hidden=true]{opacity:.45}
+@media(max-width:1023px){.mode-mobile{--track-header-width:120px}.mode-mobile .atlas-track-toggle{width:24px;height:24px}.mode-mobile .atlas-track-header{padding-inline:5px}}
