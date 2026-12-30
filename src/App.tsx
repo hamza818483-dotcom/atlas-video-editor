@@ -20,11 +20,10 @@ export default function App(){
  const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState('full');const [transition,setTransition]=useState('light-leak');
  const [preset,setPreset]=useState('teaching');const [musicVolume,setMusicVolume]=useState(20);const [sfxVolume,setSfxVolume]=useState(60);
  const [selectedId,setSelectedId]=useState<string|null>(null);const undoRef=useRef<Clip[][]>([]);
- const [mode,setMode]=useState<'auto'|'mobile'|'desktop'>(()=>(localStorage.getItem('atlas-editor-mode') as any)||'auto');
+ // Layout is automatic only: desktop at >=1024px viewport, mobile below. No mode buttons.
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
- useEffect(()=>{const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
- const effectiveMode=mode==='auto'?(wide?'desktop':'mobile'):mode;
- const chooseMode=(m:'auto'|'mobile'|'desktop')=>{setMode(m);localStorage.setItem('atlas-editor-mode',m)};const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
+ useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
+ const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
  const [subtitle,setSubtitle]=useState<SubtitleStyle>({small:'কেমিস্ট্রিতে দক্ষতা চাই',hero:'কেমিস্ট্রি ২০+',heroColor:'#F05623',gradient:false,scrimOpacity:0.42,size:1,entrance:'fade-blur-drift',sfx:true});
  const [clips,setClips]=useState<Clip[]>([
   {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},
@@ -124,12 +123,6 @@ export default function App(){
 
  return <div className={"min-h-screen mode-"+effectiveMode} data-mode={effectiveMode}>
   <TopBar name={name} setName={setName} onSave={save} onLoad={load} onExport={()=>setTab('Export')} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')}/>
-  <div className="layout-mode-bar mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 pt-3 sm:px-4">
-   <p className="truncate text-xs font-semibold muted">{effectiveMode==='mobile'?'Mobile layout':'Desktop layout'}{mode==='auto'?' (auto)':''}</p>
-   <div className="flex shrink-0 rounded-[10px] border p-1 card" role="group" aria-label="Layout mode">
-    {(['auto','mobile','desktop'] as const).map(m=><button key={m} type="button" onClick={()=>chooseMode(m)} aria-pressed={mode===m}
-      className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold capitalize ${mode===m?'bg-[#FF8A50] text-white':'muted'}`}>{m}</button>)}
-   </div></div>
   <div className="editor-grid mx-auto grid max-w-[1680px] grid-cols-1 gap-3 px-3 pb-28 pt-3 sm:gap-4 sm:p-4 lg:pb-4 lg:grid-cols-[56px_260px_minmax(0,1fr)_304px] lg:gap-0 lg:p-0">
    <Sidebar tab={tab} setTab={setTab} onCopyJson={copyJson} onDownloadJson={downloadJson} onImportJson={importJson}/>
    <section className="editor-panel card order-2 h-fit w-full min-w-0 p-4 lg:order-none lg:sticky lg:top-[52px] lg:h-[calc(100dvh-52px)] lg:max-h-[calc(100dvh-52px)] lg:overflow-y-auto" aria-label={tab+' panel'}>

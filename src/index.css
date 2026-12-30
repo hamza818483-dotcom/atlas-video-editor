@@ -37,7 +37,6 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
 }
 @media (max-width:1023px){button,label{min-height:44px}input,select,textarea{font-size:16px;max-width:100%}}
 /* Desktop shell: top52 / rail56 / assets260 / preview / inspector304 / timeline300 */
-.mode-desktop .layout-mode-bar{display:none}
 .mode-desktop .editor-grid{grid-template-columns:var(--rail-w) var(--assets-w) minmax(0,1fr) var(--inspector-w)!important;max-width:none!important;gap:0!important;padding:0!important;height:calc(100dvh - var(--topbar-h));overflow:hidden}
 .mode-desktop .sidebar-desktop{display:block!important;width:var(--rail-w);border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;background:var(--surface)}
 .mode-desktop .sidebar-desktop .brand-title,.mode-desktop .sidebar-desktop .nav-section-title,.mode-desktop .sidebar-desktop .nav-label,.mode-desktop .sidebar-desktop .sidebar-project{display:none}
@@ -63,3 +62,15 @@ button,a,input,select,textarea,label{transition-duration:var(--motion)}
 @keyframes icon-pop{0%{opacity:0;transform:scale(.6);filter:blur(6px)}70%{opacity:1;transform:scale(1.08);filter:blur(0)}100%{transform:scale(1)}}
 .animate-sabbir-pop{animation:sabbir-pop .38s cubic-bezier(.2,1.4,.3,1) both}
 .animate-icon-pop{animation:icon-pop .34s cubic-bezier(.2,1.4,.3,1) both}
+
+/* Stable rail fix (2026-12-30): icons never move on hover/active/scroll.
+   Root cause was 56px rail + 6px scrollbar + 16px nav padding < 40px button. */
+.mode-desktop .sidebar-desktop{width:var(--rail-w)!important;min-width:var(--rail-w);max-width:var(--rail-w);flex:0 0 var(--rail-w);overflow-x:hidden!important;overflow-y:auto;scrollbar-gutter:stable}
+.mode-desktop .sidebar-desktop nav{padding:6px 0;width:100%}
+.mode-desktop .sidebar-desktop nav>div{margin-top:2px!important}
+.mode-desktop .sidebar-desktop nav button{width:40px;height:40px;min-height:40px;margin:0 auto;padding:0;gap:0;justify-content:center;transform:none!important}
+.mode-desktop .sidebar-desktop nav button:hover,.mode-desktop .sidebar-desktop nav button:active{transform:none!important}
+.mode-desktop .sidebar-desktop nav button .nav-icon,.mode-desktop .sidebar-desktop nav button svg{width:20px;height:20px;flex:0 0 20px}
+.mode-desktop .sidebar-desktop>div:first-child{height:52px;padding:0;justify-content:center}
+.sidebar-mobile button{transform:none!important}
+.sidebar-mobile button:active{transform:none!important}

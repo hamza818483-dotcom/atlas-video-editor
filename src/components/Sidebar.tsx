@@ -31,16 +31,16 @@ const sections:{title:string;items:Item[]}[]=[
 const allItems=sections.flatMap(s=>s.items);
 
 function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
- return <svg aria-hidden="true" className={`${className} shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
+ return <svg aria-hidden="true" className={`${className} block shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
 }
 
 function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:EditorTab)=>void}){
  return <button type="button" title={item.hint} onClick={()=>onPick(item.tab)} aria-current={active?'page':undefined}
-  className={`relative flex min-h-[42px] w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
+  className={`relative flex h-[42px] w-full shrink-0 items-center gap-3 rounded-md px-3 py-0 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
    ?'bg-[#FF8A50]/10 font-semibold text-[#C25E2E] dark:bg-[#FF8A50]/15 dark:text-[#FF8A50]'
    :'font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-[#c6cdd8] dark:hover:bg-[#181A1F] dark:hover:text-white'}`}>
   {active&&<span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#FF8A50]"/>}
-  <span className={active?'text-[#FF8A50]':'text-gray-400 dark:text-[#9aa3b2]'}><Icon path={item.path}/></span>
+  <span className={`nav-icon flex h-5 w-5 shrink-0 items-center justify-center ${active?'text-[#FF8A50]':'text-gray-400 dark:text-[#9aa3b2]'}`}><Icon path={item.path}/></span>
   <span className="nav-label min-w-0 flex-1 truncate">{item.label}</span>
  </button>;
 }
@@ -55,7 +55,7 @@ function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
 }
 
 function Brand({onClose}:{onClose?:()=>void}){
- return <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-[#26282E]">
+ return <div className="flex h-[65px] shrink-0 items-center gap-3 border-b border-gray-100 px-4 py-0 dark:border-[#26282E]">
   <img src="/logo-icon.png" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#26282E]"/>
   <p className="brand-title min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-gray-50">ATLAS Editor</p>
   {onClose&&<button type="button" autoFocus aria-label="Close menu" onClick={onClose}
@@ -80,8 +80,10 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
  },[drawer]);
 
  useEffect(()=>{
-  bottomRef.current?.querySelector('[aria-current="page"]')
-   ?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  const box=bottomRef.current;const el=box?.querySelector('[aria-current="page"]') as HTMLElement|null;
+  if(!box||!el)return;
+  const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();
+  if(r.left<b.left||r.right>b.right)el.scrollIntoView({behavior:'auto',block:'nearest',inline:'nearest'});
  },[tab]);
 
  const pick=(x:EditorTab)=>{setTab(x);setDrawer(false);};
@@ -124,12 +126,12 @@ export default function Sidebar({tab,setTab,onCopyJson,onDownloadJson,onImportJs
   <nav aria-label="Editor" className="sidebar-mobile fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,24,40,.08)] backdrop-blur dark:border-[#26282E] dark:bg-[#14161A]/95 dark:shadow-[0_-2px_12px_rgba(0,0,0,.4)] lg:hidden">
    <div ref={bottomRef} className="flex snap-x overflow-x-auto px-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {allItems.map(it=>{const active=tab===it.tab;return <button key={it.tab} type="button" title={it.hint} onClick={()=>setTab(it.tab)} aria-current={active?'page':undefined}
-     className={`flex min-h-[60px] min-w-[68px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A50]/60 ${active
+     className={`flex h-[60px] w-[68px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A50]/60 ${active
       ?'font-semibold text-[#C25E2E] dark:text-[#FF8A50]'
       :'font-medium text-gray-500 hover:text-gray-900 dark:text-[#9aa3b2] dark:hover:text-white'}`}>
      <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active?'bg-[#FF8A50]/12 text-[#FF8A50] dark:bg-[#FF8A50]/20':'text-gray-400 dark:text-[#9aa3b2]'}`}>
       <Icon path={it.path}/></span>
-     <span className="max-w-full truncate leading-tight">{it.label}</span>
+     <span className="h-[14px] max-w-full truncate leading-[14px]">{it.label}</span>
     </button>;})}
    </div>
   </nav>
