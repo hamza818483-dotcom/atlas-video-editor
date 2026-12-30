@@ -279,6 +279,10 @@ function normalizeScene(s: any): any {
   })).filter((m: any) => m.text);
   if (Array.isArray(s.rows)) out.rows = s.rows.map((r: any) => ({ text: String(r?.text ?? r?.t ?? ''), ok: !!r?.ok })).filter((r: any) => r.text);
   if (!out.direction && (s.dir === 'up' || s.dir === 'down')) out.direction = s.dir;
+  if (Array.isArray(s.bars)) out.bars = s.bars.map((b: any) => ({ label: String(b?.label ?? b?.t ?? ''), value: Number(b?.value ?? b?.v ?? 0) })).filter((b: any) => b.label || b.value);
+  if (Array.isArray(s.nodes)) out.nodes = s.nodes.map((n: any) => ({ icon: String(n?.icon ?? 'star'), label: String(n?.label ?? n?.t ?? ''), at: n?.at })).filter((n: any) => n.label);
+  if (Array.isArray(s.marks)) out.marks = s.marks.map(String);
+  if (typeof s.count === 'number') out.count = s.count;
   if (!out.crowd && (s.mode === 'wave' || s.mode === 'vanish')) out.crowd = s.mode;
   return out;
 }

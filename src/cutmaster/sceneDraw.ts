@@ -155,7 +155,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 
 /** Area where scene graphics live, per framing mode. */
 function sceneArea(mode: VideoMode, ringSize: number) {
-  if (mode === 'ring') return { x: 48, y: 470, w: STAGE_W - 96, h: 600 };
+  if (mode === 'ring') return { x: 40, y: 512, w: STAGE_W - 80, h: 640 };
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
   return { x: 48, y: 640, w: STAGE_W - 96, h: 430 }; // full: lower stage over video
@@ -171,11 +171,11 @@ function drawHeadCrop(ctx: CanvasRenderingContext2D, src: FrameSource, framing: 
   const dx0 = (STAGE_W - dw) / 2, dy0 = (STAGE_H - dh) / 2;
   const g = ringGeometry(framing.ringSize, framing.ringX, framing.ringY);
   const cx = (g.cx - dx0) / cover, cy = (g.cy - dy0) / cover;
-  let cw = Math.min(vw, (g.d / cover) * 1.35);
+  let cw = Math.min(vw, (g.d / cover) * 1.18);
   let ch = cw * (h / w);
   if (ch > vh) { ch = vh; cw = ch * (w / h); }
   const sx = Math.min(Math.max(0, cx - cw / 2), Math.max(0, vw - cw));
-  const sy = Math.min(Math.max(0, cy - ch / 2), Math.max(0, vh - ch));
+  const sy = Math.min(Math.max(0, cy - ch * 0.58), Math.max(0, vh - ch)); // forehead shoho, ring centre track
   ctx.drawImage(src, sx, sy, cw, ch, x, y, w, h);
 }
 
@@ -220,7 +220,11 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   const frameSrc: FrameSource | null = s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null);
   if (frameSrc) {
     if (mode === 'full') {
-      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, { ...effFraming, zoom: Math.max(1, effFraming.zoom), offsetX: 0, offsetY: 0 });
+      drawVideoCover(ctx, frameSrc, 0, 0, STAGE_W, STAGE_H, { ...effFraming, zoom: 1.15, offsetX: 0, offsetY: 0 });
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      { const vw2 = srcW(frameSrc), vh2 = srcH(frameSrc); const sc2 = Math.min(STAGE_W / vw2, STAGE_H / vh2);
+        const dw2 = vw2 * sc2, dh2 = vh2 * sc2;
+        ctx.drawImage(frameSrc, (STAGE_W - dw2) / 2, Math.max(0, (STAGE_H - dh2) / 2 - 60), dw2, dh2); } // contain: forehead crop na
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
@@ -228,7 +232,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     } else if (mode === 'ring') {
       const isCircle = s.framing.frameShape !== 'rectangular' && (s.scene?.type === 'crowd' || s.scene?.type === 'network');
       if (isCircle) {
-        const r = 105, ccx = STAGE_W / 2, ccy = 205;
+        const r = 132, ccx = STAGE_W / 2, ccy = 196;
         ctx.save();
         ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2); ctx.clip();
         drawHeadCrop(ctx, frameSrc, s.framing, ccx - r, ccy - r, r * 2, r * 2);
@@ -236,7 +240,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2);
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
       } else {
-        const bw = 320, bh = 360, bx = (STAGE_W - bw) / 2, by = 72;
+        const bw = 408, bh = 452, bx = (STAGE_W - bw) / 2, by = 40;
         ctx.save(); rr(ctx, bx, by, bw, bh, 28); ctx.clip();
         drawHeadCrop(ctx, frameSrc, s.framing, bx, by, bw, bh);
         ctx.restore();
@@ -278,7 +282,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   // Subtitle: full-width lower gradient scrim (never a tight box).
   if (s.showSubtitle && s.words.length) {
     const subT = s.time + (s.subtitleOffset || 0);
-    const idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
+    let idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
+    if (idx < 0) { for (let i = s.words.length - 1; i >= 0; i--) { if (s.words[i].start <= subT + 0.3) { idx = i; break; } } if (idx < 0 && s.words.length) idx = 0; }
     if (idx >= 0) {
       const from = Math.max(0, idx - 3);
       const slice = s.words.slice(from, Math.min(s.words.length, idx + 4));
@@ -349,7 +354,7 @@ function drawLines(
   const lines: import('./cutJson').CutLine[] = scene.lines.length ? scene.lines
     : scene.transcript ? [{ words: scene.transcript.split(/\s+/).slice(0, 4).map((t) => ({ t })) }] : [];
   if (!lines.length) return;
-  const base = (scene.type === 'full' ? 42 : 54) * style.font.heroScale * s.textScale * (scene.textScale || 1);
+  const base = (scene.type === 'full' ? 52 : 62) * style.font.heroScale * s.textScale * (scene.textScale || 1);
   let y = area.y + yOffset + base * 0.7;
   const align = scene.type === 'full' && !scene.payload?.position ? 'left' : style.layout.textAlign;
   lines.forEach((line, li) => {
@@ -364,6 +369,7 @@ function drawLines(
     const total = widths.reduce((a, b) => a + b, 0);
     const fit = Math.min(1, area.w / Math.max(1, total));
     let x = align === 'left' ? area.x : area.x + (area.w - total * fit) / 2;
+    if (scene.type === 'full' || scene.layout === 'full') { ctx.fillStyle = 'rgba(0,0,0,0.58)'; rr(ctx, x - 18, y - base * 0.62, total * fit + 36, base * 1.24, 18); ctx.fill(); }
     ctx.textBaseline = 'middle';
     line.words.forEach((w, i) => {
       const size = sizes[i] * fit * (style.animation.wordPop ? 0.7 + 0.3 * e : 1);
@@ -430,20 +436,20 @@ function drawSceneContent(
       msgs.forEach((m, i) => {
         const appear = i === 0 ? 1 : easeOut((p * msgs.length - i) * 1.6 + 0.2);
         if (appear <= 0) return;
-        ctx.font = `600 ${30 * s.textScale}px ${font}`;
+        ctx.font = `600 ${36 * s.textScale}px ${font}`;
         const lines = wrapLines(ctx, m.text, area.w * 0.68);
         const bw = Math.min(area.w * 0.78, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44);
-        const bh = lines.length * 40 + 30;
-        const right = m.side === 'right';
+        const bh = lines.length * 48 + 36;
+        const right = m.side ? m.side === 'right' : i % 2 === 1; // reply right align
         const bx = right ? area.x + area.w - bw : area.x;
         ctx.save(); ctx.globalAlpha *= appear; ctx.translate(0, (1 - appear) * 18);
         ctx.fillStyle = right ? accent : c.surface;
         rr(ctx, bx, y, bw, bh, 22); ctx.fill();
         ctx.fillStyle = right ? style.colors.onAccent : c.fg;
         ctx.textAlign = 'left';
-        lines.forEach((l, li) => ctx.fillText(l, bx + 22, y + 34 + li * 40));
+        lines.forEach((l, li) => ctx.fillText(l, bx + 22, y + 42 + li * 48));
         ctx.restore();
-        y += bh + 16;
+        y += bh + 24;
       });
       if (p < 0.85) { // typing dots
         ctx.fillStyle = c.muted;
@@ -457,13 +463,16 @@ function drawSceneContent(
     case 'counter': {
       const to = typeof pay.to === 'number' ? pay.to : 0;
       const from = typeof pay.from === 'number' ? pay.from : 0;
-      const value = from + (to - from) * easeOut(Math.min(1, p * 1.5));
+      const hitN = typeof pay.hit === 'string' ? Number((pay.hit.match(/w(\d+)/) || [])[1]) : NaN;
+      const hitW = Number.isFinite(hitN) ? s.words.find((w) => w.n === hitN) : undefined;
+      const countSpan = hitW ? Math.max(0.3, hitW.start - scene.start) : Math.max(0.3, (scene.end - scene.start) * 0.7);
+      const value = from + (to - from) * easeOut(Math.min(1, local / countSpan));
       const shown = Number.isInteger(to) ? String(Math.round(value)) : value.toFixed(1);
       drawLines(ctx, s, scene, area, local, font, 0);
-      ctx.font = `${style.font.weight} ${150 * s.textScale}px ${font}`;
+      ctx.font = `${style.font.weight} ${196 * s.textScale}px ${font}`;
       ctx.textAlign = 'center'; ctx.fillStyle = accent;
       ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 16;
-      ctx.fillText(shown + (pay.suffix || ''), cx, area.y + 300);
+      ctx.fillText(shown + (pay.suffix || ''), cx, area.y + 410);
       ctx.shadowBlur = 0;
       break;
     }
@@ -471,7 +480,7 @@ function drawSceneContent(
       const bars = (pay.bars && pay.bars.length ? pay.bars
         : [{ label: 'আগে', value: pay.direction === 'down' ? 85 : 30 }, { label: 'এখন', value: pay.direction === 'down' ? 30 : 90 }]).slice(0, 5);
       drawLines(ctx, s, scene, area, local, font, 0);
-      const chartY = area.y + 190, chartH = Math.min(280, area.h - 220);
+      const chartY = area.y + 230, chartH = Math.min(360, area.h - 300);
       const bw = Math.min(110, (area.w - 40) / bars.length - 26);
       const maxV = Math.max(...bars.map((b) => b.value), 1);
       bars.forEach((b, i) => {
@@ -489,7 +498,7 @@ function drawSceneContent(
     case 'toggle': {
       drawLines(ctx, s, scene, area, local, font, 0);
       const on = p > 0.45;
-      const tw = 240, th = 118, tx = cx - tw / 2, ty = area.y + 230;
+      const tw = 300, th = 148, tx = cx - tw / 2, ty = area.y + 300;
       ctx.fillStyle = on ? accent : c.surface;
       rr(ctx, tx, ty, tw, th, th / 2); ctx.fill();
       ctx.strokeStyle = c.border; ctx.lineWidth = 2; ctx.stroke();
@@ -502,27 +511,28 @@ function drawSceneContent(
       break;
     }
     case 'steps': {
-      const count = Math.min(5, Math.max(2, pay.count || 3));
+      const lineLabels = scene.lines.map((l) => l.words.map((w) => w.t).join(' ')).filter(Boolean);
+      const count = Math.min(5, Math.max(2, pay.count || lineLabels.length || 3));
       const words = scene.transcript.split(/\s+/).filter(Boolean);
       const per = Math.max(1, Math.ceil(words.length / count));
       let y = area.y + 16;
       for (let i = 0; i < count; i++) {
         const appear = easeBack(p * count * 1.25 - i);
         if (appear <= 0) break;
-        const label = words.slice(i * per, (i + 1) * per).join(' ') || `ধাপ ${i + 1}`;
+        const label = lineLabels[i] || words.slice(i * per, (i + 1) * per).join(' ') || `ধাপ ${i + 1}`;
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
-        card(ctx, s, area.x, y, area.w, 86);
+        const cardH = Math.min(150, (area.h - 20) / count - 18); card(ctx, s, area.x, y, area.w, cardH);
         ctx.fillStyle = accent;
-        ctx.beginPath(); ctx.arc(area.x + 52, y + 43, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(area.x + 52, y + cardH / 2, 32, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = style.colors.onAccent;
         ctx.font = `${style.font.weight} 34px ${font}`; ctx.textAlign = 'center';
-        ctx.fillText(String(i + 1), area.x + 52, y + 45);
+        ctx.fillText(String(i + 1), area.x + 52, y + cardH / 2 + 2);
         ctx.fillStyle = c.fg; ctx.textAlign = 'left';
         ctx.font = `600 ${30 * s.textScale}px ${font}`;
         const labelLines = wrapLines(ctx, label, area.w - 130);
-        ctx.fillText(labelLines[0] || label, area.x + 104, y + 45);
+        ctx.fillText(labelLines[0] || label, area.x + 104, y + cardH / 2 + 2);
         ctx.restore();
-        y += 102;
+        y += cardH + 18;
       }
       break;
     }
@@ -530,7 +540,7 @@ function drawSceneContent(
       const nodes = (pay.nodes && pay.nodes.length ? pay.nodes
         : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 6);
       drawLines(ctx, s, scene, area, local, font, 0);
-      const cy = area.y + 360, radius = Math.min(190, area.w / 2 - 80);
+      const cy = area.y + 430, radius = Math.min(225, area.w / 2 - 72);
       const pts = nodes.map((_, i) => {
         const a = (i / Math.max(1, nodes.length)) * Math.PI * 2 - Math.PI / 2;
         return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius * 0.72 };
@@ -545,11 +555,11 @@ function drawSceneContent(
         if (appear <= 0) return;
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
         ctx.fillStyle = c.surface;
-        ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 52, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 58, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'center';
         ctx.font = `600 ${24 * s.textScale}px ${font}`;
-        wrapLines(ctx, node.label, 96).slice(0, 2).forEach((l, li) => ctx.fillText(l, pts[i].x, pts[i].y + (li - 0.5) * 28 + 4));
+        wrapLines(ctx, node.label, 130).slice(0, 2).forEach((l, li) => ctx.fillText(l, pts[i].x, pts[i].y + 82 + li * 28));
         ctx.restore();
       });
       break;
@@ -562,9 +572,9 @@ function drawSceneContent(
         const appear = easeOut(p * rows.length * 1.4 - i);
         if (appear <= 0) return;
         ctx.save(); ctx.globalAlpha *= appear; ctx.translate((1 - appear) * -30, 0);
-        card(ctx, s, area.x, y, area.w, 88);
+        const cardH = Math.min(170, (area.h - 20) / rows.length - 18); card(ctx, s, area.x, y, area.w, cardH);
         ctx.fillStyle = row.ok ? c.correct : c.wrong;
-        ctx.beginPath(); ctx.arc(area.x + 52, y + 44, 29, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(area.x + 52, y + cardH / 2, 31, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.lineCap = 'round';
         ctx.beginPath();
         if (row.ok) { ctx.moveTo(area.x + 38, y + 44); ctx.lineTo(area.x + 48, y + 56); ctx.lineTo(area.x + 68, y + 32); }
@@ -572,16 +582,16 @@ function drawSceneContent(
         ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'left';
         ctx.font = `600 ${30 * s.textScale}px ${font}`;
-        ctx.fillText(wrapLines(ctx, row.text, area.w - 130)[0] || row.text, area.x + 104, y + 46);
+        wrapLines(ctx, row.text.replace(/\n/g, ' '), area.w - 130).slice(0, 2).forEach((l, li) => ctx.fillText(l, area.x + 104, y + cardH / 2 + (li - 0.5) * 38 + 2));
         ctx.restore();
-        y += 104;
+        y += cardH + 18;
       });
       break;
     }
     case 'crowd': {
       drawLines(ctx, s, scene, area, local, font, 0);
       const vanish = pay.crowd === 'vanish';
-      const cols = 8, rowsN = 4;
+      const cols = 7, rowsN = 5;
       for (let r = 0; r < rowsN; r++) {
         for (let col = 0; col < cols; col++) {
           const i = r * cols + col;
@@ -589,10 +599,10 @@ function drawSceneContent(
           if (gone) continue;
           const x = area.x + 40 + col * ((area.w - 80) / (cols - 1));
           const wave = Math.sin(local * 5 + col * 0.8 + r) * 12;
-          const y = area.y + 300 + r * 68 + wave;
+          const y = area.y + 300 + r * 72 + wave;
           ctx.fillStyle = i % 5 === 0 ? accent : c.muted;
-          ctx.beginPath(); ctx.arc(x, y - 18, 17, 0, Math.PI * 2); ctx.fill();
-          rr(ctx, x - 21, y + 2, 42, 34, 14); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y - 16, 15, 0, Math.PI * 2); ctx.fill();
+          rr(ctx, x - 18, y + 2, 36, 30, 12); ctx.fill();
         }
       }
       break;
@@ -603,8 +613,8 @@ function drawSceneContent(
       const chars = Math.floor(full.length * clamp01(p * 1.6));
       const typed = full.slice(0, chars);
       const sent = p > 0.78;
-      const by = area.y + 260;
-      card(ctx, s, area.x, by, area.w, 110);
+      const by = area.y + 330;
+      card(ctx, s, area.x, by, area.w, 150);
       ctx.fillStyle = c.fg; ctx.textAlign = 'left';
       ctx.font = `600 ${30 * s.textScale}px ${font}`;
       const lines = wrapLines(ctx, typed + (sent ? '' : '|'), area.w - 150);

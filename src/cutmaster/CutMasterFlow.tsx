@@ -1131,8 +1131,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 className="card cursor-pointer space-y-2 p-3"
                 style={selectedId === s.id ? { outline: `2px solid ${accent}` } : undefined}>
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span aria-hidden className="flex h-14 w-9 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold text-white"
-                    style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, outline: `2px solid ${s.accent || accent}` }}>
+                  <span aria-hidden className="flex h-14 w-9 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold"
+                    style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, color: style.colors.fg, outline: `2px solid ${s.accent || accent}` }}>
                     {s.index + 1}<span className="font-normal">{CUT_SCENE_LABEL[s.type]}</span>
                   </span>
                   <b>{s.index + 1}. {CUT_SCENE_LABEL[s.type]}</b>
