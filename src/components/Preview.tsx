@@ -137,7 +137,7 @@ export default function Preview({
   const latest=useRef({composition:previewComposition,time:safeTime,playing});latest.current={composition:previewComposition,time:safeTime,playing};
   const startGesture=(event:React.PointerEvent,mode:'move'|'scale'|'rotate')=>{
     const canvas=canvasRef.current;if(!canvas||!selectedClip||selectedClip.compound||selectedLocked||!hitRegion)return;
-    event.preventDefault();event.stopPropagation();event.currentTarget.setPointerCapture(event.pointerId);setPlaying(false);
+    event.preventDefault();event.stopPropagation();stageRef.current?.setPointerCapture(event.pointerId);setPlaying(false);
     const r=canvas.getBoundingClientRect(),initial=transformAt(selectedClip,safeTime);
     clipGesture.current={id:selectedClip.id,mode,x:event.clientX,y:event.clientY,cx:r.left+hitRegion.x/canvas.width*r.width,cy:r.top+hitRegion.y/canvas.height*r.height,w:r.width,h:r.height,initial,value:initial};
   };
@@ -148,7 +148,7 @@ export default function Preview({
     g.value=normalizeTransform({...g.initial,...patch});setDraftTransform({id:g.id,value:g.value});
   };
   const finishGesture=(event:React.PointerEvent,commit:boolean)=>{
-    const g=clipGesture.current;if(!g)return;event.stopPropagation();clipGesture.current=null;setDraftTransform(null);
+    const g=clipGesture.current;if(!g)return;event.stopPropagation();clipGesture.current=null;dragRef.current={x:event.clientX,y:event.clientY,moved:true};setDraftTransform(null);
     if(commit&&selectedClip?.id===g.id&&JSON.stringify(g.initial)!==JSON.stringify(g.value))onUpdateClip?.(g.id,selectedClip.keyframes?.length?{keyframes:writeKeyframe(selectedClip,safeTime,g.value)}:{transform:g.value});
   };
   const hitAt=(event:React.MouseEvent<HTMLCanvasElement>)=>{
@@ -375,8 +375,9 @@ export default function Preview({
           className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
           style={{ width: compare?'100%':`calc(var(--preview-frame-width) * ${frameScale})`, '--preview-stage-size':`calc(var(--preview-frame-width) * ${frameScale})`, maxWidth:'100%', containerType: 'inline-size', touchAction: zoom>1?'none':'auto' } as CSSProperties}
           onPointerDown={(e)=>{dragRef.current={x:e.clientX,y:e.clientY,moved:false}}}
-          onPointerMove={(e)=>{const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
-          onPointerUp={()=>{setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
+          onPointerMove={(e)=>{if(clipGesture.current){updateGesture(e);return}const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
+          onPointerUp={e=>{if(clipGesture.current){finishGesture(e,true);return}setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
+          onPointerCancel={e=>finishGesture(e,false)} onLostPointerCapture={e=>finishGesture(e,false)}
           onClick={togglePlaying}
           role="button"
           tabIndex={0}
@@ -392,7 +393,7 @@ export default function Preview({
           onClick={e=>{const region=hitAt(e);if(region){e.stopPropagation();setPlaying(false);onSelectClip?.(region.clipId)}}}
           onDoubleClick={e=>{const region=hitAt(e);const clip=composition.clips.find(c=>c.id===region?.clipId);if(clip?.track==='text'&&!clip.id.includes('::')&&!selectedLocked){e.stopPropagation();setPlaying(false);onSelectClip?.(clip.id);setInlineEdit({id:clip.id,text:clip.text??''})}}}/>
           {hitRegion&&selectedClip&&hitRegion.clipId===selectedClip.id&&!selectedLocked&&!playing&&<div data-testid="preview-selection" className="pointer-events-none absolute z-40 border border-[#FF8A50]" style={{left:`${hitRegion.x/540*100}%`,top:`${hitRegion.y/960*100}%`,width:`${hitRegion.width/540*100}%`,height:`${hitRegion.height/960*100}%`,transform:`translate(-50%,-50%) rotate(${hitRegion.rotation}deg)`}}>
-            {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} className={`pointer-events-auto absolute h-6 w-6 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-move':mode==='scale'?'-bottom-3 -right-3 cursor-nwse-resize':'-top-3 left-1/2 -translate-x-1/2 cursor-crosshair'}`} onClick={e=>e.stopPropagation()} onPointerDown={e=>startGesture(e,mode)} onPointerMove={updateGesture} onPointerUp={e=>finishGesture(e,true)} onPointerCancel={e=>finishGesture(e,false)} onLostPointerCapture={e=>finishGesture(e,false)}>{mode==='move'?'✥':mode==='scale'?'↘':'↻'}</button>)}
+            {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} className={`pointer-events-auto absolute h-6 w-6 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-move':mode==='scale'?'-bottom-3 -right-3 cursor-nwse-resize':'-top-3 left-1/2 -translate-x-1/2 cursor-crosshair'}`} onClick={e=>e.stopPropagation()} onPointerDown={e=>startGesture(e,mode)} >{mode==='move'?'✥':mode==='scale'?'↘':'↻'}</button>)}
             {selectedClip.track==='text'&&<button type="button" className="pointer-events-auto absolute -bottom-8 left-0 rounded bg-black/90 px-2 py-1 text-xs text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setInlineEdit({id:selectedClip.id,text:selectedClip.text??''})}}>Edit text</button>}
           </div>}
           {inlineEdit&&selectedClip?.id===inlineEdit.id&&!selectedLocked&&<div className="absolute inset-x-2 top-1/3 z-50 space-y-2 rounded-lg border border-[#FF8A50] bg-[#181a1f] p-2 text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>

@@ -28,8 +28,12 @@ with sync_playwright() as p:
  page.wait_for_function(f'() => ({mean})()>0')
  before=page.evaluate(mean)
  handle=page.get_by_role('button',name='Move selected clip',exact=True);expect(handle).to_be_visible()
+ handle.scroll_into_view_if_needed()
+ handle.click(trial=True)
  b=handle.bounding_box();x=b['x']+b['width']/2;y=b['y']+b['height']/2
+ page.evaluate('''() => {window.__gestureTrace=[];for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture'])document.addEventListener(type,e=>window.__gestureTrace.push([type,e.target.getAttribute('aria-label'),e.clientX,e.clientY]),true)}''')
  page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+20,y,steps=8);page.mouse.up()
+ print('Gesture trace:',page.evaluate('window.__gestureTrace'),flush=True)
  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips[0].transform.x>0')
  page.wait_for_function(f'() => ({mean})()>{before+10}')
  page.get_by_role('button',name='Undo',exact=True).click()
