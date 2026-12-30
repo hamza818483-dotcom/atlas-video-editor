@@ -62,6 +62,30 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   ctx.closePath();
 }
 
+/** Ring/box geometry: centre FIXED on screen, only diameter changes.
+ *  Video image itself is drawn at fixed stage position (drawVideoFixed),
+ *  so resizing the ring/box never moves or zooms the picture inside. */
+export function ringGeometry(ringSize: number) {
+  const d = (STAGE_W * Math.min(92, Math.max(30, ringSize))) / 100;
+  return { d, cx: STAGE_W / 2, cy: 302 };
+}
+export function boxGeometry(mode: VideoMode, ringSize: number) {
+  const { d } = ringGeometry(ringSize);
+  if (mode === 'square-left') { const size = d * 0.75; return { x: 196 - size / 2, y: 310 - size / 2, w: size, h: size }; }
+  const w = d * 0.9, h = w * (800 / 380);
+  return { x: STAGE_W / 2 - w / 2, y: 456 - h / 2, w, h };
+}
+/** Video at FIXED stage position: cover 720x1280, zoom/offset only.
+ *  Ring/box is just a window over it — resize reveals more/less,
+ *  picture does not jump, move or scale. */
+function drawVideoFixed(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, framing: Framing) {
+  const vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+  const scale = Math.max(STAGE_W / vw, STAGE_H / vh) * framing.zoom;
+  const dw = vw * scale, dh = vh * scale;
+  const dx = (STAGE_W - dw) / 2 + framing.offsetX * STAGE_W;
+  const dy = (STAGE_H - dh) / 2 + framing.offsetY * STAGE_H;
+  ctx.drawImage(video, dx, dy, dw, dh);
+}
 function drawVideoCover(
   ctx: CanvasRenderingContext2D, video: HTMLVideoElement,
   x: number, y: number, w: number, h: number, framing: Framing,
@@ -91,7 +115,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 function sceneArea(mode: VideoMode, ringSize: number) {
   if (mode === 'ring') {
     const d = (STAGE_W * ringSize) / 100;
-    return { x: 48, y: 90 + d + 36, w: STAGE_W - 96, h: STAGE_H - (90 + d + 36) - 210 };
+    const top = Math.min(760, 302 + d / 2 + 36); return { x: 48, y: top, w: STAGE_W - 96, h: Math.max(180, STAGE_H - top - 210) };
   }
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
@@ -129,11 +153,10 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     } else if (mode === 'ring') {
-      const d = (STAGE_W * ringSize) / 100;
-      const cx = STAGE_W / 2, cy = 90 + d / 2;
+      const { d, cx, cy } = ringGeometry(ringSize);
       ctx.save();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
-      drawVideoCover(ctx, s.video, cx - d / 2, cy - d / 2, d, d, effFraming);
+      drawVideoFixed(ctx, s.video, effFraming);
       ctx.restore();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 3, 0, Math.PI * 2);
       ctx.strokeStyle = accent; ctx.lineWidth = style.variant === 'premium' ? 7 : 5; ctx.stroke();
@@ -142,15 +165,16 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ctx.strokeStyle = 'rgba(245,197,66,0.35)'; ctx.lineWidth = 2; ctx.stroke();
       }
     } else if (mode === 'square-left') {
-      ctx.save(); rr(ctx, 36, 150, 320, 320, style.layout.radius); ctx.clip();
-      drawVideoCover(ctx, s.video, 36, 150, 320, 320, effFraming); ctx.restore();
-      rr(ctx, 36, 150, 320, 320, style.layout.radius);
+      const b = boxGeometry('square-left', ringSize);
+      ctx.save(); rr(ctx, b.x, b.y, b.w, b.h, style.layout.radius); ctx.clip();
+      drawVideoFixed(ctx, s.video, effFraming); ctx.restore();
+      rr(ctx, b.x, b.y, b.w, b.h, style.layout.radius);
       ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
     } else { // mobile frame
-      const mw = 380, mh = 800, mx = (STAGE_W - mw) / 2, my = 56;
+      const mb = boxGeometry('mobile', ringSize); const mw = mb.w, mh = mb.h, mx = mb.x, my = mb.y;
       ctx.fillStyle = '#0A0A0C'; rr(ctx, mx - 10, my - 10, mw + 20, mh + 20, 44); ctx.fill();
       ctx.save(); rr(ctx, mx, my, mw, mh, 36); ctx.clip();
-      drawVideoCover(ctx, s.video, mx, my, mw, mh, effFraming); ctx.restore();
+      drawVideoFixed(ctx, s.video, effFraming); ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       rr(ctx, STAGE_W / 2 - 52, my + 14, 104, 8, 4); ctx.fill();
     }

@@ -172,3 +172,27 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
   assert.ok(ui.includes('cm-steps') && ui.includes('cm-tabs') && ui.includes('cm-style-card'),
     'CutMaster-pray-same design: pill step bar, tab bar, style card');
 });
+
+test('ring/box resize: centre fixed, diameter changes, image fixed window', async () => {
+  const { ringGeometry, boxGeometry } = await import('../src/cutmaster/sceneDraw.ts');
+  const small = ringGeometry(30), mid = ringGeometry(59), big = ringGeometry(92);
+  assert.equal(small.cx, mid.cx); assert.equal(mid.cx, big.cx);
+  assert.equal(small.cy, mid.cy); assert.equal(mid.cy, big.cy);
+  assert.ok(small.d < mid.d && mid.d < big.d);
+  assert.ok(Math.abs(mid.d - 424.8) < 0.1);
+  const b1 = boxGeometry('square-left', 40), b2 = boxGeometry('square-left', 80);
+  assert.equal(b1.x + b1.w / 2, b2.x + b2.w / 2);
+  assert.equal(b1.y + b1.h / 2, b2.y + b2.h / 2);
+  assert.ok(b2.w > b1.w);
+  const { readFileSync } = await import('node:fs');
+  const draw = readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
+  assert.ok(draw.includes('drawVideoFixed'), 'fixed image draw');
+  assert.ok(!draw.includes('cy = 90 + d / 2'), 'centre no longer moves with size');
+  const ui = readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
+  for (const extra of ['Background override', 'SFX test', 'Voice volume', 'Word pop', 'Timeline-এ silence cut']) {
+    assert.ok(!ui.includes(extra), 'extra control delete: ' + extra);
+  }
+  for (const label of ['Copy only', 'Cut short pauses', 'How loud the effects are', 'Use a cleaned voice', 'fit this scene']) {
+    assert.ok(ui.includes(label), label);
+  }
+});

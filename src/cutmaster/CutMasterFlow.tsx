@@ -29,15 +29,15 @@ import { STAGE_H, STAGE_W, drawSceneFrame, type Framing, type SceneOverlay } fro
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
 const PROVIDERS = [
-  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app', hint: 'Audio file ta Gemini-te din, prompt paste korun — audio shune JSON dibe.' },
-  { id: 'ai-studio', name: 'AI Studio', url: 'https://aistudio.google.com/', hint: 'Audio file ta AI Studio-te din, prompt paste korun — audio shune JSON dibe.' },
-  { id: 'claude', name: 'Claude', url: 'https://claude.ai/', hint: 'Audio + prompt Claude-e din, JSON answer ta ekhane paste korun.' },
-  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', hint: 'Audio + prompt ChatGPT-te din, JSON answer ta ekhane paste korun.' },
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app', hint: 'Listens to audio. Good on a computer.' },
+  { id: 'ai-studio', name: 'AI Studio', url: 'https://aistudio.google.com/', hint: 'Listens to audio. Works on phones too. Start with this one.' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai/', hint: 'You type in what you said.' },
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', hint: 'You type in what you said.' },
 ] as const;
 const TABS = ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses'] as const;
 type Tab = (typeof TABS)[number];
 // Colour tab 10 swatch: blue/purple/rose/orange/yellow/green/sky/near-black/lime/pink
-const ACCENTS = ['#2563EB', '#793CD5', '#E11D48', '#F97316', '#EAB308', '#22C55E', '#38BDF8', '#17181C', '#C6F01C', '#EC4899'];
+const ACCENTS = ['#1F5BFF', '#7C3AED', '#E11D48', '#F97316', '#FACC15', '#16A34A', '#0EA5E9', '#111827', '#C6F01C', '#EC4899'];
 const FONTS: [string, string][] = [
   ['Hind Siliguri', '"Hind Siliguri",sans-serif'],
   ['Baloo Da 2', '"Baloo Da 2","Hind Siliguri",sans-serif'],
@@ -576,6 +576,20 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           const rect = e.currentTarget.getBoundingClientRect();
           const px = (e.clientX - rect.left) / rect.width;
           const py = (e.clientY - rect.top) / rect.height;
+          if (step === 0 && framing.mode !== 'full') {
+            // Drag on preview: ring/box boro-choto, image fixed.
+            const resize = (ev: PointerEvent) => {
+              const nx = (ev.clientX - rect.left) / rect.width;
+              const ny = (ev.clientY - rect.top) / rect.height;
+              const dist = Math.hypot(nx - 0.5, (ny - 302 / 1280) * (1280 / 720));
+              setFraming((f) => ({ ...f, ringSize: Math.round(Math.min(92, Math.max(30, dist * 200))) }));
+            };
+            resize(e.nativeEvent);
+            const up2 = () => { window.removeEventListener('pointermove', resize); window.removeEventListener('pointerup', up2); };
+            window.addEventListener('pointermove', resize);
+            window.addEventListener('pointerup', up2);
+            return;
+          }
           const hit = [...overlays].reverse().find((o) =>
             (o.scope === 'whole' || o.sceneId === activeScene?.id) &&
             Math.abs(o.x - px) < 0.22 && Math.abs(o.y - py) < 0.09);
@@ -601,7 +615,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     </div>
   );
 
-  const stylePicker = (
+  const stylePicker = (showReshuffle = false) => (
     <div className="space-y-2">
       <div className="cm-style-grid">
         {styles.map((s) => (
@@ -623,13 +637,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </button>
         ))}
       </div>
+{showReshuffle && (
       <button className="btn2" onClick={() => {
-        const modes: VideoMode[] = ['ring', 'full', 'square-left', 'mobile'];
-        const next = modes[(modes.indexOf(framing.mode) + 1) % modes.length];
+        // CutMaster: scene layout reshuffle (style same thake)
+        pushHistory();
         setReshuffle((n) => n + 1);
-        setFraming((f) => ({ ...f, mode: next }));
-        setNote(`Same style, arranged differently: ${next} (variant ${reshuffle + 2})`);
-      }}>Same style, arranged differently</button>
+        setScenes((prev) => prev.map((sc, i) => {
+          const opts = layoutsForScene(sc);
+          const def = opts[(i * 5 + reshuffle * 3 + 2) % opts.length];
+          return applySceneLayout(sc, def);
+        }));
+        setNote('Laying out the scenes… Same style, arranged differently');
+      }}>Same style, arranged differently</button>)}
     </div>
   );
 
@@ -693,7 +712,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </div>
           <div className="space-y-2">
             <h3 className="section-title">1. Bring the video — pick a style</h3>
-            {stylePicker}
+            {stylePicker()}
           </div>
           <label className="cm-drop">
             <span className="text-base font-bold">{file ? 'অন্য ভিডিও load করুন' : 'Drop your video here'}</span>
@@ -704,7 +723,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
           {file && (
             <>
-              <h4 className="font-bold">Ring / framing ঠিক করুন</h4>
+              <h4 className="font-bold">Ring / framing ঠিক করুন</h4><p className="muted text-[12px]">Preview-te drag korle ring/box boro-choto hobe, video screen-e fixed thakbe।</p>
               {preview}
               {framingControls}
               <button className="btn min-h-[56px] w-full text-base" disabled={!!busy} onClick={() => setStep(1)}>
@@ -743,7 +762,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 setNote('Clipboard হয়নি — নিচের prompt select করে copy করুন');
               }
             }}>
-              Copy prompt
+              Copy only
             </button>
             <a className="btn2 flex min-h-[52px] flex-1 items-center justify-center text-base"
               href={provider.url} target="_blank" rel="noreferrer">
@@ -873,10 +892,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   className="cm-tab" onClick={() => setTab(t)}>{t}</button>
               ))}
             </div>
-            {tab === 'Style' && stylePicker}
+            {tab === 'Style' && stylePicker(true)}
             {tab === 'Animation' && (
               <div className="space-y-3">
-                <p className="label">Scene layout — {(scenes.find((s) => s.id === selectedId) || activeScene)?.index !== undefined ? `scene ${((scenes.find((s) => s.id === selectedId) || activeScene)?.index ?? 0) + 1}` : ''}</p>
+                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `Scene ${t.index + 1} · ${layoutsForScene(t).length} fit this scene` : 'Scene নেই'; })()}</p>
                 <div className="flex flex-wrap gap-1">
                   {(() => {
                     const target = scenes.find((s) => s.id === selectedId) || activeScene;
@@ -890,36 +909,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     ));
                   })()}
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {([['pop', 'Pop'], ['fade-rise', 'Fade rise'], ['word-stagger', 'Word stagger'], ['none', 'None']] as [Entrance, string][]).map(([e, label]) => (
-                    <button key={e} className={entrance === e ? 'btn' : 'btn2'} onClick={() => setEntrance(e)}>{label}</button>
-                  ))}
-                </div>
-                <label className="block text-xs">Scene animation speed · {sceneMs}ms
-                  <input className="w-full" type="range" min={0} max={900} step={20} value={sceneMs}
-                    onChange={(e) => setSceneMs(Number(e.target.value))} />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={wordPop} onChange={(e) => setWordPop(e.target.checked)} /> Word pop
-                </label>
+
               </div>
             )}
             {tab === 'Text' && (
               <div className="space-y-3">
-                <div className="flex flex-wrap gap-1">
-                  {FONTS.map(([name, family]) => (
-                    <button key={name} className={fontFamily === family ? 'btn' : 'btn2'}
-                      style={{ fontFamily: family }} onClick={() => setFontFamily(family)}>{name}</button>
-                  ))}
-                </div>
-                <label className="block text-xs">Text size · {textScale.toFixed(2)}x
-                  <input className="w-full" type="range" min={0.7} max={1.5} step={0.05} value={textScale}
-                    onChange={(e) => setTextScale(Number(e.target.value))} />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={showSubtitle} onChange={(e) => setShowSubtitle(e.target.checked)} />
-                  Subtitle (চলতি শব্দে রং, নিচে scrim)
-                </label>
                 <label className="block text-xs">Voice sync · {voiceSync}
                   <input className="w-full" type="range" min={-50} max={50} step={1} value={voiceSync}
                     onChange={(e) => setVoiceSync(Number(e.target.value))} />
@@ -971,12 +965,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
                   </div>
                 ))}
-                {framingControls}
               </div>
             )}
             {tab === 'Colour' && (
               <div className="space-y-3">
-                <p className="label">Accent colour</p>
+                <p className="label">One colour for the whole video</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {ACCENTS.map((c) => (
                     <button key={c} title={c} aria-label={'Accent ' + c} onClick={() => setAccent(c)}
@@ -985,39 +978,28 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   ))}
                   <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Custom accent" />
                   <span className="text-xs">{accent}</span>
-                  <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep style own colour</button>
-                </div>
-                <p className="label">Background override</p>
-                <div className="flex items-center gap-2">
-                  <input type="color" value={bgOverride || style.gradient.from}
-                    onChange={(e) => setBgOverride(e.target.value)} aria-label="Background colour" />
-                  <button className="btn2" onClick={() => setBgOverride('')}>Style-এর background</button>
+                  <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep the style's own colour</button>
                 </div>
               </div>
             )}
             {tab === 'Sound' && (
               <div className="space-y-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={sfxOn} onChange={(e) => setSfxOn(e.target.checked)} />
-                  Scene SFX (pop/ding)
-                </label>
-                <label className="block text-xs">SFX volume · {sfxVol}%
+                <label className="block text-xs">How loud the effects are · {sfxVol}%
                   <input className="w-full" type="range" min={0} max={100} value={sfxVol}
-                    onChange={(e) => setSfxVol(Number(e.target.value))} />
+                    onChange={(e) => { setSfxVol(Number(e.target.value)); setSfxOn(Number(e.target.value) > 0); }} />
                 </label>
-                <label className="block text-xs">Voice volume · {voiceVol}%
-                  <input className="w-full" type="range" min={0} max={150} value={voiceVol}
-                    onChange={(e) => { setVoiceVol(Number(e.target.value)); if (voiceGainRef.current) voiceGainRef.current.gain.value = Number(e.target.value) / 100; }} />
-                </label>
-                <label className="block text-xs">Music loudness · {musicVol}%
-                  <input className="w-full" type="range" min={0} max={60} value={musicVol}
-                    onChange={(e) => setMusicVol(Number(e.target.value))} />
-                </label>
+                <p className="label">Music</p>
                 <div className="flex flex-wrap gap-1" role="group" aria-label="Music">
-                  {([['none', 'Music: None'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
+                  {([['none', 'None'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
                     <button key={m} className={musicMode === m ? 'btn' : 'btn2'} onClick={() => setMusicMode(m)}>{label}</button>
                   ))}
                 </div>
+                {musicMode !== 'none' && (
+                  <label className="block text-xs">How loud the music is · {musicVol}%
+                    <input className="w-full" type="range" min={0} max={100} value={musicVol}
+                      onChange={(e) => setMusicVol(Number(e.target.value))} />
+                  </label>
+                )}
                 {musicMode === 'own' && (
                   <label className="btn2 cursor-pointer">গান বেছে নিন
                     <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
@@ -1032,17 +1014,17 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     }} />
                   </label>
                 )}
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={cleanedVoice} onChange={(e) => setCleanedVoice(e.target.checked)} />
-                  Use cleaned voice
-                </label>
-                <button className="btn2" onClick={() => playSfx('pop')}>SFX test</button>
+                <p className="label">Voice</p>
+                <button className={cleanedVoice ? 'btn' : 'btn2'} aria-pressed={cleanedVoice}
+                  onClick={() => { setCleanedVoice((v) => !v); setNote(cleanedVoice ? 'আসল voice' : 'Cleaned voice চালু — পরের play/render থেকে'); }}>
+                  Use a cleaned voice
+                </button>
               </div>
             )}
             {tab === 'Pauses' && (
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-1">
-                  {([['short', 'Cut short'], ['all', 'Cut all'], ['none', 'Cut nothing']] as [PauseMode, string][]).map(([m, label]) => {
+                  {([['short', 'Cut short pauses'], ['all', 'Cut all pauses'], ['none', 'Cut nothing']] as [PauseMode, string][]).map(([m, label]) => {
                     const out = samples ? analyzeSamples(samples, 16000, { mode: m }).outputDuration : duration;
                     return (
                       <button key={m} className={pauseMode === m ? 'btn' : 'btn2'}
@@ -1052,14 +1034,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </div>
                 {silence && <p className="text-sm">{formatDurationReadout(silence)}</p>}
                 <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
-                  {keepWhole ? 'Silence cut আবার লাগান' : 'Keep whole video (cut ফেরত নিন)'}
+                  {keepWhole ? 'Silence cut আবার লাগান' : 'Keep the whole video'}
                 </button>
-                {props.onApplyCuts && file && silence && silence.cuts.length > 0 && (
-                  <button className="btn2" onClick={() => {
-                    const ok = props.onApplyCuts!(silence.segments, file);
-                    setNote(ok ? 'Silence cut timeline-এ বসল — Undo আছে' : 'Timeline-এ বসানো যায়নি (একটা intact clip লাগবে)');
-                  }}>Timeline-এ silence cut বসান</button>
-                )}
               </div>
             )}
           </div>
@@ -1081,7 +1057,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   </span>
                   <b>{s.index + 1}. {CUT_SCENE_LABEL[s.type]}</b>
                   <span className="muted">{fmt(s.start)}–{fmt(s.end)}</span>
-                  <span className="muted">drag = order · double-click = edit</span>
+                  <span className="muted">double-click = edit</span>
                   <span className="flex-1" />
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>
@@ -1104,43 +1080,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 )}
                 {editingId === s.id && (
                   <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
-                    <label className="block text-xs">Transcript
+                    <label className="block text-xs">What is being said
                       <textarea className="field w-full" rows={2} value={s.transcript}
                         onChange={(e) => patchScene(s.id, { transcript: e.target.value })} />
                     </label>
-                    <label className="block text-xs">বড় লাইন (প্রতি লাইনে একটা row)
+                    <label className="block text-xs">Text on screen (প্রতি লাইনে একটা row)
                       <textarea className="field w-full" rows={3} value={linesToText(s.lines)}
                         onChange={(e) => {
                           const hero = s.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
                           patchScene(s.id, { lines: textToLines(e.target.value, hero) });
                         }} />
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="block text-xs">Scene type / layout
-                        <select className="field w-full" value={s.type}
-                          onChange={(e) => patchScene(s.id, { type: e.target.value as CutSceneType })}>
-                          {CUT_SCENE_TYPES.map((t) => <option key={t} value={t}>{CUT_SCENE_LABEL[t]}</option>)}
-                        </select>
-                      </label>
-                      <label className="block text-xs">Video layout
-                        <select className="field w-full" value={s.layout || ''}
-                          onChange={(e) => patchScene(s.id, { layout: (e.target.value || undefined) as ResolvedScene['layout'] })}>
-                          <option value="">Style default</option>
-                          <option value="ring">Ring</option>
-                          <option value="full">Full video</option>
-                          <option value="square-left">Square + text</option>
-                          <option value="mobile">Mobile frame</option>
-                        </select>
-                      </label>
-                    </div>
-                    <label className="block text-xs">Scene text size · {(s.textScale || 1).toFixed(2)}x
-                      <input className="w-full" type="range" min={0.6} max={1.8} step={0.05} value={s.textScale || 1}
-                        onChange={(e) => patchScene(s.id, { textScale: Number(e.target.value) })} />
-                    </label>
-                    <label className="flex items-center gap-2 text-xs">Scene accent
-                      <input type="color" value={s.accent || accent}
-                        onChange={(e) => patchScene(s.id, { accent: e.target.value })} />
-                      <button className="btn2" onClick={() => patchScene(s.id, { accent: undefined })}>Global accent</button>
                     </label>
                   </div>
                 )}
