@@ -30,8 +30,8 @@ function dbLabel(volume: number): string {
 
 export default function SoundPanel({ onAdd }: { onAdd?: (t: string) => void }) {
   const [voiceVolume, setVoiceVolume] = useState(90);
-  const [musicVolume, setMusicVolume] = useState(20);
-  const [sfxVolume, setSfxVolume] = useState(60);
+  const [musicVolume, setMusicVolume] = useState(25);
+  const [sfxVolume, setSfxVolume] = useState(70);
   const [musicOn, setMusicOn] = useState(false);
   const [duckUnderVoice, setDuckUnderVoice] = useState(true);
   const [noiseReduction, setNoiseReduction] = useState(true);
