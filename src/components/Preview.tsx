@@ -228,20 +228,20 @@ export default function Preview({
   const subtitleWidth = layout === 'mobile-tab' ? 'w-[60%]' : 'w-[90%]';
 
   return (
-    <section className="preview-panel card flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-gray-900">Preview</h2>
-        <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
-          <span className="rounded-full bg-gray-100 px-2.5 py-1">9:16 · 1080×1920</span>
-          <span className="max-w-36 truncate rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
+    <section className="flex h-full min-h-0 min-w-0 flex-col bg-preview" aria-label="Video preview">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-3">
+        <h2 className="text-[13px] font-semibold text-ink-primary">Preview</h2>
+        <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-ink-secondary">
+          <span className="rounded-sm bg-surface-raised px-2 py-1">9:16 · 1080×1920</span>
+          <span className="max-w-36 truncate text-ink-muted">
             {layout || 'full'}
           </span>
         </div>
       </div>
 
-      <div className="flex justify-center">
+      <div className="preview-viewport">
         <div
-          className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
+          className="preview-stage relative shrink-0 cursor-pointer select-none overflow-hidden bg-[#08090B] ring-1 ring-border-default"
           style={{
             
             containerType: 'inline-size',
@@ -335,12 +335,12 @@ export default function Preview({
         </div>
       </div>
 
-      <div className="mx-auto mt-3 flex h-[52px] w-full max-w-[440px] shrink-0 items-center gap-2.5 rounded-md bg-[#14161A] px-3 shadow-lg ring-1 ring-white/10">
+      <div className="preview-controls flex h-[52px] shrink-0 items-center gap-2 border-t border-border-subtle bg-toolbar px-3">
         <button
           type="button"
           onClick={togglePlaying}
           aria-label={playing ? 'Pause' : 'Play'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#FF8A50] text-[#20140D] text-white shadow-md shadow-orange-500/30 transition hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-hover text-ink-primary transition-colors duration-150 hover:bg-surface-active"
         >
           {playing ? (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
@@ -358,19 +358,19 @@ export default function Preview({
           type="button"
           onClick={() => setTime(Math.max(0, safeTime - 5))}
           aria-label="Back 5 seconds"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="atlas-ghost atlas-icon shrink-0"
         >
           <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M11 5 4 12l7 7M20 5l-7 7 7 7" />
           </svg>
         </button>
-        <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-white">
+        <span className="timecode w-14 shrink-0 text-right text-ink-primary">
           {formatTime(safeTime)}
         </span>
         <input
           type="range"
           aria-label="Scrub preview"
-          className="min-w-0 flex-1 cursor-pointer accent-[#F97316]"
+          className="atlas-range min-w-0 flex-1"
           min={0}
           max={safeDuration}
           step={0.1}
@@ -378,14 +378,14 @@ export default function Preview({
           disabled={safeDuration === 0}
           onChange={(event) => setTime(Number(event.target.value))}
         />
-        <span className="w-12 shrink-0 text-xs font-semibold tabular-nums text-gray-400">
+        <span className="timecode w-14 shrink-0 text-ink-secondary">
           {formatTime(safeDuration)}
         </span>
         <button
           type="button"
           onClick={() => setTime(Math.min(safeDuration, safeTime + 5))}
           aria-label="Forward 5 seconds"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="atlas-ghost atlas-icon shrink-0"
         >
           <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m13 5 7 7-7 7M4 5l7 7-7 7" />

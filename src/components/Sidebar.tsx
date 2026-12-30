@@ -31,35 +31,34 @@ const sections:{title:string;items:Item[]}[]=[
   {tab:'Export',label:'Export',hint:'Download video',path:'M12 3v12M7 10l5 5 5-5M5 21h14'}]}];
 
 function Icon({path,className='h-5 w-5'}:{path:string;className?:string}){
- return <svg aria-hidden="true" className={`${className} block shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
+ return <svg aria-hidden="true" className={`${className} block shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={path}/></svg>;
 }
 
 function NavItem({item,active,onPick}:{item:Item;active:boolean;onPick:(t:EditorTab)=>void}){
- return <button type="button" title={item.hint} onClick={()=>onPick(item.tab)} aria-current={active?'page':undefined}
-  className={`relative flex h-[42px] w-full shrink-0 items-center gap-3 rounded-md px-3 py-0 text-left text-sm transition-colors [transform:none] active:[transform:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 ${active
-   ?'bg-[#FF8A50]/10 font-semibold text-[#C25E2E] dark:bg-[#FF8A50]/15 dark:text-[#FF8A50]'
-   :'font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-[#c6cdd8] dark:hover:bg-[#181A1F] dark:hover:text-white'}`}>
-  {active&&<span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#FF8A50]"/>}
-  <span className={`nav-icon flex h-5 w-5 shrink-0 items-center justify-center ${active?'text-[#FF8A50]':'text-gray-400 dark:text-[#9aa3b2]'}`}><Icon path={item.path}/></span>
-  <span className="nav-label min-w-0 flex-1 truncate">{item.label}</span>
+ return <button type="button" title={item.label+" — "+item.hint} aria-label={item.label} onClick={()=>onPick(item.tab)} aria-current={active?'page':undefined}
+  className={`atlas-nav-item relative flex min-h-10 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[13px] transition-colors duration-150 ${active
+   ?'bg-surface-hover font-semibold text-accent-ink'
+   :'font-medium text-ink-secondary hover:bg-surface-hover hover:text-ink-primary'}`}>
+  <Icon path={item.path}/>
+  <span className="atlas-nav-label min-w-0 flex-1 truncate">{item.label}</span>
  </button>;
 }
 
 function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
- return <nav aria-label="Editor" className="space-y-5 p-2.5">
+ return <nav aria-label="Editor" className="atlas-nav-sections space-y-3 p-2">
   {sections.map(s=><div key={s.title}>
-   <p className="nav-section-title px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400 dark:text-[#7c8698]">{s.title}</p>
-   <div className="space-y-0.5">{s.items.map(it=><NavItem key={it.tab} item={it} active={tab===it.tab} onPick={onPick}/>)}</div>
+   <p className="atlas-nav-heading px-3 pb-1 text-[11px] font-medium text-ink-muted">{s.title}</p>
+   <div className="space-y-1">{s.items.map(it=><NavItem key={it.tab} item={it} active={tab===it.tab} onPick={onPick}/>)}</div>
   </div>)}
  </nav>;
 }
 
 function Brand({onClose}:{onClose?:()=>void}){
- return <div className="flex h-[65px] shrink-0 items-center gap-3 border-b border-gray-100 px-4 py-0 dark:border-[#26282E]">
-  <img src="/logo-icon.webp" width={256} height={256} decoding="async" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#26282E]"/>
-  <p className="brand-title min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-gray-50">ATLAS Editor</p>
+ return <div className="flex items-center gap-3 border-b border-border-subtle px-3 py-3">
+  <img src="/logo-icon.webp" width={256} height={256} decoding="async" alt="" className="h-8 w-8 shrink-0 rounded-control object-cover"/>
+  <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-primary">ATLAS Editor</p>
   {onClose&&<button type="button" autoFocus aria-label="Close menu" onClick={onClose}
-   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:text-[#9aa3b2] dark:hover:bg-[#181A1F] dark:hover:text-white">
+   className="atlas-ghost atlas-icon shrink-0">
    <Icon path="M6 6l12 12M18 6L6 18"/></button>}
  </div>;
 }
@@ -79,12 +78,12 @@ export default function Sidebar({open,onClose,tab,setTab,onCopyJson,onDownloadJs
  },[drawer,onClose]);
 
  const pick=(x:EditorTab)=>{setTab(x);onClose();};
- const projectBtn='flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:border-[#26282E] dark:bg-[#181A1F] dark:text-[#c6cdd8] dark:hover:border-[#333b47] dark:hover:bg-[#222833] dark:hover:text-white';
+ const projectBtn='atlas-ghost flex min-h-10 items-center justify-center gap-2 text-xs border border-border-subtle';
 
- return drawer ? <div className="fixed inset-x-0 bottom-0 top-[52px] z-[60]" role="dialog" aria-modal="true" aria-label="Editor menu">
+ return drawer ? <div className="fixed inset-0 z-[400]" role="dialog" aria-modal="true" aria-label="Editor menu">
    <button type="button" aria-label="Close sidebar" onClick={onClose}
     className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-150 ${shown?'opacity-100':'opacity-0'}`}/>
-   <aside id="atlas-sidebar-drawer" className={`sidebar-drawer absolute bottom-0 left-0 top-0 flex w-[280px] max-w-[85vw] flex-col overflow-hidden border-r border-gray-200 bg-white shadow-2xl transition-transform duration-150 ease-out dark:border-[#26282E] dark:bg-[#14161A] ${shown?'translate-x-0':'-translate-x-full'}`}>
+   <aside id="atlas-sidebar-drawer" className={`sidebar-drawer absolute bottom-0 left-0 top-0 flex w-[280px] max-w-[85vw] flex-col overflow-hidden border-r border-border-subtle bg-panel shadow-modal transition-transform duration-150 ease-out ${shown?'translate-x-0':'-translate-x-full'}`}>
     <Brand onClose={onClose}/>
     <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
      <NavSections tab={tab} onPick={pick}/>

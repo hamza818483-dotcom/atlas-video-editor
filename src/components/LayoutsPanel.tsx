@@ -197,19 +197,19 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
     <section className="card p-4" aria-label="Layouts">
       <div className="mb-1 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Layouts</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <h2 className="text-[13px] font-semibold text-ink-primary">Layouts</h2>
+          <p className="mt-0.5 text-xs text-ink-secondary">
             Scene composition for the selected clip.
           </p>
         </div>
         {selected ? (
-          <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#FF8A50] ring-1 ring-emerald-200">
+          <span className="shrink-0 rounded-control bg-surface-raised px-2 py-1 text-[11px] font-medium text-accent-ink">
             {selected.name}
           </span>
         ) : null}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Choose a layout">
+      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Choose a layout">
         {LAYOUTS.map((option) => {
           const isSelected = option.id === layout;
           return (
@@ -219,10 +219,10 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
               onClick={() => setLayout(option.id)}
               aria-pressed={isSelected}
               title={option.name}
-              className={`group rounded-2xl border bg-white dark:bg-[#14161A] p-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50] focus-visible:ring-offset-2 ${
+              className={`group min-w-0 rounded-control border bg-surface-raised p-2 text-left transition-colors duration-150 ${
                 isSelected
-                  ? "border-[#FF8A50] shadow-sm ring-2 ring-[#FF8A50]/30"
-                  : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                  ? "border-accent ring-1 ring-accent"
+                  : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
               }`}
             >
               <Diagram id={option.id} />
@@ -230,12 +230,12 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
                 <span className="min-w-0">
                   <span
                     className={`block text-xs font-bold leading-tight ${
-                      isSelected ? "text-[#FF8A50]" : "text-slate-900"
+                      isSelected ? "text-accent-ink" : "text-ink-primary"
                     }`}
                   >
                     {option.name}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                  <span className="mt-0.5 block text-[11px] leading-snug text-ink-secondary">
                     {option.use}
                   </span>
                 </span>
@@ -243,12 +243,12 @@ export default function LayoutsPanel({ layout, setLayout }: LayoutsPanelProps) {
                   aria-hidden="true"
                   className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                     isSelected
-                      ? "border-[#FF8A50] bg-[#FF8A50]"
-                      : "border-slate-300 bg-white dark:bg-[#14161A] group-hover:border-slate-400"
+                      ? "border-accent bg-accent"
+                      : "border-border-strong bg-surface-raised group-hover:border-accent"
                   }`}
                 >
                   {isSelected ? (
-                    <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 text-white" fill="none">
+                    <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 text-ink-accent" fill="none">
                       <path
                         d="M1.5 5.5 4 8 8.5 2"
                         stroke="currentColor"
