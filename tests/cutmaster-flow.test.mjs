@@ -240,6 +240,8 @@ test('mismatch fixes: parts 2.33s, Message naming, CutMaster JSON schema', async
   assert.ok(app.includes('max-w-[1600px]'), 'desktop wide');
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.ok(css.includes('cm-edit-grid') && !css.includes('overflow-x: auto'), 'tab overflow na');
+  assert.ok(css.includes('.cm-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr))'), 'style card ek row 4ta');
+  assert.ok(!css.includes('repeat(5, minmax(0,1fr))') && !css.includes('repeat(2, minmax(0,1fr))'), 'style grid onno column na');
 });
 
 

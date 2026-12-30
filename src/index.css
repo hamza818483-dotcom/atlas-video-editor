@@ -66,13 +66,15 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 
 /* Style card: shudhu CutMaster 5ta — Reel Edit FREE, baki Premium */
-.cm-style-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
-@media (min-width: 640px) { .cm-style-grid { grid-template-columns: repeat(3, minmax(0,1fr)); } }
-.cm-style-card { position: relative; overflow: hidden; padding: 0; border: 1px solid var(--border-default); border-radius: 16px; background: var(--surface-raised); color: var(--text-primary); text-align: left; cursor: pointer; }
+/* Ek row-te 4ta card (5ta style = 4 + 1), shob screen-e */
+.cm-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.cm-style-card { position: relative; overflow: hidden; padding: 0; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-raised); color: var(--text-primary); text-align: left; cursor: pointer; }
 .cm-style-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.cm-style-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 4 / 3; padding: 12px; }
-.cm-style-name { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 14px; font-weight: 700; }
-.cm-badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.cm-style-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 4 / 3; padding: 8px; overflow: hidden; }
+.cm-style-card .cm-style-preview > span:nth-child(1) { font-size: clamp(8px, 2.4vw, 11px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-style-card .cm-style-preview > span:nth-child(2) { font-size: clamp(13px, 4.2vw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-style-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px; font-size: clamp(11px, 3vw, 14px); font-weight: 700; }
+.cm-badge { margin-left: auto; padding: 2px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .cm-badge-free { background: #16a34a; color: #fff; }
 .cm-badge-premium { background: #f5c542; color: #1a1206; }
 .cm-style-check { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; }
@@ -98,7 +100,6 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
   .cm-edit-grid .cm-preview-col { position: sticky; top: 76px; }
   .cm-preview-canvas { width: auto; height: min(calc(100dvh - 300px), 72dvh); max-width: 100%; }
   .cm-tabs { flex-wrap: wrap; border-radius: 24px; }
-  .cm-style-grid { grid-template-columns: repeat(5, minmax(0,1fr)); }
   .cm-frame-grid { display: grid; grid-template-columns: minmax(340px, 46%) minmax(0,1fr); gap: 20px; align-items: start; }
   .cm-frame-grid .cm-preview-canvas { height: min(calc(100dvh - 260px), 76dvh); }
 }
