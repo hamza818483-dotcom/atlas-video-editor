@@ -340,8 +340,8 @@ export interface TransitionsPanelProps {
   initialDuration?: number;
 }
 
-const RENDERED = new Set<TransitionName>(['hard-cut','fade','white-flash','blur-whip','punch-zoom','light-leak']);
-const CATEGORIES: Array<'All' | TransitionCategory> = ['All','Cut & Fade','Zoom & Motion','Light & Glitch'];
+const RENDERED = new Set<TransitionName>(['hard-cut','fade','white-flash','blur-whip','punch-zoom','light-leak','wipe','wipe-up','slide','slide-up','iris','zoom-out']);
+const CATEGORIES: Array<'All' | TransitionCategory> = ['All','Cut & Fade','Wipe & Slide','Zoom & Motion','Light & Glitch'];
 
 const initialDurations = (): Record<TransitionName, number> =>
   Object.fromEntries(TRANSITIONS.map((t) => [t.id, t.defaultDuration])) as Record<

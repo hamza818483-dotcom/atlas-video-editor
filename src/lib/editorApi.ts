@@ -1,3 +1,4 @@
+import {normalizeLayerStyle} from './layerStyle.ts';
 import type {CaptionCue,Clip,Project,SubtitleStyle,TrackKind} from '../types';
 import {normalizeTransform,normalizeKeyframes,normalizeEffects,bounded} from './clipVisuals.ts';
 import {migrateTimeline} from '../timeline/schema.ts';
@@ -5,13 +6,14 @@ export const EDITOR_API_VERSION='1.0.0';
 const finite=(v:unknown,fallback:number)=>Number.isFinite(Number(v))?Number(v):fallback;
 const tracks:TrackKind[]=['video','audio','text','stock','graphic','effect','adjustment'];
 let seq=1000; export const newClipId=()=>'c'+(++seq)+Date.now().toString(36);
-export function normalizeClip(raw:any,fallbackStart=0):Clip{
+export function normalizeClip(raw:any,fallbackStart=0,depth=0):Clip{
  const track=tracks.includes(raw?.track)?raw.track:'stock';
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
   start:Math.max(0,finite(raw?.start??fallbackStart,0)),duration:Math.max(.001,finite(raw?.duration??4,4)),
   color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
-  ...(['hard-cut','light-leak','white-flash','blur-whip','punch-zoom','fade'].includes(raw?.transitionIn?.id)?{transitionIn:{id:raw.transitionIn.id,duration:bounded(raw.transitionIn.duration,0,2,.5)}}:{}),
+  ...(['hard-cut','light-leak','white-flash','blur-whip','punch-zoom','fade','wipe','wipe-up','slide','slide-up','iris','zoom-out'].includes(raw?.transitionIn?.id)?{transitionIn:{id:raw.transitionIn.id,duration:bounded(raw.transitionIn.duration,0,2,.5)}}:{}),
   ...(raw?.transform?{transform:normalizeTransform(raw.transform)}:{}),
+  ...(raw?.layerStyle?{layerStyle:normalizeLayerStyle(raw.layerStyle)}:{}),
   ...(Array.isArray(raw?.keyframes)?{keyframes:normalizeKeyframes(raw.keyframes)}:{}),
   ...(Array.isArray(raw?.effects)?{effects:normalizeEffects(raw.effects)}:{}),
   ...(raw?.fadeIn!==undefined?{fadeIn:bounded(raw.fadeIn,0,60,0)}:{}),
@@ -19,7 +21,8 @@ export function normalizeClip(raw:any,fallbackStart=0):Clip{
   ...(['music','sfx'].includes(raw?.audioRole)?{audioRole:raw.audioRole}:{}),
   ...(raw?.src?{src:String(raw.src)}:{}),
   ...(['video','audio','image'].includes(raw?.mediaKind)?{mediaKind:raw.mediaKind}:{}),
-   ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),...(typeof raw?.trackId==='string'?{trackId:raw.trackId}:{}),...(Number.isInteger(raw?.startFrame)?{startFrame:raw.startFrame}:{}),...(Number.isInteger(raw?.durationFrames)?{durationFrames:raw.durationFrames}:{}),...(Number.isInteger(raw?.sourceInFrame)?{sourceInFrame:raw.sourceInFrame}:{}),...(Number.isInteger(raw?.sourceOutFrame)?{sourceOutFrame:raw.sourceOutFrame}:{}),...(Number.isInteger(raw?.sourceDurationFrames)?{sourceDurationFrames:raw.sourceDurationFrames}:{}),...(typeof raw?.mediaId==='string'?{mediaId:raw.mediaId}:{}),...(typeof raw?.groupId==='string'?{groupId:raw.groupId}:{}),
+  ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),...(typeof raw?.trackId==='string'?{trackId:raw.trackId}:{}),...(Number.isInteger(raw?.startFrame)?{startFrame:raw.startFrame}:{}),...(Number.isInteger(raw?.durationFrames)?{durationFrames:raw.durationFrames}:{}),...(Number.isInteger(raw?.sourceInFrame)?{sourceInFrame:raw.sourceInFrame}:{}),...(Number.isInteger(raw?.sourceOutFrame)?{sourceOutFrame:raw.sourceOutFrame}:{}),...(Number.isInteger(raw?.sourceDurationFrames)?{sourceDurationFrames:raw.sourceDurationFrames}:{}),...(typeof raw?.mediaId==='string'?{mediaId:raw.mediaId}:{}),...(typeof raw?.captionSourceId==='string'?{captionSourceId:raw.captionSourceId}:{}),...(typeof raw?.groupId==='string'?{groupId:raw.groupId}:{}),
+  ...(depth<8&&Array.isArray(raw?.compound?.children)?{compound:{children:raw.compound.children.map((c:any)=>normalizeClip(c,0,depth+1))}}:{}),
   ...(raw?.sourceOffset!==undefined?{sourceOffset:Math.max(0,finite(raw.sourceOffset,0))}:{}),
   ...(raw?.sourceDuration!==undefined?{sourceDuration:Math.max(0,finite(raw.sourceDuration,0))}:{}),
   ...(raw?.rate!==undefined?{rate:Math.max(.25,Math.min(4,finite(raw.rate,1)))}:{}),
@@ -75,7 +78,7 @@ export function normalizeProject(raw:any,current:Project):Project{
  const sub={...current.subtitle,...(raw.subtitle||{})} as SubtitleStyle;
  const extra=clipsFromMarkersAndOverlays(raw);
  const baseClips=Array.isArray(raw.clips)?raw.clips.map((c:any)=>normalizeClip(c)):null;
- const timelineInput=raw.timeline??(baseClips?{...(current.timeline??{}),clips:baseClips}:current.timeline??current.clips);
+ const timelineInput=(raw.timeline?{...raw.timeline,clips:(Array.isArray(raw.timeline.clips)?raw.timeline.clips:[]).map((c:any)=>normalizeClip(c))}:null)??(baseClips?{...(current.timeline??{}),clips:baseClips}:current.timeline??current.clips);
  const timeline=migrateTimeline(timelineInput);
  // Append marker/overlay clips the timeline does not already carry.
  const known=new Set(timeline.clips.map((c:any)=>c.id));
@@ -85,7 +88,8 @@ export function normalizeProject(raw:any,current:Project):Project{
  return {schemaVersion:2,timeline:finalTimeline,name:String(raw.name||current.name),
   clips:finalTimeline.clips,
   cues,
-  compare:raw.compare!==false,
+  cueSource:typeof raw.cueSource==='string'?raw.cueSource:undefined,
+  compare:typeof raw.compare==='boolean'?raw.compare:undefined,
   subtitle:{small:String(sub.small||''),hero:String(sub.hero||''),heroColor:String(sub.heroColor||'#F5A623'),
    gradient:!!sub.gradient,scrimOpacity:Math.min(.85,Math.max(0,Number(sub.scrimOpacity??.42))),
    size:Number(sub.size||1),entrance:String(sub.entrance||'fade-blur-drift'),sfx:sub.sfx!==false},

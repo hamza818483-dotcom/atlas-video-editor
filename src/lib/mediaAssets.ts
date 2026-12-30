@@ -1,3 +1,4 @@
+import {listMediaFiles} from '../timeline/persistence';
 export type MediaKind='video'|'audio'|'image';
 export interface MediaAsset {id:string;name:string;url:string;kind:MediaKind;size:number;duration:number;file?:File}
 export function probeMedia(url:string,kind:MediaKind):Promise<number>{
@@ -30,11 +31,11 @@ function openMediaDB():Promise<IDBDatabase>{
   });
 }
 export async function storeAsset(asset:MediaAsset){
-  if(!asset.file||asset.file.size>25*1048576)return; // phone-minimal cap
+  if(!asset.file)return;
   const db=await openMediaDB();
   try{await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction('assets','readwrite');
-    tx.objectStore('assets').put({id:asset.id,name:asset.name,kind:asset.kind,size:asset.size,duration:asset.duration,file:asset.file,savedAt:Date.now()});
+    tx.objectStore('assets').put({id:asset.id,name:asset.name,kind:asset.kind,size:asset.size,duration:asset.duration,file:asset.file});
     tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   })}finally{db.close()}
 }
@@ -48,11 +49,29 @@ export async function restoreAsset(id:string):Promise<MediaAsset|null>{
 }
 
 /** Restore a browser-local library independently from timeline references. */
-export async function listStoredAssets():Promise<MediaAsset[]>{
+async function listLegacyAssets():Promise<MediaAsset[]>{
   const db=await openMediaDB();
   try{return await new Promise((resolve,reject)=>{
     const req=db.transaction('assets','readonly').objectStore('assets').getAll();
     req.onsuccess=()=>resolve(req.result.filter(v=>v?.file instanceof Blob).map(v=>({...v,url:URL.createObjectURL(v.file)})));
     req.onerror=()=>reject(req.error);
   })}finally{db.close()}
+}
+
+/** Recover canonical and old library assets, even if unused by the active timeline. */
+export async function listStoredAssets():Promise<MediaAsset[]>{
+ const canonical=await listMediaFiles().catch(()=>[]);
+ const seen=new Set<string>(),out:MediaAsset[]=[];
+ for(const row of canonical){
+  try{
+   const file=row.blob instanceof File?row.blob:new File([row.blob],row.name,{type:row.mime});
+   const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':null;if(!kind)continue;
+   let asset:MediaAsset;
+   if(row.duration&&Number.isFinite(row.duration))asset={id:row.id,name:row.name,url:URL.createObjectURL(file),kind,size:file.size,duration:row.duration,file};
+   else asset={...await makeAsset(file),id:row.id};
+   seen.add(row.id);out.push(asset);
+  }catch{/* broken asset is left for relinking */}
+ }
+ for(const a of await listLegacyAssets().catch(()=>[])){if(seen.has(a.id))URL.revokeObjectURL(a.url);else out.push(a)}
+ return out;
 }

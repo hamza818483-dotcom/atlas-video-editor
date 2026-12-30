@@ -24,12 +24,15 @@ interface EffectDef {
 
 const EFFECTS: EffectDef[] = [
   { id: 'punch-zoom', name: 'Punch Zoom', desc: 'Hard cut-in on the spoken word', group: 'Motion', min: 130, max: 160, step: 1, def: 145, unit: '%' },
-  { id: 'speed-ramp', name: 'Speed Ramp', desc: 'Ease in slow, snap back to speed', group: 'Motion', min: 50, max: 300, step: 5, def: 150, unit: '%' },
-  { id: 'freeze-frame', name: 'Freeze Frame', desc: 'Hold the frame, keep audio running', group: 'Motion', min: 0.5, max: 3, step: 0.1, def: 1, unit: 's' },
   { id: 'blur-whip', name: 'Blur Whip', desc: 'Motion-blur whip between shots', group: 'Motion', min: 0, max: 60, step: 1, def: 24, unit: 'px' },
   { id: 'warm-grade', name: 'Warm Grade', desc: 'Warm colour wash', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 40, unit: '%' },
   { id: 'light-leak', name: 'Light Leak', desc: 'Warm flare bleeding from the edge', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 35, unit: '%' },
   { id: 'white-flash', name: 'White Flash', desc: 'Soft flash at the clip start', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 70, unit: '%' },
+  { id: 'blur', name: 'Blur', desc: 'Softens the entire clip', group: 'Focus', min: 0, max: 40, step: 1, def: 8, unit: 'px' },
+  { id: 'sharpen', name: 'Sharpen', desc: 'Enhances local edge detail', group: 'Focus', min: 0, max: 100, step: 1, def: 35, unit: '%' },
+  { id: 'vignette', name: 'Vignette', desc: 'Darkens edges of the image', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 55, unit: '%' },
+  { id: 'grain', name: 'Film Grain', desc: 'Source-timed synthetic film texture', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 30, unit: '%' },
+  { id: 'glow', name: 'Glow', desc: 'Soft screen-blended luminance bloom', group: 'Light & Colour', min: 0, max: 100, step: 1, def: 45, unit: '%' },
   { id: 'background-blur', name: 'Background Blur', desc: 'Fit clip over a blurred copy', group: 'Focus', min: 0, max: 40, step: 1, def: 16, unit: 'px' },
 ];
 
@@ -88,6 +91,11 @@ function previewStyle(effect: EffectDef, value: number): CSSProperties {
       };
     case 'freeze-frame':
       return { ...base, filter: `saturate(${1.6 - value / 4}) contrast(1.1)` };
+    case 'blur': return {...base,filter:`blur(${value/3}px)`};
+    case 'sharpen': return {...base,filter:`contrast(${1+value/100})`};
+    case 'vignette': return {background:`radial-gradient(ellipse,transparent 20%,rgba(0,0,0,${value/100}) 100%),linear-gradient(135deg,#334155,#0f766e)`};
+    case 'grain': return {...base,background:`repeating-linear-gradient(45deg,rgba(255,255,255,${value/300}) 0 1px,transparent 1px 3px),linear-gradient(135deg,#334155,#0f766e)`};
+    case 'glow': return {background:`radial-gradient(circle,rgba(255,239,170,${value/100}),transparent 70%),linear-gradient(135deg,#334155,#0f766e)`};
     case 'background-blur':
       return { ...base, filter: `blur(${Math.min(value / 3, 12)}px)`, transform: 'scale(1.2)' };
     default:

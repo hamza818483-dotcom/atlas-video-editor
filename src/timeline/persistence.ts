@@ -51,11 +51,21 @@ export async function loadTimelineProject(id: string): Promise<StoredTimeline | 
   const value = await requestResult(tx.objectStore(PROJECTS).get(id)) as StoredTimeline | undefined;
   return value ? { ...value, state: migrateTimeline(value.state) } : null;
 }
-export async function putMediaFile(file: File, id = 'media-' + (crypto.randomUUID?.() ?? Date.now().toString(36))): Promise<TimelineMedia> {
+export async function putMediaFile(file: File, id = 'media-' + (crypto.randomUUID?.() ?? Date.now().toString(36)), duration?:number): Promise<TimelineMedia> {
   const meta: TimelineMedia = { id, name: file.name, mime: file.type, size: file.size, lastModified: file.lastModified };
-  if (file.size > 25 * 1048576) return meta; // phone-minimal cap: blob persist na
   const db = await openDB(); const tx = db.transaction(MEDIA, 'readwrite');
-  tx.objectStore(MEDIA).put({ ...meta, blob: file, savedAt: Date.now() }); await transactionDone(tx); return meta;
+  if(typeof window!=='undefined'&&window.innerWidth<1024){
+    const all=await requestResult(tx.objectStore(MEDIA).getAll()) as StoredMediaFile[];
+    const used=all.filter(a=>a.id!==id).reduce((sum,a)=>sum+(a.blob?.size??a.size??0),0);
+    if(used+file.size>25*1048576){tx.abort();throw new Error('Phone media cache limit (25 MB); file is available in this tab only. Relink after reload.')}
+  }
+  tx.objectStore(MEDIA).put({ ...meta, blob: file, duration, savedAt:Date.now() }); await transactionDone(tx); return meta;
+}
+export interface StoredMediaFile extends TimelineMedia{blob:Blob;duration?:number;savedAt?:number}
+export async function listMediaFiles():Promise<StoredMediaFile[]>{
+ const db=await openDB(),tx=db.transaction(MEDIA,'readonly');
+ const all=await requestResult(tx.objectStore(MEDIA).getAll()) as StoredMediaFile[];
+ return all.filter(v=>v.blob instanceof Blob);
 }
 export async function getMediaBlob(id: string): Promise<Blob | null> {
   const db = await openDB(); const tx = db.transaction(MEDIA, 'readonly');

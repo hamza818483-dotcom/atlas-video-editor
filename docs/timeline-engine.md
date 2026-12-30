@@ -66,6 +66,44 @@ Crop and mask coordinates are output-layer frame-relative, not source tracking.
 The processing is CPU-based on a reusable transparent canvas; 1080p and high
 frame rates may be slower, especially on mobile. These are SDR corrections,
 not an HDR/log colour-management system, and not a full Lumetri replacement.
-Pen masks, tracked masks, track mattes, adjustment-layer stacking, curves,
-HSL secondary, LUTs, wheels and scopes are not provided by this batch.
+Pen masks, tracked masks, track mattes, adjustment-layer stacking, HSL secondary
+and colour wheels remain follow-up work.
 The layer test checks actual decoded export pixels after undo/redo and reload.
+
+### Advanced colour and visual effects
+
+The Colour correction section also has master/R/G/B five-point piecewise-linear
+curves and 3D .cube import (2–33 samples per axis, 4 MB input limit, red-fastest
+data, optional domain bounds, trilinear interpolation). LUTs are attached to the
+actual clip and retained in project history/persistence. The shared renderer
+uses cached normalized LUTs. The inspector's signal monitors sample the edited
+preview at low resolution while open: RGB histogram, luma waveform and Cb/Cr
+vectorscope. These are SDR approximation monitors, not calibrated broadcast/HDR
+scopes. The CPU pipeline can reduce playback/export frame rate with heavy grading.
+
+Effects now include steady blur, local-edge sharpen, frame-space vignette,
+deterministic source-timed film grain and screen-blended glow in addition to
+the original six supported effects. Applied intensity is editable on the
+selected clip. Unsupported speed-ramp/freeze entries are hidden until the time
+engine supports them. Wipe, wipe up, slide, slide up, iris and zoom-out entrance
+effects are enabled in the transition library; these are clip entrances, not
+a full two-source overlap/handle-based transition engine. Preview and export
+use the same code for the effect and entrance calculations.
+
+### Concurrent main updates and mobile storage
+
+The share-link cue normalization, marker/overlay import, sparse auto-SFX
+planning and preview head-tracking additions were reconciled with the
+validated timeline engine. Source-less known SFX markers are synthesized to
+deterministic local PCM media for actual preview/export without a hidden undo
+step, and regenerate after reload. Live head tracking is experimental,
+opt-in, requires FaceDetector and follows the preview only; export uses the
+current fixed pan until a time-indexed tracking solution exists.
+
+New imported media uses a single canonical IndexedDB store. Legacy library
+assets remain readable (including unused assets). On phones, new media blobs
+are cached only within a 25 MB budget; over-budget media remains usable in
+the current tab with an explicit relink-after-reload warning. Desktop has no
+new artificial cap. Automatic cleanup removes duplicate records with a
+canonical counterpart but does not discard the only copy or trim project
+versions; the explicit confirmed clear-storage action can remove saved media.

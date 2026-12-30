@@ -1,7 +1,8 @@
+import {ColorScopes} from './ColorScopes';
 import {LayerControls} from './LayerControls';
 import {TransformGraph} from './TransformGraph';
 import type { Clip,ClipTransform } from '../types';
-import {transformAt,writeKeyframe,DEFAULT_TRANSFORM} from '../lib/clipVisuals';
+import {transformAt,writeKeyframe,DEFAULT_TRANSFORM,EFFECT_LIMITS} from '../lib/clipVisuals';
 import {sourceTime,kindOf} from '../lib/composition';
 
 export interface InspectorProps {
@@ -221,10 +222,10 @@ export default function Inspector({ selected, time,onSeek,onDelete, onDuplicate,
           <p className="text-xs muted">Adjust transform at the playhead to animate between keyframes.</p>
           {selected.keyframes?.filter(k=>k.at>=sourceTime(selected,selected.start)-.002&&k.at<=sourceTime(selected,selected.start+selected.duration)+.002).map(k=><div key={k.at} className="flex items-center gap-2"><button className="btn2 flex-1" onClick={()=>onSeek(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}>Go to {seconds(selected.start+(k.at-(selected.sourceOffset??0))/(selected.rate??1))}</button><button className="atlas-ghost" aria-label={'Remove keyframe '+k.at} onClick={()=>onUpdate?.({keyframes:selected.keyframes?.filter(v=>v.at!==k.at)})}>×</button></div>)}
           {onUpdate&&<TransformGraph clip={selected} time={time} locked={locked} onUpdate={onUpdate} onSeek={onSeek}/>}
-          {!!selected.effects?.length&&<div className="space-y-2"><h3 className="label">Applied effects</h3>{selected.effects.map(effect=><div className="flex justify-between items-center" key={effect.id}><span className="text-xs">{effect.id} · {effect.value}</span><button type="button" className="atlas-ghost text-xs" aria-label={'Remove '+effect.id} onClick={()=>onUpdate?.({effects:selected.effects?.filter(v=>v.id!==effect.id)})}>Remove</button></div>)}</div>}
+          {!!selected.effects?.length&&<div className="space-y-2"><h3 className="label">Applied effects</h3>{selected.effects.map(effect=><div className="flex justify-between items-center" key={effect.id}><label className="min-w-0 flex-1 text-xs">{effect.id}<input type="number" aria-label={effect.id+' intensity'} className="field" min={EFFECT_LIMITS[effect.id][0]} max={EFFECT_LIMITS[effect.id][1]} disabled={locked} value={effect.value} onChange={e=>onUpdate?.({effects:selected.effects?.map(v=>v.id===effect.id?{...v,value:Math.max(EFFECT_LIMITS[effect.id][0],Math.min(EFFECT_LIMITS[effect.id][1],+e.target.value))}:v)})}/></label><button type="button" className="atlas-ghost text-xs" aria-label={'Remove '+effect.id} onClick={()=>onUpdate?.({effects:selected.effects?.filter(v=>v.id!==effect.id)})}>Remove</button></div>)}</div>}
         </section>}
 
-        {visual&&selected.track!=='text'&&onUpdate&&<LayerControls clip={selected} locked={locked} onUpdate={onUpdate}/>}
+        {visual&&selected.track!=='text'&&onUpdate&&<><LayerControls clip={selected} locked={locked} onUpdate={onUpdate}/><ColorScopes/></>}
         <section className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
           <button type="button" onClick={onDuplicate} className="btn2">
             Duplicate

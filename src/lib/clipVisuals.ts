@@ -2,7 +2,7 @@ import type {Clip,ClipTransform,TransformKeyframe,VisualEffect,KeyframeEasing} f
 import {sourceTime} from './composition.ts';
 
 export const DEFAULT_TRANSFORM:ClipTransform={opacity:100,scale:100,x:0,y:0,rotation:0};
-export const EFFECT_LIMITS={ 'punch-zoom':[130,160], 'blur-whip':[0,60], 'warm-grade':[0,100], 'light-leak':[0,100], 'white-flash':[0,100], 'background-blur':[0,40] } as const;
+export const EFFECT_LIMITS={ 'punch-zoom':[130,160], 'blur-whip':[0,60], 'warm-grade':[0,100], 'light-leak':[0,100], 'white-flash':[0,100], 'background-blur':[0,40], 'blur':[0,40], 'sharpen':[0,100], 'vignette':[0,100], 'grain':[0,100], 'glow':[0,100] } as const;
 export const bounded=(v:unknown,min:number,max:number,fallback:number)=>typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 export function normalizeTransform(v:any):ClipTransform{
  return {opacity:bounded(v?.opacity,0,100,100),scale:bounded(v?.scale,10,250,100),x:bounded(v?.x,-100,100,0),y:bounded(v?.y,-100,100,0),rotation:bounded(v?.rotation,-180,180,0)};

@@ -21,6 +21,7 @@ with TemporaryDirectory() as temp:
   page.get_by_label('Upload video, audio or image files').set_input_files([str(red),str(blue)])
   page.wait_for_function('ATLAS_EDITOR.getTimeline().clips.length===1')
   expect(page.get_by_role('img',name='blue.png',exact=True)).to_be_visible()
+  page.wait_for_function('''async()=>{const request=indexedDB.open("atlas-video-editor-timeline",1);const db=await new Promise((ok,fail)=>{request.onsuccess=()=>ok(request.result);request.onerror=fail});const count=await new Promise(ok=>{const r=db.transaction("media").objectStore("media").count();r.onsuccess=()=>ok(r.result)});db.close();return count===2}''')
   page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
   expect(page.get_by_role('img',name='blue.png',exact=True)).to_be_visible()
   page.evaluate('ATLAS_EDITOR.seek(1.5)')
