@@ -56,7 +56,7 @@ function NavSections({tab,onPick}:{tab:string;onPick:(t:EditorTab)=>void}){
 
 function Brand({onClose}:{onClose?:()=>void}){
  return <div className="flex h-[65px] shrink-0 items-center gap-3 border-b border-gray-100 px-4 py-0 dark:border-[#26282E]">
-  <img src="/logo-icon.png" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#26282E]"/>
+  <img src="/logo-icon.webp" width={256} height={256} decoding="async" alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-100 object-cover dark:border-[#26282E]"/>
   <p className="brand-title min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-gray-50">ATLAS Editor</p>
   {onClose&&<button type="button" autoFocus aria-label="Close menu" onClick={onClose}
    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A50]/60 dark:text-[#9aa3b2] dark:hover:bg-[#181A1F] dark:hover:text-white">

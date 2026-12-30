@@ -356,7 +356,7 @@ export default function SceneDetection({ onAdd }: Props) {
               key={`${cut.time}-${index}`}
               className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-2"
             >
-              <img
+              <img loading="lazy" decoding="async"
                 src={cut.thumb}
                 alt={`Frame at ${formatTimecode(cut.time)}`}
                 className="h-9 w-16 shrink-0 rounded object-cover"

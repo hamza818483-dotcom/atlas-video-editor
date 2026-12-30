@@ -212,7 +212,7 @@ export default function ColorMatch({ onAdd }: { onAdd?: (t: string) => void }) {
       />
       {slot ? (
         <>
-          <img src={slot.url} alt={label} className="max-h-28 w-full rounded object-contain" />
+          <img loading="lazy" decoding="async" src={slot.url} alt={label} className="max-h-28 w-full rounded object-contain" />
           <span className="w-full truncate text-xs font-medium text-zinc-300">{slot.name}</span>
           <span className="text-[11px] text-zinc-500">
             {slot.analysis ? "Click or drop to replace" : "Analysing..."}
@@ -353,14 +353,14 @@ export default function ColorMatch({ onAdd }: { onAdd?: (t: string) => void }) {
         {source ? (
           <>
             <div className="relative overflow-hidden rounded-md border border-zinc-800 bg-black">
-              <img
+              <img loading="lazy" decoding="async"
                 src={source.url}
                 alt="Source before colour match"
                 className="block max-h-[420px] w-full object-contain"
                 draggable={false}
               />
               {view !== "before" && (
-                <img
+                <img loading="lazy" decoding="async"
                   src={source.url}
                   alt="Source after colour match"
                   className="absolute inset-0 h-full w-full object-contain"

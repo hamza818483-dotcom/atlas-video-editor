@@ -625,7 +625,7 @@ export default function LumetriScopes() {
               </span>
             </div>
             {preview ? (
-              <img
+              <img loading="lazy" decoding="async"
                 src={preview}
                 alt="Frame being analysed by the scopes"
                 className="aspect-video w-full rounded border border-zinc-800 bg-zinc-950 object-contain"

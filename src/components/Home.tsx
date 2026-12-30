@@ -53,7 +53,7 @@ export default function Home({onOpen,onAllTools,onVideo,onSample}:{onOpen:(t:Edi
    </div>
    <div className="home-phone" aria-hidden="true">
     <div className="home-phone-screen">
-     <img src="/logo-icon.png" alt=""/>
+     <img src="/logo-icon.webp" width={256} height={256} decoding="async" alt=""/>
      <div className="home-phone-face"/>
      <div className="home-phone-sub"><span>কেমিস্ট্রিতে দক্ষতা চাই</span><strong>কেমিস্ট্রি ২০+</strong></div>
     </div>

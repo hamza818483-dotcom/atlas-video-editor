@@ -117,7 +117,7 @@ export default function TopBar({
           <img
             alt="ATLAS Video Editor"
             className="h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-black/5 dark:ring-white/10"
-            src="/logo-icon.png"
+            src="/logo-icon.webp" width={256} height={256} decoding="async"
           />
           <h1 className="hidden truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-white min-[480px]:block">
             ATLAS <span className="font-semibold text-gray-500 dark:text-gray-400">Video Editor</span>

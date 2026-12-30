@@ -680,7 +680,7 @@ export default function MotionPilotPanel({
             </div>
             <div className="mt-3 grid place-items-center rounded-xl px-4 py-8 text-center"
               style={{ background: cardBg }}>
-              <img src="/logo.png" alt="" className="h-14 w-14 rounded-xl object-contain"
+              <img src="/logo.webp" width={320} height={295} loading="lazy" decoding="async" alt="" className="h-14 w-14 rounded-xl object-contain"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               <div className="mt-2 text-2xl font-extrabold tracking-wide text-white">{brand}</div>
               <div className="text-xs font-medium text-gray-300">{brandLine}</div>
