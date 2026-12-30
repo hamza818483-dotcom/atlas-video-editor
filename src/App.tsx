@@ -15,18 +15,35 @@ declare global{interface Window{ATLAS_EDITOR?:any}}
 const layoutForPreview=(l:string)=>l==='mobile-tab-zoom-out'||l==='mobile-tab'?'mobile-tab':l==='left-square-right-content'||l==='left-square-right-panel'?'left-square-right-panel':l==='cream-motion-cards'||l==='cream-cards'?'cream-cards':'full';
 
 const TAB_LABELS:Record<string,[string,string]>={Media:['ভিডিও যোগ করুন','Add video'],Subtitle:['সাবটাইটেল','Subtitle'],Text:['লেখা','Text'],Stock:['স্টক ভিডিও','Stock'],Graphics:['কার্ড ও আইকন','Graphics'],Layouts:['লেআউট','Layouts'],Transitions:['ট্রানজিশন','Transitions'],Effects:['ইফেক্ট','Effects'],Audio:['সাউন্ড','Audio'],Progress:['প্রগ্রেস','Progress'],Presets:['স্টাইল','Presets'],Skills:['স্কিল','Skills'],Systems:['সিস্টেম','Systems'],Fine:['নিখুঁত সেটিং','Fine controls'],Pro:['প্রো টুল','Pro'],MotionPilot:['মোশন টুল','MotionPilot'],CutMaster:['অটো এডিট','CutMaster'],StudioPro:['স্টুডিও প্রো','Studio Pro'],Canvas:['ক্যানভাস','Canvas'],Thumbnail:['থাম্বনেইল','Thumbnail'],Tools:['সব টুল','Tools'],Export:['ডাউনলোড','Export']};
+// Refresh restore: current view/tab(=step)/project persist in localStorage + URL hash.
+// Priority on load: explicit URL (?tab= / #tab= / #project= / #view=home) > saved session > home.
+// Uploaded video File/blob URL cannot persist (browser security) — project/tab/cues restore, file re-pick lagbe.
+const VALID_TABS:EditorTab[]=['Media','Subtitle','Text','Stock','Graphics','Layouts','Transitions','Effects','Audio','Progress','Presets','Tools','Skills','Systems','Fine','Pro','MotionPilot','CutMaster','StudioPro','Canvas','Thumbnail','Export'];
+const SESSION_KEY='atlas-editor-session-v1';
+const DEFAULT_SUBTITLE:SubtitleStyle={small:'কেমিস্ট্রিতে দক্ষতা চাই',hero:'কেমিস্ট্রি ২০+',heroColor:'#F05623',gradient:false,scrimOpacity:0.42,size:1,entrance:'fade-blur-drift',sfx:true};
+function readSession():any{try{const v=JSON.parse(localStorage.getItem(SESSION_KEY)||'{}');return v&&typeof v==='object'?v:{}}catch{return{}}}
+function hashParams():URLSearchParams{try{return new URLSearchParams(location.hash.replace(/^#/,''))}catch{return new URLSearchParams()}}
+const savedSession=readSession();
+const savedProject=(savedSession.project&&typeof savedSession.project==='object')?savedSession.project:{};
+const urlTabRaw=new URLSearchParams(location.search).get('tab')||hashParams().get('tab');
+const initialTab:EditorTab=VALID_TABS.includes(urlTabRaw as EditorTab)?urlTabRaw as EditorTab:VALID_TABS.includes(savedSession.tab)?savedSession.tab:'Subtitle';
+const initialView:'home'|'editor'=hashParams().get('view')==='home'?'home':(urlTabRaw||location.hash.includes('project=')||savedSession.view==='editor')?'editor':'home';
+const savedClips:Clip[]=Array.isArray(savedProject.clips)?savedProject.clips.map((c:any)=>normalizeClip(c)):[];
+const savedDuration=Math.max(1,Number(savedSession.duration)||30);
+const savedTime=Math.max(0,Math.min(savedDuration,Number(savedSession.time)||0));
+const savedCues:any[]=Array.isArray(savedSession.cues)?savedSession.cues:[];
 export default function App(){
- const [name,setName]=useState('ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>('Subtitle');const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(()=>new URLSearchParams(location.search).get('tab')||location.hash.includes('project=')?'editor':'home');const openTab=(t:EditorTab)=>{setTab(t);setView('editor')};
- const [playing,setPlaying]=useState(false);const [time,setTime]=useState(0);const [duration,setDuration]=useState(30);const [cues,setCues]=useState<any[]>([]);const [videoFile,setVideoFile]=useState<File|null>(null);
- const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState('full');const [transition,setTransition]=useState('light-leak');
- const [preset,setPreset]=useState('teaching');const [musicVolume,setMusicVolume]=useState(20);const [sfxVolume,setSfxVolume]=useState(60);
- const [selectedId,setSelectedId]=useState<string|null>(null);const undoRef=useRef<Clip[][]>([]);
+ const [name,setName]=useState<string>(typeof savedProject.name==='string'&&savedProject.name?savedProject.name:'ATLAS Reel Project');const [tab,setTab]=useState<EditorTab>(initialTab);const [sidebarOpen,setSidebarOpen]=useState(false);const [view,setView]=useState<'home'|'editor'>(initialView);const openTab=(t:EditorTab)=>{setTab(t);setView('editor')};
+ const [playing,setPlaying]=useState(false);const [time,setTime]=useState(savedTime);const [duration,setDuration]=useState(savedDuration);const [cues,setCues]=useState<any[]>(savedCues);const [videoFile,setVideoFile]=useState<File|null>(null);
+ const [videoSrc,setVideoSrc]=useState('');const [layout,setLayout]=useState<string>(savedProject.layout||'full');const [transition,setTransition]=useState<string>(savedProject.transition||'light-leak');
+ const [preset,setPreset]=useState<string>(savedProject.preset||'teaching');const [musicVolume,setMusicVolume]=useState(Number(savedProject.musicVolume??20));const [sfxVolume,setSfxVolume]=useState(Number(savedProject.sfxVolume??60));
+ const [selectedId,setSelectedId]=useState<string|null>(typeof savedSession.selectedId==='string'?savedSession.selectedId:null);const undoRef=useRef<Clip[][]>([]);
  // Layout is automatic only: desktop at >=1024px viewport, mobile below. No mode buttons.
  const [wide,setWide]=useState(()=>typeof window!=='undefined'&&window.innerWidth>=1024);
  useEffect(()=>{localStorage.removeItem('atlas-editor-mode');const mq=window.matchMedia('(min-width:1024px)');const f=()=>setWide(mq.matches);f();mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
- const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>([]);
- const [subtitle,setSubtitle]=useState<SubtitleStyle>({small:'কেমিস্ট্রিতে দক্ষতা চাই',hero:'কেমিস্ট্রি ২০+',heroColor:'#F05623',gradient:false,scrimOpacity:0.42,size:1,entrance:'fade-blur-drift',sfx:true});
- const [clips,setClips]=useState<Clip[]>([
+ const effectiveMode=wide?'desktop':'mobile';const [apiStatus,setApiStatus]=useState('');const [theme,setTheme]=useState<'dark'|'light'>(()=>(localStorage.getItem('atlas-editor-theme') as any)||'dark');useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');localStorage.setItem('atlas-editor-theme',theme)},[theme]);const [fine,setFine]=useState<FineControlsState>(()=>{try{return {...DEFAULT_FINE_CONTROLS,...JSON.parse(localStorage.getItem('atlas-editor-fine')||'{}')}}catch{return DEFAULT_FINE_CONTROLS}});useEffect(()=>{localStorage.setItem('atlas-editor-fine',JSON.stringify(fine))},[fine]);const [appliedSkills,setAppliedSkills]=useState<string[]>(Array.isArray(savedSession.appliedSkills)?savedSession.appliedSkills:[]);
+ const [subtitle,setSubtitle]=useState<SubtitleStyle>({...DEFAULT_SUBTITLE,...(savedProject.subtitle||{})});
+ const [clips,setClips]=useState<Clip[]>(()=>savedClips.length?savedClips:[
   {id:'c1',track:'video',title:'Speaker main',start:0,duration:12,color:'#3E4A5A'},
   {id:'c2',track:'stock',title:'Chemistry stock',start:12,duration:6,color:'#3F5A4C'},
   {id:'c3',track:'graphic',title:'Cream cards',start:18,duration:6,color:'#5A4A3A'},
@@ -34,6 +51,19 @@ export default function App(){
   {id:'c5',track:'audio',title:'Voice + music bed',start:0,duration:24,color:'#3A4A66'}]);
  const project:Project=useMemo(()=>({name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume}),[name,clips,subtitle,preset,layout,transition,musicVolume,sfxVolume]);
  const stateRef=useRef({project,tab,time,playing});stateRef.current={project,tab,time,playing};
+ // Persist session (debounced + pagehide) so refresh restores same view/tab/step/project.
+ useEffect(()=>{const write=()=>{try{const cleanProject={...project,clips:project.clips.map(c=>c.src&&c.src.startsWith('blob:')?{...c,src:undefined}:c)};
+   let cueJson='[]';try{cueJson=JSON.stringify(cues)}catch{}
+   localStorage.setItem(SESSION_KEY,JSON.stringify({view,tab,project:cleanProject,time,duration,selectedId,cues:cueJson.length<400000?cues:[],appliedSkills,savedAt:Date.now()}))}catch{}};
+  const t=setTimeout(write,250);window.addEventListener('pagehide',write);
+  return()=>{clearTimeout(t);window.removeEventListener('pagehide',write)}},[view,tab,project,time,duration,selectedId,cues,appliedSkills]);
+ // Keep hash in sync (#tab=CutMaster / #view=home), preserving #project= if present. replaceState = no reload/scroll.
+ useEffect(()=>{try{const h=hashParams();if(view==='editor'){h.set('tab',tab);h.delete('view')}else{h.set('view','home');h.delete('tab')}
+  const next='#'+h.toString();if(location.hash!==next)history.replaceState(null,'',location.pathname+location.search+next)}catch{}},[view,tab]);
+ useEffect(()=>{const onHash=()=>{const h=hashParams();const t=h.get('tab');
+   if(t&&VALID_TABS.includes(t as EditorTab)){setTab(t as EditorTab);setView('editor')}
+   else if(h.get('view')==='home')setView('home')};
+  window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[]);
 
  const applyProject=useCallback((raw:any)=>{
    const p=normalizeProject(raw,stateRef.current.project);
@@ -49,7 +79,7 @@ export default function App(){
 
  // URL params: #project=<base64url JSON> or ?name=&preset=&layout=&small=&hero=&tab=
  useEffect(()=>{const raw=projectFromUrl();if(raw)applyProject(raw);
-   const t=new URLSearchParams(location.search).get('tab');if(t)setTab(t as EditorTab);
+   const t=new URLSearchParams(location.search).get('tab');if(t&&VALID_TABS.includes(t as EditorTab)){setTab(t as EditorTab);setView('editor')}
  },[applyProject]);
  useEffect(()=>{if(!playing||videoSrc)return;const i=setInterval(()=>setTime(t=>t>=duration?0:t+0.1),100);return()=>clearInterval(i)},[playing,videoSrc,duration]);
 
