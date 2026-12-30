@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import ColorWheel from "../components/ColorWheel";
 
 interface ColourBgProps {
   onAdd?: (t: string) => void;
@@ -73,40 +74,7 @@ function ColourField({
         {label}
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <label
-          title={`Pick ${label.toLowerCase()} colour`}
-          style={{
-            position: "relative",
-            width: 40,
-            height: 32,
-            flex: "0 0 auto",
-            borderRadius: "var(--radius)",
-            border: "1px solid var(--border)",
-            background: value,
-            cursor: "pointer",
-            overflow: "hidden",
-          }}
-        >
-          <input
-            type="color"
-            aria-label={`${label} colour picker`}
-            value={value}
-            onChange={(e) => {
-              onChange(e.target.value.toUpperCase());
-              setDraft(null);
-            }}
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              opacity: 0,
-              cursor: "pointer",
-              border: 0,
-              padding: 0,
-            }}
-          />
-        </label>
+        <ColorWheel label={label} value={value} onChange={(c) => { onChange(c.toUpperCase()); setDraft(null); }} />
         <input
           className="field"
           aria-label={`${label} hex value`}

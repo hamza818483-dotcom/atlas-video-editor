@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import ColorWheel from '../components/ColorWheel';
 
 type Mode='paint'|'clone'|'erase';
 type Pt={x:number;y:number};
@@ -210,8 +211,7 @@ export default function PaintClone(){
    {mode==='paint'&&<div className="space-y-1.5">
     <p className={label}>Colour</p>
     <div className="flex items-center gap-2">
-     <input type="color" value={color} onChange={e=>setColor(e.target.value)}
-      className="h-9 w-12 cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5 dark:border-[#26282E] dark:bg-[#181A1F]" aria-label="Brush colour"/>
+     <ColorWheel label="Brush" value={color} onChange={setColor} />
      <div className="flex flex-wrap gap-1.5">
       {SWATCHES.map(s=><button key={s} aria-label={`Colour ${s}`} onClick={()=>setColor(s)}
        className={`h-6 w-6 rounded-md border transition ${color.toLowerCase()===s.toLowerCase()?'ring-2 ring-[#FF8A50] ring-offset-1 dark:ring-offset-[#14161A]':'border-gray-300 dark:border-zinc-600'}`}

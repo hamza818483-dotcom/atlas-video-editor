@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import type { TrackKind } from '../types';
+import ColorWheel from './ColorWheel';
 
 /**
  * ProPanel — CapCut / Premiere / After Effects grade tools.
@@ -442,7 +443,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
       body: <>
         <div className="flex items-center gap-2">
           <span className="w-24 shrink-0 text-[12px] font-semibold text-gray-700 dark:text-gray-300">Key Color</span>
-          <input type="color" value={chromaColor} aria-label="Key color" onChange={(e) => setChromaColor(e.target.value)} className={`h-9 w-14 ${colorCls}`} />
+          <ColorWheel label="Chroma key" value={chromaColor} onChange={setChromaColor} />
           <span className="text-[12px] font-semibold uppercase tabular-nums text-gray-500 dark:text-gray-400">{chromaColor}</span>
         </div>
         <Num label="Tolerance" value={chromaTol} set={setChromaTol} min={0} max={100} unit="%" />
@@ -627,7 +628,7 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
       body: <>
         <div className="flex gap-1.5">
           <input value={markerLabel} onChange={(e) => setMarkerLabel(e.target.value)} placeholder="Label" aria-label="Marker label" className={inputCls} />
-          <input type="color" value={markerColor} aria-label="Marker color" onChange={(e) => setMarkerColor(e.target.value)} className={`h-10 w-12 shrink-0 ${colorCls}`} />
+          <ColorWheel label="Marker" value={markerColor} onChange={setMarkerColor} />
         </div>
         <Num label="Time" value={markerTime} set={setMarkerTime} min={0} max={600} step={0.1} unit="s" />
         <AddBtn label="Add Marker" onClick={addMarker} />

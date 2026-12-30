@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ColorWheel from '../components/ColorWheel';
 
 type Props = { onAdd?: (t: string) => void };
 
 const MAX_W = 1280;
 
 function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace('#', ''), 16);
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 function rgbToHex(r: number, g: number, b: number): string {
@@ -269,11 +270,7 @@ export default function Keylight({ onAdd }: Props) {
         <label className="block">
           <span className="text-xs font-medium text-zinc-300">Key colour</span>
           <span className="mt-1.5 flex items-center gap-2">
-            <input
-              type="color" value={keyColor}
-              onChange={(e) => setKeyColor(e.target.value)}
-              className="h-9 w-12 cursor-pointer rounded border border-zinc-700 bg-zinc-900 p-0.5"
-            />
+            <ColorWheel label="Keylight key" value={keyColor} onChange={setKeyColor} />
             <span className="font-mono text-xs uppercase text-zinc-400">{keyColor}</span>
           </span>
         </label>

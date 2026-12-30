@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import ColorWheel from '../components/ColorWheel';
 
 interface ParticlesProps {
   onAdd?: (t: string) => void;
@@ -651,13 +652,7 @@ export default function Particles({ onAdd }: ParticlesProps) {
               ))}
           </span>
           <label className="ml-auto flex items-center gap-2 text-xs text-zinc-400">
-            <input
-              type="color"
-              aria-label="Custom particle color"
-              className="h-8 w-10 cursor-pointer rounded border border-zinc-700 bg-zinc-800 p-0.5"
-              value={color}
-              onChange={(e) => { setColor(e.target.value.toUpperCase()); setUseCustomColor(true); particlesRef.current = []; setAdded(false); }}
-            />
+            <ColorWheel label="Particle" value={color} onChange={(c) => { setColor(c.toUpperCase()); setUseCustomColor(true); particlesRef.current = []; setAdded(false); }} />
             <span className="font-mono text-[11px] text-zinc-300">
               {useCustomColor ? color.toUpperCase() : 'palette'}
             </span>

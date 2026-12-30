@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SubtitleStyle } from '../types';
-import {TimelineRenderer,type Composition,type CompositionView} from '../lib/timelineRenderer';
-import {frameAt,kindOf,sourceTime,rateOf} from '../lib/composition';
 import type { CaptionCue } from '../auto/captions';
+import ColorWheel from './ColorWheel';
 
 export interface PreviewProps {
   playing: boolean;
@@ -12,10 +11,9 @@ export interface PreviewProps {
   duration: number;
   subtitle: SubtitleStyle;
   layout: string;
-  composition?:Composition;
-  onViewChange?:(view:CompositionView)=>void;
+  videoSrc?: string | null;
   cues?: CaptionCue[];
-
+  onDuration?: (d: number) => void;
   onSubtitleChange?: (s: SubtitleStyle) => void;
   onCuesChange?: (cues: CaptionCue[]) => void;
 }
@@ -43,16 +41,13 @@ export default function Preview({
   duration,
   subtitle,
   layout,
-  composition,
-  onViewChange,
+  videoSrc,
   cues,
-
+  onDuration,
   onSubtitleChange,
   onCuesChange,
 }: PreviewProps) {
-  const canvasRef=useRef<HTMLCanvasElement|null>(null);
-  const rendererRef=useRef<TimelineRenderer|null>(null);
-  const [mediaIssue,setMediaIssue]=useState('');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   // Frame resize + media zoom/pan (persisted): user/Muse dujonei frame choto-boro, zoom in/out korte parbe.
   const [frame, setFrame] = useState<'small'|'medium'|'large'|'full'>(() => { try { return (JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').frame) || 'large'; } catch { return 'large'; } });
@@ -60,10 +55,7 @@ export default function Preview({
   const [pan, setPan] = useState<{x:number;y:number}>(() => { try { const v=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}').pan; return v&&Number.isFinite(v.x)?v:{x:50,y:32}; } catch { return {x:50,y:32}; } });
   const dragRef = useRef<{x:number;y:number;moved:boolean}|null>(null);
   const rawRef = useRef<HTMLVideoElement|null>(null);
-  const [pinned,setPinned]=useState(false);
-  const [beatCfg,setBeatCfg]=useState(()=>{try{return {enabled:true,interval:3.2,holdMs:140,...JSON.parse(localStorage.getItem('atlas-beat')||'{}')}}catch{return {enabled:true,interval:3.2,holdMs:140}}});
-  useEffect(()=>{const f=(e:any)=>setBeatCfg((b:any)=>({...b,...e.detail}));window.addEventListener('atlas-beat',f);return()=>window.removeEventListener('atlas-beat',f)},[]);
-  const [compare,setCompare]=useState(()=>{try{const saved=localStorage.getItem('atlas-preview-compare');return saved===null?window.innerWidth>=1024:saved==='1'}catch{return false}});
+  const [compare,setCompare]=useState(()=>{try{return localStorage.getItem('atlas-preview-compare')!=='0'}catch{return true}}); // default ON: bame mul, dane edited
   useEffect(()=>{try{localStorage.setItem('atlas-preview-compare',compare?'1':'0')}catch{}},[compare]);
   // Inline click-to-edit text (subtitle/headline/cue), drag move, resize handle.
   const [selText,setSelText]=useState<'small'|'hero'|'cue'|null>(null);
@@ -82,24 +74,23 @@ export default function Preview({
     setEditText(null); };
   const openEdit=(kind:'small'|'hero'|'cue',value:string)=>{setSelText(kind);setEditText(value)};
   useEffect(()=>{ try{localStorage.setItem('atlas-preview-frame-v1',JSON.stringify({frame,zoom,pan}))}catch{} },[frame,zoom,pan]);
-  const frameScale=frame==='small'?.62:frame==='medium'?.82:frame==='full'?1:.95;
+  const frameWidth = frame==='small'?'min(62%,300px)':frame==='medium'?'min(82%,420px)':frame==='full'?'100%':'min(100%,560px)';
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const safeTime = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), safeDuration || 0);
-  const rawClip=composition?frameAt(composition.clips,safeTime).visual.filter(c=>kindOf(c)==='video').slice(-1)[0]:undefined;
-  const videoSrc=rawClip?.src;
-  const cueClock=composition?.cueSource?(rawClip&&(rawClip.mediaKey===composition.cueSource||rawClip.src===composition.cueSource)?sourceTime(rawClip,safeTime):-1):safeTime;
-  useEffect(()=>{onViewChange?.({zoom,pan,captionPosition:textPos,captionFont:textFont,beat:beatCfg})},[zoom,pan,textPos,textFont,beatCfg,onViewChange]);
   const scrim = normalizeOpacity(subtitle.scrimOpacity);
   // size arrives as a multiplier (1 = 100%) or px (42-64); normalize to px.
   const rawSize = Number.isFinite(subtitle.size) && subtitle.size > 0 ? subtitle.size : 64;
   const heroSize = rawSize <= 3 ? rawSize * 64 : rawSize;
   // Sabbir punch-in: jump-cut scale alternates every ~2.4s of playhead time.
-  const activeCue = cues?.find((c) => cueClock >= c.start && cueClock < c.end + 0.08) || null;
+  const activeCue = cues?.find((c) => safeTime >= c.start && safeTime < c.end + 0.08) || null;
   const punchSegment = activeCue ? activeCue.id : Math.floor(safeTime / 2.4);
   const punchScale = punchSegment % 2 === 0 ? 1.03 : 1.16;
+  // MotoCOP beat: overlay hold 100-167ms then resume scale pop 1.03 (no freeze/vanish).
+  const [beatCfg,setBeatCfg]=useState(()=>{try{return {enabled:true,interval:3.2,holdMs:140,...JSON.parse(localStorage.getItem('atlas-beat')||'{}')}}catch{return {enabled:true,interval:3.2,holdMs:140}}});
+  useEffect(()=>{const f=(e:any)=>setBeatCfg((b:any)=>({...b,...e.detail}));window.addEventListener('atlas-beat',f);return()=>window.removeEventListener('atlas-beat',f)},[]);
   const beatPhase = beatCfg.enabled && safeTime>0.5 ? safeTime % Math.min(4,Math.max(2.5,beatCfg.interval)) : 99;
   const beatHold = Math.min(167,Math.max(100,beatCfg.holdMs))/1000;
-  const beatScale = !beatCfg.enabled||beatPhase>=beatHold+0.45||beatPhase<beatHold?1:1+0.03*Math.exp(-(beatPhase-beatHold)/0.07);
+  const beatScale = !beatCfg.enabled||beatPhase>=beatHold+0.45 ? 1 : beatPhase<beatHold ? 1 : 1+0.03*Math.exp(-(beatPhase-beatHold)/0.07);
   const mediaStyle: CSSProperties = {
     transform: `scale(${(punchScale*zoom*beatScale).toFixed(3)})`,
     transformOrigin: `${pan.x}% ${pan.y}%`,
@@ -111,26 +102,39 @@ export default function Preview({
   const heroWords = (subtitle.hero || '').trim().split(/\s+/).filter(Boolean);
   const activeWord = heroWords.length ? Math.floor(safeTime / 0.45) % heroWords.length : 0;
 
-  const latest=useRef({composition,time:safeTime,playing});latest.current={composition,time:safeTime,playing};
-  useEffect(()=>{
-    const canvas=canvasRef.current;if(!canvas||!composition)return;
-    const renderer=new TimelineRenderer(canvas);rendererRef.current=renderer;
-    let raf=0,last=0,lastComp:Composition|undefined;
-    const tick=(now:number)=>{const state=latest.current;if(state.composition){
-      if(lastComp!==state.composition){renderer.reconcile(state.composition.clips);lastComp=state.composition}
-      if(state.playing||now-last>80){renderer.render(state.composition,state.time,state.playing);setMediaIssue(renderer.issue(state.composition,state.time));last=now}
-    }raf=requestAnimationFrame(tick)};
-    raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);renderer.dispose();rendererRef.current=null;setMediaIssue('')}
-  },[!!composition]);
-  useEffect(()=>{if(composition){rendererRef.current?.render(composition,safeTime,playing);if(!playing)rendererRef.current?.pause()}},[composition,safeTime,playing]);
-  useEffect(()=>{
-    const raw=rawRef.current;if(!raw||!rawClip)return;const target=sourceTime(rawClip,safeTime);
-    raw.muted=true;raw.playbackRate=rateOf(rawClip);
-    if(raw.readyState>=1&&Math.abs(raw.currentTime-target)>(playing ? .18 : .005)&&!raw.seeking)raw.currentTime=Math.min(raw.duration||target,target);
-    if(playing&&raw.paused)void raw.play().catch(()=>{});if(!playing)raw.pause()
-  },[compare,rawClip,safeTime,playing]);
-  const seekBoth=(t:number)=>setTime(t);
-  useEffect(()=>{if(!playing){document.querySelectorAll('audio,video').forEach(el=>(el as HTMLMediaElement).pause());window.dispatchEvent(new CustomEvent('atlas-pause-all'))}},[playing]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (playing) {
+      void video.play().catch(() => undefined);
+      const raw=rawRef.current; if(raw){ if(Math.abs(raw.currentTime-video.currentTime)>0.25) raw.currentTime=video.currentTime; void raw.play().catch(()=>undefined); }
+    } else {
+      video.pause(); rawRef.current?.pause();
+      document.querySelectorAll('audio,video').forEach(el=>{if(el!==video)(el as HTMLMediaElement).pause()});
+      window.dispatchEvent(new CustomEvent('atlas-pause-all'));
+    }
+  }, [playing, videoSrc, compare]);
+
+  const timeRef = useRef(safeTime); timeRef.current = safeTime;
+  useEffect(() => {
+    const video: any = videoRef.current;
+    if (!video) return;
+    if (Math.abs(video.currentTime - timeRef.current) > 0.6) video.currentTime = timeRef.current;
+    // Frame-exact subtitle clock: mediaTime of each presented frame.
+    let handle = 0; let alive = true;
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const tick = (_now: number, meta: any) => {
+        if (!alive) return;
+        if (Number.isFinite(meta?.mediaTime)) { setTime(meta.mediaTime);
+          const raw=rawRef.current; if(raw&&Math.abs(raw.currentTime-meta.mediaTime)>0.25) raw.currentTime=meta.mediaTime; }
+        handle = video.requestVideoFrameCallback(tick);
+      };
+      handle = video.requestVideoFrameCallback(tick);
+    }
+    return () => { alive = false; if (handle && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(handle); };
+  }, [videoSrc]);
+
+  const seekBoth=(t:number)=>{ setTime(t); if(videoRef.current) videoRef.current.currentTime=t; if(rawRef.current) rawRef.current.currentTime=t; };
   const togglePlaying = () => {
     if (dragRef.current?.moved) { dragRef.current = null; return; }
     if (!playing && safeDuration > 0 && safeTime >= safeDuration) setTime(0);
@@ -139,6 +143,19 @@ export default function Preview({
 
   const renderMedia = (label: string) => (
     <div className="relative h-full w-full overflow-hidden bg-gray-950">
+      {videoSrc ? (
+      <video
+        ref={videoRef}
+        src={videoSrc}
+        style={mediaStyle}
+        className="h-full w-full object-cover"
+        playsInline
+        preload="metadata"
+        onTimeUpdate={(event) => { if (!(event.currentTarget as any).requestVideoFrameCallback) setTime(event.currentTarget.currentTime); }}
+        onLoadedMetadata={(event) => { const d = event.currentTarget.duration; if (Number.isFinite(d) && d > 0) onDuration?.(d); }}
+        onEnded={() => setPlaying(false)}
+      />
+    ) : (
       <div
         aria-label={label}
         style={mediaStyle}
@@ -166,6 +183,7 @@ export default function Preview({
           SPEAKER
         </span>
       </div>
+      )}
       {/* Warm grade wash over the media only (never over subtitles). */}
       <div
         aria-hidden="true"
@@ -286,7 +304,7 @@ export default function Preview({
   const subtitleWidth = layout === 'mobile-tab' ? 'w-[60%]' : 'w-[90%]';
 
   return (
-    <section data-pinned={pinned} className="preview-panel card flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
+    <section className="preview-panel card sticky top-0 z-40 flex min-h-0 flex-1 flex-col p-3" aria-label="Video preview">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">Preview</h2>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
@@ -298,7 +316,7 @@ export default function Preview({
       </div>
 
       <div className="preview-controls mb-2 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Frame size and zoom ফ্রেম ও জুম">
-        <span className="text-[11px] font-extrabold text-gray-500">ফ্রেম</span><button type="button" className="lg:hidden btn2" aria-pressed={pinned} onClick={()=>setPinned(v=>!v)}>{pinned?"Unpin preview":"Pin preview"}</button>
+        <span className="text-[11px] font-extrabold text-gray-500">ফ্রেম</span>
         {([['small','ছোট'],['medium','মাঝারি'],['large','বড়'],['full','Full']] as const).map(([id,label])=>(
           <button key={id} type="button" onClick={()=>setFrame(id)} aria-pressed={frame===id}
             className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition ${frame===id?'bg-[#FF8A50] text-[#20140D]':'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{label}</button>
@@ -319,17 +337,17 @@ export default function Preview({
         {compare && (
           <figure className="min-w-0 flex-1">
             <figcaption className="mb-1 text-center text-xs font-extrabold text-gray-600">মূল ভিডিও</figcaption>
-            <div className="raw-compare-stage relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
+            <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.2rem] bg-gray-950 ring-1 ring-black/10">
               {videoSrc ? <video ref={rawRef} src={videoSrc} className="h-full w-full object-cover" playsInline preload="metadata" muted /> :
               <div className="flex h-full items-center justify-center bg-gray-800 px-3 text-center text-xs font-bold text-gray-300">ভিডিও আপলোড করলে মূল ভিডিও এখানে</div>}
             </div>
           </figure>
         )}
-        <figure className={compare?'min-w-0 flex-1':'w-full flex flex-col items-center'}>
+        <figure className={compare?'min-w-0 flex-1':'flex w-full justify-center'}>
         {compare && <figcaption className="mb-1 text-center text-xs font-extrabold text-[#FF8A50]">এডিট করা ভিডিও</figcaption>}
         <div ref={stageRef}
           className="preview-stage relative aspect-[9/16] shrink-0 cursor-pointer select-none overflow-hidden rounded-[1.4rem] bg-gray-950 shadow-xl ring-1 ring-black/10"
-          style={{ width: compare?'100%':`calc(var(--preview-frame-width) * ${frameScale})`, '--preview-stage-size':`calc(var(--preview-frame-width) * ${frameScale})`, maxWidth:'100%', containerType: 'inline-size', touchAction: zoom>1?'none':'auto' } as CSSProperties}
+          style={{ width: compare?'100%':frameWidth, containerType: 'inline-size', touchAction: zoom>1?'none':'auto' }}
           onPointerDown={(e)=>{dragRef.current={x:e.clientX,y:e.clientY,moved:false}}}
           onPointerMove={(e)=>{const d=dragRef.current; if(!d||zoom<=1) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>6) d.moved=true; if(d.moved){setPan(p=>({x:Math.min(90,Math.max(10,p.x-dx*0.15)),y:Math.min(90,Math.max(10,p.y-dy*0.15))})); d.x=e.clientX; d.y=e.clientY;}}}
           onPointerUp={()=>{setTimeout(()=>{if(dragRef.current&&!dragRef.current.moved)dragRef.current=null},0)}}
@@ -339,17 +357,17 @@ export default function Preview({
           aria-label={playing ? 'Pause preview' : 'Play preview'}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();event.stopPropagation();
+              event.preventDefault();
               togglePlaying();
             }
           }}
         >
-          {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" aria-label="Timeline composition"/>{mediaIssue&&<div role="status" className="absolute inset-x-2 top-2 z-40 rounded bg-black/80 p-2 text-white">{mediaIssue}</div>}</>:renderStageContent()}
+          {renderStageContent()}
 
           {/* Halka black shadow scrim behind the subtitle, fading upward. */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[54%] ${composition?'hidden':''}`}
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[54%]"
             style={{
               background: `linear-gradient(to top, rgba(0,0,0,${Math.min(0.9, scrim + 0.22)}) 0%, rgba(0,0,0,${scrim * 0.72}) 38%, rgba(0,0,0,${scrim * 0.28}) 68%, rgba(0,0,0,0) 100%)`,
             }}
@@ -358,7 +376,7 @@ export default function Preview({
           {/* Always in the bottom band: below the face, above platform UI. */}
           <div
             className={`absolute z-30 -translate-x-1/2 text-center ${subtitleWidth} ${selText?'outline-dashed outline-2 outline-[#FF8A50] rounded-lg':''}`}
-            style={{ fontFamily: textFont, opacity: composition&&!selText?0:1, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
+            style={{ fontFamily: textFont, left:`${textPos.x}%`, bottom:`${textPos.y}%` }}
             onPointerDown={(e)=>{e.stopPropagation();textDrag.current={x:e.clientX,y:e.clientY,moved:false,mode:'move'}}}
             onPointerMove={(e)=>{const d=textDrag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;if(d.moved){if(d.mode==='resize'&&onSubtitleChange){onSubtitleChange({...subtitle,size:Math.min(90,Math.max(24,heroSize+dx*0.3))})}else{setTextPos(p=>({x:Math.min(85,Math.max(15,p.x+dx*0.12)),y:Math.min(70,Math.max(4,p.y-dy*0.12))}))}d.x=e.clientX;d.y=e.clientY}}}
             onPointerUp={()=>{setTimeout(()=>textDrag.current=null,0)}}
@@ -371,7 +389,7 @@ export default function Preview({
                 <p key={activeCue.id} title="Click kore edit" onClick={(e)=>{e.stopPropagation();if(!textDrag.current?.moved)openEdit('cue',activeCue.text||activeCue.words.map(w=>w.word).join(' '))}} className="animate-sabbir-pop cursor-text font-extrabold leading-[1.15]"
                   style={{ fontSize: `clamp(20px, ${(heroSize * 0.13).toFixed(2)}cqw, 46px)`, textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 1px 3px rgba(0,0,0,0.9)' }}>
                   {activeCue.words.map((w, i) => {
-                    const state = cueClock >= w.end ? 'done' : cueClock >= w.start ? 'now' : 'next';
+                    const state = safeTime >= w.end ? 'done' : safeTime >= w.start ? 'now' : 'next';
                     return (
                       <span key={i} className="inline-block transition-all duration-100"
                         style={{
@@ -455,6 +473,7 @@ export default function Preview({
           </> : <button type="button" onClick={()=>openEdit(selText,selText==='hero'?subtitle.hero:selText==='small'?subtitle.small:(activeCue?.text||''))} className="min-h-[40px] rounded-full bg-white/10 px-3 text-xs font-bold text-white">Edit text</button>}
           <label className="flex items-center gap-1 text-[11px] font-bold text-gray-300">Size
             <input type="range" min={28} max={90} value={Math.round(heroSize)} onChange={e=>onSubtitleChange?.({...subtitle,size:Number(e.target.value)})} className="w-20 accent-[#FF8A50]" /></label>
+          <ColorWheel label="Preview text" value={subtitle.heroColor||'#F97316'} onChange={(c)=>onSubtitleChange?.({...subtitle,heroColor:c})} />
           {['#F97316','#FFFFFF','#FCD46C','#793CD5','#22C55E','#C81E1E'].map(c=>(
             <button key={c} type="button" aria-label={'Colour '+c} onClick={()=>onSubtitleChange?.({...subtitle,heroColor:c})} className="h-7 w-7 rounded-full ring-2 ring-white/30" style={{background:c}} />
           ))}
@@ -505,7 +524,7 @@ export default function Preview({
           className="min-w-0 flex-1 cursor-pointer accent-[#F97316]"
           min={0}
           max={safeDuration}
-          step={1/30}
+          step={0.1}
           value={safeTime}
           disabled={safeDuration === 0}
           onChange={(event) => seekBoth(Number(event.target.value))}
@@ -528,7 +547,7 @@ export default function Preview({
         </span>
         <button
           type="button"
-          onClick={() => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{}); else void el.requestFullscreen?.().catch(()=>{}); }}
+          onClick={() => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.(); }}
           aria-label="Full screen ভিডিও বড় করুন"
           title="Full screen"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-200 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"

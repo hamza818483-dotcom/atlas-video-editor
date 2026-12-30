@@ -1,9 +1,9 @@
-import type {Clip} from '../types';
 import { useId, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
+import ColorWheel from './ColorWheel';
 
 export interface TextPanelProps {
-  onAdd: (text: string, style?:Partial<Clip>) => void;
+  onAdd: (text: string) => void;
 }
 
 type FontFamily = 'Hind Siliguri' | 'Inter';
@@ -109,7 +109,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!trimmed) return;
-    onAdd(trimmed,{textFont:font,textSize:size,textColor:color,textGradient:gradient?gradientEnd:undefined,textShadow:shadow,textPosition:position});
+    onAdd(trimmed);
     setText('');
   };
 
@@ -269,14 +269,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
               />
             ))}
             <span className="mx-1 h-6 w-px bg-zinc-200 dark:bg-zinc-700" aria-hidden="true" />
-            <input
-              id={`${uid}-color`}
-              type="color"
-              value={color}
-              onChange={(event) => setColor(event.target.value)}
-              aria-label="Custom color"
-              className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-[#26282E] dark:bg-[#20222A]"
-            />
+            <ColorWheel id={`${uid}-color`} label="Text" value={color} onChange={setColor} />
             <span className="text-xs font-medium uppercase tabular-nums text-zinc-600 dark:text-zinc-400">
               {color}
             </span>
@@ -339,13 +332,7 @@ export default function TextPanel({ onAdd }: TextPanelProps) {
               >
                 End
               </label>
-              <input
-                id={`${uid}-gradient-end`}
-                type="color"
-                value={gradientEnd}
-                onChange={(event) => setGradientEnd(event.target.value)}
-                className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1 dark:border-[#26282E] dark:bg-[#20222A]"
-              />
+              <ColorWheel id={`${uid}-gradient-end`} label="Gradient end" value={gradientEnd} onChange={setGradientEnd} />
               <span className="text-xs font-medium uppercase tabular-nums text-zinc-600 dark:text-zinc-400">
                 {gradientEnd}
               </span>

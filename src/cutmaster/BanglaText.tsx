@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
+import ColorWheel from '../components/ColorWheel';
 
 export interface BanglaTextProps {
   onAdd?: (t: string) => void;
@@ -470,22 +471,7 @@ export default function BanglaText({ onAdd }: BanglaTextProps) {
                 />
               );
             })}
-            <input
-              id={`${uid}-color`}
-              type="color"
-              value={color}
-              onChange={(event) => setColor(event.target.value.toUpperCase())}
-              aria-label="Custom colour"
-              style={{
-                width: 38,
-                height: 32,
-                padding: 2,
-                borderRadius: 'var(--radius)',
-                border: '1px solid var(--border)',
-                background: 'var(--surface2)',
-                cursor: 'pointer',
-              }}
-            />
+            <ColorWheel id={`${uid}-color`} label="Bangla text" value={color} onChange={(c) => setColor(c.toUpperCase())} />
             <span className="muted" style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
               {color.toUpperCase()}
             </span>

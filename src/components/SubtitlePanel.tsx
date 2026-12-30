@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { SubtitleStyle } from '../types';
+import ColorWheel from './ColorWheel';
 
 type SetSubtitle = (
   next: SubtitleStyle | ((prev: SubtitleStyle) => SubtitleStyle),
@@ -20,7 +21,7 @@ const KARAOKE_ENTRANCE = 'word-stagger';
 const DEFAULT_ENTRANCE = 'fade-blur-drift';
 
 function isHexColor(value: string): boolean {
-  return /^#[0-9a-fA-F]{6}$/.test(value);
+  return /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value);
 }
 
 interface ToggleProps {
@@ -175,14 +176,7 @@ export default function SubtitlePanel({ subtitle, setSubtitle }: SubtitlePanelPr
               Hero color
             </label>
             <div className="mt-1.5 flex items-center gap-2">
-              <input
-                id={ids.heroColor}
-                type="color"
-                value={heroColor}
-                onChange={(event) => update('heroColor', event.target.value)}
-                disabled={subtitle.gradient}
-                className="h-9 w-12 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface2)] p-1 disabled:cursor-not-allowed disabled:opacity-40"
-              />
+              <ColorWheel id={ids.heroColor} label="Subtitle hero" value={heroColor} disabled={subtitle.gradient} onChange={(c) => update('heroColor', c)} />
               <span className="font-mono text-xs uppercase text-[var(--muted)]">{heroColor}</span>
             </div>
           </div>

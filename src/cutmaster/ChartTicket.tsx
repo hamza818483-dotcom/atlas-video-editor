@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
+import ColorWheel from '../components/ColorWheel';
 
 export interface ChartTicketProps {
   onAdd?: (t: string) => void;
@@ -281,13 +282,7 @@ export default function ChartTicket({ onAdd }: ChartTicketProps) {
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {bars.map((b) => (
                 <div key={b.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <input
-                    type="color"
-                    className="ct-color"
-                    value={b.color}
-                    aria-label={`Colour for ${b.label || "bar"}`}
-                    onChange={(e) => updateBar(b.id, { color: e.target.value })}
-                  />
+                  <ColorWheel label={`Chart bar ${b.label || b.id}`} value={b.color} onChange={(c) => updateBar(b.id, { color: c })} />
                   <input
                     className="field"
                     style={{ flex: 1, minWidth: 0 }}

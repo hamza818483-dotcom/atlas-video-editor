@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ColorWheel from '../components/ColorWheel';
 
 type ShapeKind = "circle" | "square" | "triangle" | "star" | "hexagon" | "line";
 
@@ -364,23 +365,11 @@ export default function ShapeLayers({ onAdd }: ShapeLayersProps) {
           <div className="flex items-end gap-3 pb-1">
             <label className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Stroke
-              <input
-                type="color"
-                aria-label="Stroke colour"
-                value={stroke}
-                onChange={(e) => setStroke(e.target.value)}
-                className="h-7 w-9 cursor-pointer rounded border border-zinc-700 bg-zinc-900 p-0.5"
-              />
+              <ColorWheel label="Shape stroke" value={stroke} onChange={setStroke} />
             </label>
             <label className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Fill
-              <input
-                type="color"
-                aria-label="Fill colour"
-                value={fill}
-                onChange={(e) => setFill(e.target.value)}
-                className="h-7 w-9 cursor-pointer rounded border border-zinc-700 bg-zinc-900 p-0.5"
-              />
+              <ColorWheel label="Shape fill" value={fill} onChange={setFill} />
             </label>
           </div>
         </div>

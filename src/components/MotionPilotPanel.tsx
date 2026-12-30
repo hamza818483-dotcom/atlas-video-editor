@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SubtitleStyle, TrackKind } from '../types';
+import ColorWheel from './ColorWheel';
 import {
   CAROUSEL_MODES, FILTERS, GREEN_PRESETS, ICONS, QUICK_TOOLS, REELS_PRESETS,
   SHAPES, SFX_PRESETS, SIZES, TEXT_ANIMS, TRANSITIONS,
@@ -550,8 +551,7 @@ export default function MotionPilotPanel({
         <>
           <Section title="Green screen">
             <div className="flex flex-wrap items-center gap-2">
-              <input type="color" value={keyColour} onChange={(e) => setKeyColour(e.target.value)}
-                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-[#26282E]" aria-label="Key colour" />
+              <ColorWheel label="Green screen key" value={keyColour} onChange={setKeyColour} />
               {GREEN_PRESETS.map((c) => (
                 <button key={c} type="button" aria-label={c} onClick={() => setKeyColour(c)}
                   className="h-8 w-8 rounded-lg border border-gray-300" style={{ background: c }} />
@@ -675,8 +675,7 @@ export default function MotionPilotPanel({
                 className={`${input} max-w-36`} aria-label="Brand" />
               <input value={brandLine} onChange={(e) => setBrandLine(e.target.value)}
                 className={`${input} max-w-52`} aria-label="Tagline" />
-              <input type="color" value={cardBg} onChange={(e) => setCardBg(e.target.value)}
-                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-[#26282E]" aria-label="Card colour" />
+              <ColorWheel label="Card background" value={cardBg} onChange={setCardBg} />
             </div>
             <div className="mt-3 grid place-items-center rounded-xl px-4 py-8 text-center"
               style={{ background: cardBg }}>
