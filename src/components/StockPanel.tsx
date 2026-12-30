@@ -33,31 +33,58 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-white text-slate-900">
-      <header className="border-b border-slate-200 px-4 pb-3 pt-4">
+    <section className="flex h-full min-h-0 flex-col bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-4 dark:border-slate-800">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold tracking-tight">Stock</h2>
-          <span className="text-xs tabular-nums text-slate-500">
+          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
             {filtered.length} of {STOCK.length} clips
           </span>
         </div>
-        <p className="mt-1 text-xs leading-5 text-slate-500">
-          Free licence stock only. Apply inserts at the playhead; Source opens the
-          Mixkit / Pexels / Pixabay page to download the clip.
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          Free licence · Apply inserts at the playhead
         </p>
 
-        <label className="mt-3 block">
+        <label className="relative mt-3 block">
           <span className="sr-only">Search stock</span>
+          <svg
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search DNA, flask, revision, doctor..."
-            className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20"
+            className="w-full rounded-lg border border-slate-300 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-800 dark:focus:ring-emerald-500/25 [&::-webkit-search-cancel-button]:hidden"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
         </label>
 
-        <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Stock categories">
+        <div
+          className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Stock categories"
+        >
           {(['All', ...STOCK_CATEGORIES] as Array<'All' | StockCategory>).map((cat) => {
             const active = category === cat;
             const count = cat === 'All' ? STOCK.length : counts.get(cat) ?? 0;
@@ -70,12 +97,18 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                 onClick={() => setCategory(cat)}
                 className={
                   active
-                    ? 'rounded-full bg-slate-900 px-2.5 py-1 text-xs font-medium text-white'
-                    : 'rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900'
+                    ? 'shrink-0 rounded-full bg-slate-900 px-2.5 py-1 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:bg-slate-100 dark:text-slate-900'
+                    : 'shrink-0 rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white'
                 }
               >
                 {cat}
-                <span className={active ? 'ml-1 text-slate-300' : 'ml-1 text-slate-400'}>
+                <span
+                  className={
+                    active
+                      ? 'ml-1 tabular-nums text-slate-400 dark:text-slate-500'
+                      : 'ml-1 tabular-nums text-slate-400 dark:text-slate-500'
+                  }
+                >
                   {count}
                 </span>
               </button>
@@ -84,12 +117,12 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:thin]">
         {filtered.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center">
-            <p className="text-sm font-medium text-slate-700">No stock found</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Try another word, or clear the search to see all free licence clips.
+          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center dark:border-slate-700">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">No stock found</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Try another word, or clear the search.
             </p>
             <button
               type="button"
@@ -97,52 +130,53 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                 setQuery('');
                 setCategory('All');
               }}
-              className="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              className="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Clear search
             </button>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-3">
+          <ul className="grid grid-cols-2 gap-2.5">
             {filtered.map((item) => {
               const added = addedId === item.id;
               return (
                 <li
                   key={item.id}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md"
+                  className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/60 dark:shadow-none dark:hover:border-slate-600"
                 >
                   <span
                     className="relative block aspect-video w-full overflow-hidden"
                     style={{ background: `linear-gradient(135deg, ${item.thumbColor} 0%, ${item.thumbColor}99 55%, #0f172a 130%)` }}
                     aria-hidden="true"
                   >
-                    <span className="absolute -right-5 -top-6 h-20 w-20 rounded-full bg-white opacity-20" />
-                    <span className="absolute -bottom-8 -left-4 h-20 w-20 rounded-full border-[10px] border-white opacity-20" />
                     <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/35 to-transparent" />
-                    <span className="absolute left-2.5 top-2.5 rounded-md bg-black/35 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                    <span className="absolute left-2 top-2 rounded-md bg-black/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
                       {item.category}
                     </span>
                     {item.localFile && (
                       <span className="absolute bottom-2 left-2 rounded-md bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        Local clip
+                        Local
                       </span>
                     )}
                     <span className="absolute inset-0 flex items-center justify-center">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow transition-transform duration-200 group-hover:scale-110">
                         <span className="ml-0.5 block h-0 w-0 border-y-[6px] border-l-[9px] border-y-transparent border-l-slate-900" />
                       </span>
                     </span>
                   </span>
 
                   <span className="block px-2.5 py-2.5">
-                    <span className="block truncate text-[13px] font-medium leading-5 text-slate-900" title={item.title}>
+                    <span
+                      className="block truncate text-[13px] font-medium leading-5 text-slate-900 dark:text-slate-100"
+                      title={item.title}
+                    >
                       {item.title}
                     </span>
-                    <span className="mt-0.5 flex items-center justify-between gap-2 text-[11px] leading-4 text-slate-500">
+                    <span className="mt-0.5 flex items-center justify-between gap-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
                       <span className="truncate">{item.source}</span>
                       <span className="shrink-0">{item.licence}</span>
                     </span>
-                    <span className="mt-1 block truncate text-[11px] leading-4 text-slate-400">
+                    <span className="mt-0.5 block truncate text-[11px] leading-4 text-slate-400 dark:text-slate-500">
                       {item.tags.join(' · ')}
                     </span>
                     <span className="mt-2 flex gap-1.5">
@@ -152,18 +186,18 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
                         title={`Insert ${item.title} at playhead`}
                         className={
                           added
-                            ? 'flex-1 rounded-md bg-emerald-600 px-2 py-1 text-center text-xs font-medium text-white'
-                            : 'flex-1 rounded-md bg-slate-900 px-2 py-1 text-center text-xs font-medium text-white transition hover:bg-slate-700'
+                            ? 'flex-1 rounded-md bg-emerald-600 px-2 py-1.5 text-center text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50'
+                            : 'flex-1 rounded-md bg-slate-900 px-2 py-1.5 text-center text-xs font-medium text-white transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
                         }
                       >
-                        {added ? 'Added at playhead' : 'Apply'}
+                        {added ? 'Added' : 'Apply'}
                       </button>
                       <a
                         href={item.url}
                         target="_blank"
                         rel="noreferrer"
                         title={item.localFile ? `Source page — local file: ${item.localFile}` : 'Open free-licence source search page'}
-                        className="rounded-md border border-slate-300 px-2 py-1 text-center text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                        className="rounded-md border border-slate-300 px-2 py-1.5 text-center text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         Source
                       </a>
@@ -176,10 +210,9 @@ export default function StockPanel({ onAdd }: { onAdd: (title: string) => void }
         )}
       </div>
 
-      <footer className="border-t border-slate-200 px-4 py-2.5">
-        <p className="text-[11px] leading-4 text-slate-500">
-          Local clips live in ~/workspace/stock-library (Mixkit Free License).
-          Curated cards open Pexels/Pixabay free-licence search pages — download, then import.
+      <footer className="shrink-0 border-t border-slate-200 px-4 py-2.5 dark:border-slate-800">
+        <p className="truncate text-[11px] leading-4 text-slate-500 dark:text-slate-400" title="Local clips: ~/workspace/stock-library (Mixkit Free License). Curated cards open Pexels/Pixabay search pages — download, then import.">
+          Local: ~/workspace/stock-library · Curated: download from Source, then import
         </p>
       </footer>
     </section>

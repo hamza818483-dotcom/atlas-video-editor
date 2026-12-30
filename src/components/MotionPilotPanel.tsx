@@ -39,13 +39,13 @@ type Tab = (typeof TABS)[number];
 
 const chip = (on: boolean) =>
   `rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-    on ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+    on ? 'bg-gray-900 text-white' : 'bg-gray-100 dark:bg-[#1c2027] text-gray-700 dark:text-gray-300 hover:bg-gray-200'
   }`;
 const tile =
-  'rounded-xl border border-gray-200 bg-white p-2 text-left transition hover:border-green-500 hover:shadow-sm';
+  'rounded-xl border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] p-2 text-left transition hover:border-green-500 hover:shadow-sm';
 const input =
-  'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-green-500';
-const label = 'text-xs font-semibold uppercase tracking-wide text-gray-500';
+  'w-full rounded-lg border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 outline-none focus:border-green-500';
+const label = 'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -299,7 +299,7 @@ export default function MotionPilotPanel({
       `}</style>
 
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-gray-900">MotionPilot</h2>
+        <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">MotionPilot</h2>
         {status && <span className="truncate text-[11px] font-medium text-green-700">{status}</span>}
       </div>
 
@@ -369,7 +369,7 @@ export default function MotionPilotPanel({
                 style={{ left: `${r.x}%`, top: `${r.y}%`, animation: 'mp-ripple .7s ease-out forwards' }} />
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-gray-500">
+          <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
             Overlay shows in preview only — browser capture records the screen as-is.
           </p>
 
@@ -413,7 +413,7 @@ export default function MotionPilotPanel({
                 onChange={(e) => setCustomH(Number(e.target.value) || 16)} className={input} />
             </div>
           )}
-          <div className="mt-4 grid place-items-center rounded-xl bg-gray-100 p-4">
+          <div className="mt-4 grid place-items-center rounded-xl bg-gray-100 dark:bg-[#1c2027] p-4">
             <div className="grid place-items-center rounded-md bg-gray-900 text-[11px] font-semibold text-white"
               style={{
                 width: size.width >= size.height ? 220 : Math.max(60, 220 * size.width / size.height),
@@ -446,10 +446,10 @@ export default function MotionPilotPanel({
           {clips.length > 0 && (
             <ol className="mt-3 space-y-1.5">
               {clips.map((c, i) => (
-                <li key={i} className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                <li key={i} className="flex items-center gap-2 rounded-lg bg-gray-50 dark:bg-[#1c2027] px-3 py-2 text-sm">
                   <span className="font-bold text-gray-400">{i + 1}</span>
                   <span className="flex-1 truncate">{c.title}</span>
-                  <span className="text-xs text-gray-500">~{c.seconds}s</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">~{c.seconds}s</span>
                   <button type="button" className="text-xs font-semibold text-green-700"
                     onClick={() => add(c.title, 'text')}>Add</button>
                 </li>
@@ -464,7 +464,7 @@ export default function MotionPilotPanel({
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={() => setLang('bn-BD')} className={chip(lang === 'bn-BD')}>বাংলা</button>
             <button type="button" onClick={() => setLang('en-US')} className={chip(lang === 'en-US')}>English</button>
-            <span className="text-[11px] text-gray-500">
+            <span className="text-[11px] text-gray-500 dark:text-gray-400">
               {srSupported ? 'Live mic available in this browser' : 'Live mic not in this browser — paste transcript'}
             </span>
           </div>
@@ -538,7 +538,7 @@ export default function MotionPilotPanel({
                   )}
                 </div>
                 {srt && (
-                  <pre className="mt-2 max-h-44 overflow-auto rounded-xl bg-gray-50 p-3 text-xs text-gray-700">{srt}</pre>
+                  <pre className="mt-2 max-h-44 overflow-auto rounded-xl bg-gray-50 dark:bg-[#1c2027] p-3 text-xs text-gray-700 dark:text-gray-300">{srt}</pre>
                 )}
               </Section>
             </>
@@ -551,7 +551,7 @@ export default function MotionPilotPanel({
           <Section title="Green screen">
             <div className="flex flex-wrap items-center gap-2">
               <input type="color" value={keyColour} onChange={(e) => setKeyColour(e.target.value)}
-                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200" aria-label="Key colour" />
+                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-[#262c36]" aria-label="Key colour" />
               {GREEN_PRESETS.map((c) => (
                 <button key={c} type="button" aria-label={c} onClick={() => setKeyColour(c)}
                   className="h-8 w-8 rounded-lg border border-gray-300" style={{ background: c }} />
@@ -562,7 +562,7 @@ export default function MotionPilotPanel({
                   if (c) setKeyColour(c);
                   else setStatus('Eyedropper not in this browser');
                 }}>Eyedropper</button>
-              <span className="text-xs font-mono text-gray-600">{keyColour.toUpperCase()}</span>
+              <span className="text-xs font-mono text-gray-600 dark:text-gray-400">{keyColour.toUpperCase()}</span>
             </div>
             <div className="mt-3 flex items-center gap-3">
               <span className={label}>Tolerance {tolerance}</span>
@@ -605,11 +605,11 @@ export default function MotionPilotPanel({
               <button key={i.name} type="button" title={i.name}
                 onClick={() => add(`Icon ${i.glyph} ${i.name}`)} className={`${tile} text-center`}>
                 <span className="block text-xl leading-none">{i.glyph}</span>
-                <span className="mt-1 block truncate text-[10px] text-gray-500">{i.name}</span>
+                <span className="mt-1 block truncate text-[10px] text-gray-500 dark:text-gray-400">{i.name}</span>
               </button>
             ))}
           </div>
-          {icons.length === 0 && <p className="mt-3 text-sm text-gray-500">No icon found.</p>}
+          {icons.length === 0 && <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">No icon found.</p>}
 
           <Section title="Shapes">
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
@@ -617,7 +617,7 @@ export default function MotionPilotPanel({
                 <button key={s.id} type="button" onClick={() => add(`Shape: ${s.label}`)}
                   className={`${tile} text-center`}>
                   <span className="mx-auto block h-10 w-10 bg-green-600" style={{ clipPath: s.clip }} />
-                  <span className="mt-1 block truncate text-[10px] text-gray-500">{s.label}</span>
+                  <span className="mt-1 block truncate text-[10px] text-gray-500 dark:text-gray-400">{s.label}</span>
                 </button>
               ))}
             </div>
@@ -676,7 +676,7 @@ export default function MotionPilotPanel({
               <input value={brandLine} onChange={(e) => setBrandLine(e.target.value)}
                 className={`${input} max-w-52`} aria-label="Tagline" />
               <input type="color" value={cardBg} onChange={(e) => setCardBg(e.target.value)}
-                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200" aria-label="Card colour" />
+                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-[#262c36]" aria-label="Card colour" />
             </div>
             <div className="mt-3 grid place-items-center rounded-xl px-4 py-8 text-center"
               style={{ background: cardBg }}>
@@ -699,7 +699,7 @@ export default function MotionPilotPanel({
                 className={chip(mode === m)}>{m}</button>
             ))}
             <Toggle text="Spin" on={spin} onChange={setSpin} />
-            <label className="flex items-center gap-2 text-xs text-gray-500">
+            <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
               {spinSec}s
               <input type="range" min={4} max={30} value={spinSec}
                 onChange={(e) => setSpinSec(Number(e.target.value))} aria-label="Spin seconds" />
@@ -736,12 +736,12 @@ export default function MotionPilotPanel({
                     applyTransition(pick.id, pick.label);
                   } else add(t.label, t.track);
                 }}>
-                <span className="block text-sm font-bold text-gray-900">{t.label}</span>
+                <span className="block text-sm font-bold text-gray-900 dark:text-gray-100">{t.label}</span>
                 <span className="text-[11px] uppercase tracking-wide text-gray-400">{t.track}</span>
               </button>
             ))}
           </div>
-          <p className="mt-3 text-[11px] text-gray-500">
+          <p className="mt-3 text-[11px] text-gray-500 dark:text-gray-400">
             Smart Transitions picks from the 32 transitions and applies it at once.
           </p>
         </>

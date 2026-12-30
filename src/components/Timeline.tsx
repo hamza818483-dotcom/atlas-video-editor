@@ -129,7 +129,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
   }
 
   return (
-    <section className="flex min-h-0 flex-col border-t border-neutral-200 bg-white text-neutral-800">
+    <section className="flex min-h-0 flex-col border-t border-neutral-200 bg-white dark:bg-[#15181d] text-neutral-800">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-3 py-2">
         <span className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Timeline</span>
@@ -140,7 +140,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           type="button"
           onClick={splitAtPlayhead}
           disabled={!canSplit}
-          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-neutral-300 bg-white dark:bg-[#15181d] px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
           title="Split clip(s) at the playhead"
         >
           Split at playhead
@@ -149,7 +149,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           type="button"
           onClick={deleteSelected}
           disabled={!selected}
-          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-neutral-300 bg-white dark:bg-[#15181d] px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Delete selected
         </button>
@@ -177,9 +177,9 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-neutral-50">
         <div className="relative" style={{ width: LABEL_W + width }}>
           {/* Ruler */}
-          <div className="sticky top-0 z-20 flex bg-white">
+          <div className="sticky top-0 z-20 flex bg-white dark:bg-[#15181d]">
             <div
-              className="sticky left-0 z-30 shrink-0 border-r border-b border-neutral-200 bg-white"
+              className="sticky left-0 z-30 shrink-0 border-r border-b border-neutral-200 bg-white dark:bg-[#15181d]"
               style={{ width: LABEL_W }}
             />
             <div
@@ -210,13 +210,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration }: T
           {TRACKS.map(({ kind, label }) => (
             <div key={kind} className="flex">
               <div
-                className="sticky left-0 z-10 flex h-14 shrink-0 items-center border-r border-b border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-600"
+                className="sticky left-0 z-10 flex h-14 shrink-0 items-center border-r border-b border-neutral-200 bg-white dark:bg-[#15181d] px-3 text-xs font-medium text-neutral-600"
                 style={{ width: LABEL_W }}
               >
                 {label}
               </div>
               <div
-                className="relative h-14 shrink-0 border-b border-neutral-200 bg-white"
+                className="relative h-14 shrink-0 border-b border-neutral-200 bg-white dark:bg-[#15181d]"
                 style={{ width }}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) {

@@ -101,8 +101,8 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
     <section className="card p-4" aria-label="Transitions">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Transitions</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Transitions</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             Applied between clips on the timeline.
           </p>
         </div>
@@ -120,10 +120,10 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
           return (
             <article
               key={option.id}
-              className={`overflow-hidden rounded-xl border bg-white transition ${
+              className={`overflow-hidden rounded-xl border bg-white dark:bg-[#15181d] transition ${
                 selected
                   ? 'border-green-600 ring-2 ring-green-600/20'
-                  : 'border-gray-200 hover:border-gray-300'
+                  : 'border-gray-200 dark:border-[#262c36] hover:border-gray-300'
               }`}
             >
               <button
@@ -133,7 +133,7 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
                 className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
               >
                 <span className={`relative block h-14 w-full ${option.previewClassName}`}>
-                  <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/70" />
+                  <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white dark:bg-[#15181d]/70" />
                   {selected && (
                     <span className="absolute right-2 top-2 rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                       Active
@@ -141,8 +141,8 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
                   )}
                 </span>
                 <span className="block px-3 pt-3">
-                  <span className="block text-[13px] font-bold text-gray-900">{option.name}</span>
-                  <span className="mt-1 block min-h-8 text-xs leading-4 text-gray-500">
+                  <span className="block text-[13px] font-bold text-gray-900 dark:text-gray-100">{option.name}</span>
+                  <span className="mt-1 block min-h-8 text-xs leading-4 text-gray-500 dark:text-gray-400">
                     {option.description}
                   </span>
                 </span>
@@ -152,11 +152,11 @@ export default function TransitionsPanel({ transition, setTransition }: Transiti
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor={`transition-duration-${option.id}`}
-                    className="text-[11px] font-semibold uppercase tracking-wide text-gray-500"
+                    className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
                   >
                     Duration
                   </label>
-                  <span className="text-xs font-semibold tabular-nums text-gray-700">
+                  <span className="text-xs font-semibold tabular-nums text-gray-700 dark:text-gray-300">
                     {instant ? 'Instant' : `${duration.toFixed(2)}s`}
                   </span>
                 </div>

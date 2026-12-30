@@ -83,8 +83,8 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
     <section className="card p-4" aria-label="Presets">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Presets</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Presets</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             Each preset is separate. Pick one to start from.
           </p>
         </div>
@@ -109,7 +109,7 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
                 'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ' +
                 (selected
                   ? 'border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500'
-                  : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50')
+                  : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]')
               }
             >
               <span
@@ -127,27 +127,27 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
                     }
                   />
                 ) : null}
-                <span className="absolute inset-x-1.5 bottom-1.5 h-1 rounded-full bg-white/80" />
-                <span className="absolute inset-x-2.5 bottom-3 h-1 rounded-full bg-white/50" />
+                <span className="absolute inset-x-1.5 bottom-1.5 h-1 rounded-full bg-white dark:bg-[#15181d]/80" />
+                <span className="absolute inset-x-2.5 bottom-3 h-1 rounded-full bg-white dark:bg-[#15181d]/50" />
               </span>
 
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[13px] font-bold text-gray-900">
+                  <span className="text-[13px] font-bold text-gray-900 dark:text-gray-100">
                     {option.name}
                   </span>
-                  <span className="text-[11px] font-medium text-gray-500">
+                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
                     {option.tagline}
                   </span>
                 </span>
-                <span className="mt-0.5 block text-xs leading-snug text-gray-600">
+                <span className="mt-0.5 block text-xs leading-snug text-gray-600 dark:text-gray-400">
                   {option.description}
                 </span>
                 <span className="mt-1.5 flex flex-wrap gap-1">
                   {option.details.map((detail) => (
                     <span
                       key={detail}
-                      className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600"
+                      className="rounded-full bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-400"
                     >
                       {detail}
                     </span>
@@ -161,7 +161,7 @@ export default function PresetsPanel({ preset, setPreset }: PresetsPanelProps) {
                   'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ' +
                   (selected
                     ? 'border-emerald-600 bg-emerald-600 text-white'
-                    : 'border-gray-300 bg-white text-transparent')
+                    : 'border-gray-300 bg-white dark:bg-[#15181d] text-transparent')
                 }
               >
                 <svg

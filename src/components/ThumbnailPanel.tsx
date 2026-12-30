@@ -6,6 +6,9 @@ const TEMPLATES=[
  {id:'dark',name:'Dark Premium',bg:['#111827','#374151'],accent:'#facc15',text:'#ffffff'},
  {id:'green',name:'Medical Green',bg:['#052e16','#16a34a'],accent:'#facc15',text:'#ffffff'},
  {id:'blue',name:'Blue Trust',bg:['#172554','#2563eb'],accent:'#facc15',text:'#ffffff'}];
+const PLATFORMS=[
+ {id:'fb' as const,name:'Facebook',size:'1080 × 1080',ratio:'1:1',box:'h-7 w-7'},
+ {id:'yt' as const,name:'YouTube',size:'1080 × 1920',ratio:'9:16',box:'h-9 w-5'}];
 export default function ThumbnailPanel(){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const [platform,setPlatform]=useState<'fb'|'yt'>('fb');
@@ -13,6 +16,7 @@ export default function ThumbnailPanel(){
  const [headline,setHeadline]=useState('মাত্র ২ মার্ক');
  const [sub,setSub]=useState('কেমিস্ট্রি ২০+ মাস্ট');
  const [photo,setPhoto]=useState<HTMLImageElement|null>(null);
+ const [photoName,setPhotoName]=useState('');
  const [showSafe,setShowSafe]=useState(true);
  const W=1080,H=platform==='fb'?1080:1920;
  useEffect(()=>{draw()},[platform,tpl,headline,sub,photo,showSafe]);
@@ -39,21 +43,87 @@ export default function ThumbnailPanel(){
  }
  const download=()=>{setShowSafe(false);setTimeout(()=>{const c=canvasRef.current;if(!c)return;
   const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`thumbnail-${platform}-${W}x${H}.png`;a.click();setShowSafe(true)},80)};
- const onPhoto=(f:File)=>{const img=new Image();img.onload=()=>setPhoto(img);img.src=URL.createObjectURL(f)};
- return <div className="space-y-3">
-  <div className="flex gap-2">{(['fb','yt'] as const).map(p=><button key={p} onClick={()=>setPlatform(p)}
-   className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${platform===p?'bg-gray-900 text-white':'bg-gray-100'}`}>{p==='fb'?'Facebook 1080×1080':'YouTube 1080×1920'}</button>)}</div>
-  <div className="grid grid-cols-3 gap-2">{TEMPLATES.map(t=><button key={t.id} onClick={()=>setTpl(t)}
-   className={`rounded-lg p-2 text-[11px] font-bold text-white ${tpl.id===t.id?'ring-2 ring-gray-900':''}`}
-   style={{background:`linear-gradient(135deg,${t.bg[0]},${t.bg[1]})`}}>{t.name}</button>)}</div>
-  <textarea value={headline} onChange={e=>setHeadline(e.target.value)} rows={2} aria-label="Headline"
-   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-bold"/>
-  <input value={sub} onChange={e=>setSub(e.target.value)} aria-label="Sub headline"
-   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"/>
-  <label className="block cursor-pointer rounded-lg bg-gray-100 px-3 py-2 text-center text-xs font-bold">Face / photo
-   <input type="file" accept="image/*" className="hidden" onChange={e=>e.target.files?.[0]&&onPhoto(e.target.files[0])}/></label>
-  <canvas ref={canvasRef} className="w-full rounded-xl border border-gray-200" style={{aspectRatio:`${W}/${H}`}}/>
-  <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={showSafe} onChange={e=>setShowSafe(e.target.checked)}/>Centre safe zone</label>
-  <button onClick={download} className="w-full rounded-lg bg-gray-900 px-3 py-2.5 text-sm font-bold text-white">Download PNG</button>
+ const onPhoto=(f:File)=>{const img=new Image();img.onload=()=>{setPhoto(img);setPhotoName(f.name)};img.src=URL.createObjectURL(f)};
+ const label='text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-zinc-400';
+ const field='w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#f05623] focus:ring-2 focus:ring-[#f05623]/25 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500';
+ return <div className="space-y-4">
+  <div className="flex items-center justify-between">
+   <h3 className="text-sm font-extrabold text-gray-900 dark:text-zinc-100">Thumbnail</h3>
+   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-gray-600 dark:bg-zinc-800 dark:text-zinc-300">{W} × {H} PNG</span>
+  </div>
+
+  <div className="space-y-1.5">
+   <p className={label}>Platform</p>
+   <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Platform">
+    {PLATFORMS.map(p=>{const on=platform===p.id;return <button key={p.id} role="radio" aria-checked={on} onClick={()=>setPlatform(p.id)}
+     className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${on?'border-[#f05623] bg-[#f05623]/10 ring-1 ring-[#f05623] dark:bg-[#f05623]/15':'border-gray-200 bg-white hover:border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600'}`}>
+     <span className={`${p.box} shrink-0 rounded-[4px] border-2 ${on?'border-[#f05623] bg-[#f05623]/20':'border-gray-300 bg-gray-100 dark:border-zinc-600 dark:bg-zinc-800'}`}/>
+     <span className="min-w-0">
+      <span className="block text-xs font-extrabold text-gray-900 dark:text-zinc-100">{p.name} <span className="font-bold text-gray-400 dark:text-zinc-500">{p.ratio}</span></span>
+      <span className="block text-[11px] font-semibold tabular-nums text-gray-500 dark:text-zinc-400">{p.size}</span>
+     </span>
+    </button>})}
+   </div>
+  </div>
+
+  <div className="space-y-1.5">
+   <p className={label}>Template</p>
+   <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Template">
+    {TEMPLATES.map(t=>{const on=tpl.id===t.id;return <button key={t.id} role="radio" aria-checked={on} onClick={()=>setTpl(t)} title={t.name}
+     className={`group overflow-hidden rounded-xl border text-left transition ${on?'border-[#f05623] ring-2 ring-[#f05623]':'border-gray-200 hover:border-gray-300 dark:border-zinc-700 dark:hover:border-zinc-600'}`}>
+     <span className="relative flex aspect-[4/3] flex-col items-center justify-center gap-1 px-2" style={{background:`linear-gradient(135deg,${t.bg[0]},${t.bg[1]})`}}>
+      <span className="h-2 w-3/4 rounded-full" style={{background:t.accent}}/>
+      <span className="h-1.5 w-1/2 rounded-full opacity-90" style={{background:t.text}}/>
+      {on&&<span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#f05623] text-[10px] font-extrabold leading-none text-white">✓</span>}
+     </span>
+     <span className={`block truncate px-1.5 py-1 text-[10px] font-bold ${on?'bg-[#f05623]/10 text-gray-900 dark:bg-[#f05623]/15 dark:text-zinc-100':'bg-white text-gray-600 dark:bg-zinc-900 dark:text-zinc-400'}`}>{t.name}</span>
+    </button>})}
+   </div>
+  </div>
+
+  <div className="space-y-1.5">
+   <label htmlFor="thumb-headline" className={label}>Headline</label>
+   <textarea id="thumb-headline" value={headline} onChange={e=>setHeadline(e.target.value)} rows={2}
+    className={`${field} resize-none text-base font-extrabold leading-snug`}/>
+  </div>
+  <div className="space-y-1.5">
+   <label htmlFor="thumb-sub" className={label}>Sub headline</label>
+   <input id="thumb-sub" value={sub} onChange={e=>setSub(e.target.value)} className={field}/>
+  </div>
+
+  <div className="space-y-1.5">
+   <p className={label}>Face / photo</p>
+   {photo
+    ?<div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900">
+      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-700 dark:text-zinc-200">{photoName||'Photo added'}</span>
+      <label className="cursor-pointer text-xs font-bold text-[#f05623] hover:underline">Replace
+       <input type="file" accept="image/*" className="hidden" onChange={e=>e.target.files?.[0]&&onPhoto(e.target.files[0])}/></label>
+      <button onClick={()=>{setPhoto(null);setPhotoName('')}} aria-label="Remove photo"
+       className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-500 transition hover:bg-gray-200 hover:text-gray-800 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100">✕</button>
+     </div>
+    :<label className="block cursor-pointer rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-center transition hover:border-[#f05623] hover:bg-[#f05623]/5 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-[#f05623]">
+      <span className="block text-xs font-bold text-gray-700 dark:text-zinc-200">Add face / photo</span>
+      <span className="mt-0.5 block text-[11px] font-medium text-gray-400 dark:text-zinc-500">Fills the frame, text stays on top</span>
+      <input type="file" accept="image/*" className="hidden" onChange={e=>e.target.files?.[0]&&onPhoto(e.target.files[0])}/>
+     </label>}
+  </div>
+
+  <div className="space-y-2">
+   <div className="flex items-center justify-between">
+    <p className={label}>Preview</p>
+    <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-zinc-300">
+     <input type="checkbox" checked={showSafe} onChange={e=>setShowSafe(e.target.checked)} className="h-3.5 w-3.5 accent-[#f05623]"/>
+     Centre safe zone
+    </label>
+   </div>
+   <div className="rounded-2xl bg-gray-100 p-3 dark:bg-zinc-900">
+    <canvas ref={canvasRef} className={`block rounded-lg shadow-md ring-1 ring-black/10 dark:ring-white/10 ${platform==='yt'?'mx-auto w-3/5':'w-full'}`} style={{aspectRatio:`${W}/${H}`}}/>
+   </div>
+  </div>
+
+  <button onClick={download}
+   className="w-full rounded-xl bg-gradient-to-br from-[#f05623] to-[#ff8a3d] px-3 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]">
+   Download PNG · {W} × {H}
+  </button>
  </div>
 }

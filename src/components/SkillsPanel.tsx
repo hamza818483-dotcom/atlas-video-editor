@@ -128,12 +128,12 @@ export default function SkillsPanel(props: SkillsPanelProps) {
     <section className="card p-4" aria-label="Skills">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Skills</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Skills</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             Pick a skill and apply it to this project in one click.
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#f05623] ring-1 ring-inset ring-emerald-200">
           {filtered.length} of {ALL_SKILLS.length}
         </span>
       </div>
@@ -157,13 +157,13 @@ export default function SkillsPanel(props: SkillsPanelProps) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search skills — try subtitle, stock, motion"
           aria-label="Search skills"
-          className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-16 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+          className="w-full rounded-xl border border-gray-200 dark:border-[#262c36] bg-gray-50 dark:bg-[#1c2027] py-2.5 pl-9 pr-16 text-sm text-gray-900 dark:text-gray-100 outline-none transition placeholder:text-gray-400 focus:border-[#f05623] focus:bg-white dark:bg-[#15181d] focus:ring-2 focus:ring-emerald-100"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400 transition hover:bg-gray-100 dark:bg-[#1c2027] hover:text-gray-900 dark:text-gray-100"
           >
             Clear
           </button>
@@ -186,7 +186,7 @@ export default function SkillsPanel(props: SkillsPanelProps) {
               className={
                 active
                   ? 'rounded-full bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white transition'
-                  : 'rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-gray-300 hover:text-gray-900'
+                  : 'rounded-full border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400 transition hover:border-gray-300 hover:text-gray-900 dark:text-gray-100'
               }
             >
               {item} <span className={active ? 'text-gray-300' : 'text-gray-400'}>{count}</span>
@@ -200,11 +200,11 @@ export default function SkillsPanel(props: SkillsPanelProps) {
         role="switch"
         aria-checked={videoOnly}
         onClick={() => setVideoOnly((value) => !value)}
-        className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-left transition hover:border-gray-300"
+        className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-3 py-2.5 text-left transition hover:border-gray-300"
       >
         <span>
-          <span className="block text-[13px] font-semibold text-gray-900">Video skills only</span>
-          <span className="block text-[11px] text-gray-500">
+          <span className="block text-[13px] font-semibold text-gray-900 dark:text-gray-100">Video skills only</span>
+          <span className="block text-[11px] text-gray-500 dark:text-gray-400">
             {videoCount} of {ALL_SKILLS.length} skills are video-specific
           </span>
         </span>
@@ -212,12 +212,12 @@ export default function SkillsPanel(props: SkillsPanelProps) {
           aria-hidden="true"
           className={
             'relative h-6 w-11 shrink-0 rounded-full transition-colors ' +
-            (videoOnly ? 'bg-emerald-600' : 'bg-gray-200')
+            (videoOnly ? 'bg-[#f05623]' : 'bg-gray-200')
           }
         >
           <span
             className={
-              'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ' +
+              'absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#15181d] shadow transition-all ' +
               (videoOnly ? 'left-[22px]' : 'left-0.5')
             }
           />
@@ -225,9 +225,9 @@ export default function SkillsPanel(props: SkillsPanelProps) {
       </button>
 
       {filtered.length === 0 ? (
-        <div className="mt-3 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center">
-          <p className="text-sm font-semibold text-gray-900">No skill matches that search</p>
-          <p className="mt-1 text-xs text-gray-500">
+        <div className="mt-3 rounded-xl border border-dashed border-gray-200 dark:border-[#262c36] bg-gray-50 dark:bg-[#1c2027] px-4 py-10 text-center">
+          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">No skill matches that search</p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             Try a shorter word, or clear the search, category, and video-only filters.
           </p>
           <button
@@ -256,14 +256,14 @@ export default function SkillsPanel(props: SkillsPanelProps) {
                 key={skill.id}
                 data-skill-id={skill.id}
                 className={
-                  'rounded-xl border bg-white p-3 transition ' +
+                  'rounded-xl border bg-white dark:bg-[#15181d] p-3 transition ' +
                   (applied
                     ? 'border-emerald-500 ring-1 ring-emerald-500'
-                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50')
+                    : 'border-gray-200 dark:border-[#262c36] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]')
                 }
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-[13px] font-bold leading-snug text-gray-900">
+                  <h3 className="text-[13px] font-bold leading-snug text-gray-900 dark:text-gray-100">
                     {skill.name}
                   </h3>
                   <span className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -272,7 +272,7 @@ export default function SkillsPanel(props: SkillsPanelProps) {
                         Video
                       </span>
                     )}
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#f05623]">
                       {skill.category}
                     </span>
                   </span>
@@ -280,23 +280,23 @@ export default function SkillsPanel(props: SkillsPanelProps) {
                 <code className="mt-0.5 block break-all text-[11px] font-medium text-gray-400">
                   {skill.id}
                 </code>
-                <p className="mt-1.5 text-xs leading-relaxed text-gray-600">{skill.desc}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">{skill.desc}</p>
 
                 {(presetForSkill || tabForSkill || skill.applyPreset === 'generic') && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {presetForSkill && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="rounded-full bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-400">
                         Preset: {presetForSkill}
                         {isActivePreset ? ' (active)' : ''}
                       </span>
                     )}
                     {tabForSkill && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="rounded-full bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-400">
                         Opens: {tabForSkill}
                       </span>
                     )}
                     {skill.applyPreset === 'generic' && !tabForSkill && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="rounded-full bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-400">
                         Guidance skill
                       </span>
                     )}
@@ -310,7 +310,7 @@ export default function SkillsPanel(props: SkillsPanelProps) {
                   className={
                     'mt-2.5 w-full rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ' +
                     (applied
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      ? 'bg-[#f05623] text-white hover:bg-emerald-700'
                       : 'bg-gray-900 text-white hover:bg-gray-700')
                   }
                 >
@@ -326,7 +326,7 @@ export default function SkillsPanel(props: SkillsPanelProps) {
         <button
           type="button"
           onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-          className="mt-3 w-full rounded-[10px] border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-gray-900 transition hover:border-gray-300 hover:bg-gray-50"
+          className="mt-3 w-full rounded-[10px] border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-3.5 py-2 text-[13px] font-semibold text-gray-900 dark:text-gray-100 transition hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]"
         >
           Show more ({filtered.length - visibleCount} remaining)
         </button>

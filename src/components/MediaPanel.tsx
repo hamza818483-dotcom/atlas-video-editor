@@ -94,10 +94,12 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
   };
 
   return (
-    <section className="card flex min-h-0 flex-col p-4" aria-label="Media panel">
+    <section className="card flex min-h-0 flex-col p-3.5" aria-label="Media panel">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold tracking-tight text-gray-900">Media</h2>
-        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">
+        <h2 className="text-[13px] font-bold tracking-tight text-gray-900 dark:text-gray-50">
+          Media
+        </h2>
+        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-gray-500 dark:bg-white/[0.06] dark:text-gray-400">
           {items.length} file{items.length === 1 ? '' : 's'}
         </span>
       </div>
@@ -129,139 +131,184 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
+        className={`group cursor-pointer rounded-xl border border-dashed px-4 py-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 ${
           dragging
-            ? 'border-green-600 bg-green-50'
-            : 'border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100'
+            ? 'border-primary bg-orange-50 dark:bg-orange-500/10'
+            : 'border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100 dark:border-white/15 dark:bg-white/[0.03] dark:hover:border-white/25 dark:hover:bg-white/[0.05]'
         }`}
       >
-        <svg
-          className="mx-auto mb-2 h-8 w-8 text-gray-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+        <span
+          className={`mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            dragging
+              ? 'bg-primary text-white'
+              : 'bg-gray-200/70 text-gray-500 group-hover:bg-gray-200 dark:bg-white/[0.07] dark:text-gray-400 dark:group-hover:bg-white/10'
+          }`}
         >
-          <path d="M12 16V4" />
-          <path d="m6 10 6-6 6 6" />
-          <path d="M4 20h16" />
-        </svg>
-        <p className="text-sm font-semibold text-gray-900">Upload media</p>
-        <p className="mt-1 text-xs leading-relaxed text-gray-500">
-          Click to browse, or drag and drop
-          <br />
-          Video, audio and image files
+          <svg
+            className="h-[18px] w-[18px]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 16V5" />
+            <path d="m7 10 5-5 5 5" />
+            <path d="M4 20h16" />
+          </svg>
+        </span>
+        <p className="text-[13px] font-semibold text-gray-900 dark:text-gray-50">
+          {dragging ? 'Drop to upload' : 'Drop files or browse'}
+        </p>
+        <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+          Video · Audio · Image
         </p>
       </div>
 
       {notice && (
-        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800" role="status">
+        <p
+          className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300"
+          role="status"
+        >
           {notice}
         </p>
       )}
 
-      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-0.5">
         {items.length === 0 ? (
-          <p className="px-1 py-4 text-center text-xs leading-relaxed text-gray-400">
-            No media yet. Upload a video to preview it here,
-            <br />
-            then add it to the timeline.
+          <p className="py-6 text-center text-xs text-gray-400 dark:text-gray-500">
+            No media yet
           </p>
         ) : (
-          items.map((item) => (
-            <article
-              key={item.id}
-              className="flex gap-3 rounded-2xl border border-gray-200 bg-white p-2.5"
-            >
-              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-gray-900">
-                {item.kind === 'video' && (
-                  <video
-                    src={item.url}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="h-full w-full object-cover"
-                    aria-label={`Preview of ${item.name}`}
-                  />
-                )}
-                {item.kind === 'image' && (
-                  <img
-                    src={item.url}
-                    alt={item.name}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-                {item.kind === 'audio' && (
-                  <div className="flex h-full w-full items-center justify-center bg-gray-100">
-                    <svg
-                      className="h-7 w-7 text-gray-500"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M9 18V5l12-2v13" />
-                      <circle cx="6" cy="18" r="3" />
-                      <circle cx="18" cy="16" r="3" />
-                    </svg>
-                  </div>
-                )}
-                <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                  {item.kind}
-                </span>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-gray-900" title={item.name}>
-                  {item.name}
-                </p>
-                <p className="mt-0.5 text-[11px] text-gray-500">{formatSize(item.size)}</p>
-                {item.kind === 'audio' && (
-                  <audio src={item.url} controls preload="metadata" className="mt-1.5 h-8 w-full" />
-                )}
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => addToTimeline(item)}
-                    className="rounded-lg bg-gray-900 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-gray-700"
-                  >
-                    Add to timeline
-                  </button>
+          <div className="grid grid-cols-2 gap-2">
+            {items.map((item) => (
+              <article
+                key={item.id}
+                className={`overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-white/[0.03] ${
+                  item.kind === 'audio' ? 'col-span-2' : ''
+                }`}
+              >
+                <div className="relative aspect-video w-full overflow-hidden bg-gray-900 dark:bg-black">
                   {item.kind === 'video' && (
-                    <button
-                      type="button"
-                      onClick={() => onVideo(item.url, item.name)}
-                      className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-700 transition-colors hover:bg-gray-50"
-                    >
-                      Preview
-                    </button>
+                    <video
+                      src={item.url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                      aria-label={`Preview of ${item.name}`}
+                    />
                   )}
+                  {item.kind === 'image' && (
+                    <img
+                      src={item.url}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                  {item.kind === 'audio' && (
+                    <div className="flex h-full w-full items-center justify-center bg-gray-100 dark:bg-white/[0.04]">
+                      <svg
+                        className="h-7 w-7 text-gray-400 dark:text-gray-500"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M9 18V5l12-2v13" />
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="16" r="3" />
+                      </svg>
+                    </div>
+                  )}
+                  <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                    {item.kind}
+                  </span>
                   <button
                     type="button"
                     onClick={() => removeItem(item)}
                     aria-label={`Remove ${item.name}`}
-                    className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-50"
+                    title="Remove"
+                    className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-600"
                   >
-                    Remove
+                    <svg
+                      className="h-3.5 w-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
                   </button>
                 </div>
-              </div>
-            </article>
-          ))
+
+                <div className="p-2">
+                  <p
+                    className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100"
+                    title={item.name}
+                  >
+                    {item.name}
+                  </p>
+                  <p className="mt-0.5 text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+                    {formatSize(item.size)}
+                  </p>
+                  {item.kind === 'audio' && (
+                    <audio
+                      src={item.url}
+                      controls
+                      preload="metadata"
+                      className="mt-2 h-8 w-full"
+                    />
+                  )}
+                  <div className="mt-2 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => addToTimeline(item)}
+                      className="flex-1 rounded-lg bg-primary px-2 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+                    >
+                      Add
+                    </button>
+                    {item.kind === 'video' && (
+                      <button
+                        type="button"
+                        onClick={() => onVideo(item.url, item.name)}
+                        className="flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:bg-white/[0.08]"
+                      >
+                        Preview
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         )}
       </div>
 
       <button
         type="button"
         onClick={() => onAdd('text')}
-        className="btn2 mt-3 w-full"
+        className="btn2 mt-3 flex w-full items-center justify-center gap-1.5"
       >
+        <svg
+          className="h-3.5 w-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
         Add text clip
       </button>
     </section>

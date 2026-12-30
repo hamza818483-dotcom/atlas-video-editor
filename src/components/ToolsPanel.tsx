@@ -166,6 +166,7 @@ const CATEGORIES: Array<'All' | ToolCategory> = [
 export default function ToolsPanel() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | ToolCategory>('All');
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -179,22 +180,30 @@ export default function ToolsPanel() {
     });
   }, [query, category]);
 
-  return (
-    <section className="w-full rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-gray-900">ATLAS Video Tools &amp; Skills</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
-            Every tool in the ATLAS video pipeline and what each one does.
-          </p>
-        </div>
-        <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-          {filtered.length} of {TOOLS.length}
-        </span>
-      </div>
+  const groups = useMemo(
+    () =>
+      CATEGORIES.slice(1)
+        .map((name) => ({ name, tools: filtered.filter((tool) => tool.category === name) }))
+        .filter((group) => group.tools.length > 0),
+    [filtered],
+  );
 
-      <div className="mt-4 flex flex-col gap-3">
-        <div className="relative">
+  const reset = () => {
+    setQuery('');
+    setCategory('All');
+    setOpenId(null);
+  };
+
+  return (
+    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-[#262c36] dark:bg-[#15181d] dark:shadow-none">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 px-3 py-2.5 dark:border-[#262c36] sm:px-4">
+        <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-[#f3f4f6]">
+          Tools
+        </h2>
+        <span className="text-xs tabular-nums text-zinc-400 dark:text-[#9aa3b2]">
+          {filtered.length}/{TOOLS.length}
+        </span>
+        <div className="relative ml-auto w-full sm:w-64">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -202,7 +211,7 @@ export default function ToolsPanel() {
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400 dark:text-[#9aa3b2]"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
@@ -211,96 +220,140 @@ export default function ToolsPanel() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search tools, skills, or tasks — try subtitle, stock, loudness"
-            aria-label="Search ATLAS video tools"
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-16 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-600 focus:bg-white focus:ring-2 focus:ring-green-100"
+            placeholder="Search tools"
+            aria-label="Search tools"
+            className="h-8 w-full rounded-md border border-zinc-200 bg-zinc-50 pl-8 pr-12 text-[13px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-2 focus:ring-zinc-900/5 dark:border-[#262c36] dark:bg-[#0b0d10] dark:text-[#f3f4f6] dark:placeholder:text-[#9aa3b2] dark:focus:border-zinc-600 dark:focus:bg-[#0b0d10] dark:focus:ring-white/10"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+              className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#262c36] dark:hover:text-[#f3f4f6]"
             >
               Clear
             </button>
           )}
         </div>
+      </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
-          {CATEGORIES.map((item) => {
-            const active = category === item;
-            const count = item === 'All' ? TOOLS.length : TOOLS.filter((tool) => tool.category === item).length;
-            return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setCategory(item)}
-                aria-pressed={active}
-                className={
-                  active
-                    ? 'rounded-full bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white transition'
-                    : 'rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-gray-300 hover:text-gray-900'
-                }
-              >
-                {item} <span className={active ? 'text-gray-300' : 'text-gray-400'}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div
+        className="flex gap-1 overflow-x-auto border-b border-zinc-200 px-3 py-2 dark:border-[#262c36] sm:px-4"
+        role="group"
+        aria-label="Filter by category"
+      >
+        {CATEGORIES.map((item) => {
+          const active = category === item;
+          const count =
+            item === 'All' ? TOOLS.length : TOOLS.filter((tool) => tool.category === item).length;
+          return (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setCategory(item)}
+              aria-pressed={active}
+              className={
+                active
+                  ? 'shrink-0 rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition dark:bg-[#f3f4f6] dark:text-zinc-900'
+                  : 'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-[#9aa3b2] dark:hover:bg-[#1c2027] dark:hover:text-[#f3f4f6]'
+              }
+            >
+              {item}
+              <span className={active ? 'ml-1.5 tabular-nums opacity-60' : 'ml-1.5 tabular-nums text-zinc-400 dark:text-[#9aa3b2]/70'}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {filtered.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center">
-          <p className="text-sm font-semibold text-gray-900">No tool matches that search</p>
-          <p className="mt-1 text-xs text-gray-500">
-            Try a shorter word, or clear the search and category filter.
-          </p>
+        <div className="px-4 py-10 text-center">
+          <p className="text-sm font-medium text-zinc-900 dark:text-[#f3f4f6]">No matching tool</p>
           <button
             type="button"
-            onClick={() => {
-              setQuery('');
-              setCategory('All');
-            }}
-            className="mt-4 rounded-[10px] bg-gray-900 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-gray-700"
+            onClick={reset}
+            className="mt-3 h-8 rounded-md bg-zinc-900 px-3 text-[13px] font-medium text-white transition hover:bg-zinc-700 dark:bg-[#f3f4f6] dark:text-zinc-900 dark:hover:bg-white"
           >
-            Show all {TOOLS.length} tools
+            Show all {TOOLS.length}
           </button>
         </div>
       ) : (
-        <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((tool) => (
-            <li
-              key={tool.id}
-              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition hover:border-green-200 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-sm font-bold leading-snug text-gray-900">{tool.name}</h3>
-                <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
-                  {tool.category}
-                </span>
-              </div>
-              <code className="mt-1 break-all text-[11px] font-medium text-gray-400">{tool.id}</code>
-              <p className="mt-2 text-[13px] leading-relaxed text-gray-600">{tool.description}</p>
-              <p className="mt-2.5 border-t border-gray-100 pt-2.5 text-xs leading-relaxed text-gray-500">
-                <span className="font-semibold text-gray-700">Use when: </span>
-                {tool.useWhen}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5 pt-0.5">
-                {tool.tags.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setQuery(tag)}
-                    title={`Search for ${tag}`}
-                    className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-700"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
+        groups.map((group) => (
+          <div key={group.name}>
+            <h3 className="flex items-baseline gap-2 bg-zinc-50 px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:bg-[#0b0d10]/60 dark:text-[#9aa3b2] sm:px-4">
+              {group.name}
+              <span className="tabular-nums font-medium normal-case tracking-normal">
+                {group.tools.length}
+              </span>
+            </h3>
+            <ul className="divide-y divide-zinc-100 dark:divide-[#262c36]/70">
+              {group.tools.map((tool) => {
+                const open = openId === tool.id;
+                return (
+                  <li key={tool.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(open ? null : tool.id)}
+                      aria-expanded={open}
+                      className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-zinc-50 dark:hover:bg-[#1c2027] sm:px-4"
+                    >
+                      <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
+                        <span className="block truncate text-[13px] font-medium text-zinc-900 dark:text-[#f3f4f6] sm:w-56 sm:shrink-0">
+                          {tool.name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-zinc-500 dark:text-[#9aa3b2] sm:mt-0 sm:min-w-0 sm:flex-1">
+                          {tool.description}
+                        </span>
+                      </span>
+                      <code className="hidden shrink-0 font-mono text-[11px] text-zinc-400 dark:text-[#9aa3b2]/80 lg:block">
+                        {tool.id}
+                      </code>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform dark:text-[#9aa3b2] ${open ? 'rotate-180' : ''}`}
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    {open && (
+                      <div className="border-t border-zinc-100 bg-zinc-50/70 px-3 py-3 dark:border-[#262c36]/70 dark:bg-[#0b0d10]/60 sm:px-4 sm:pl-[15.75rem]">
+                        <p className="max-w-3xl text-[13px] leading-relaxed text-zinc-600 dark:text-[#c6ccd6]">
+                          {tool.description}
+                        </p>
+                        <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-zinc-500 dark:text-[#9aa3b2]">
+                          <span className="font-medium text-zinc-700 dark:text-[#f3f4f6]">Use when: </span>
+                          {tool.useWhen}
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <code className="mr-1 font-mono text-[11px] text-zinc-400 dark:text-[#9aa3b2]/80 lg:hidden">
+                            {tool.id}
+                          </code>
+                          {tool.tags.map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() => setQuery(tag)}
+                              title={`Search for ${tag}`}
+                              className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-[#262c36] dark:bg-[#15181d] dark:text-[#9aa3b2] dark:hover:border-zinc-600 dark:hover:text-[#f3f4f6]"
+                            >
+                              {tag}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
       )}
     </section>
   );

@@ -152,8 +152,8 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const btn =
-  'rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:border-zinc-500 hover:text-white disabled:opacity-40';
-const label = 'text-[11px] font-semibold uppercase tracking-wide text-zinc-500';
+  'rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-300 shadow-sm transition-colors hover:border-zinc-600 hover:bg-zinc-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 active:bg-zinc-700/60 disabled:pointer-events-none disabled:opacity-40';
+const label = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500';
 
 export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
   const sourceClips = clips ?? MOCK_CLIPS;
@@ -555,15 +555,15 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
 
   return (
     <div
-      className="select-none rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-zinc-100 outline-none focus:border-zinc-600"
+      className="select-none rounded-xl border border-zinc-800/80 bg-zinc-950 p-3 text-zinc-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)] outline-none ring-1 ring-white/[0.03] transition-colors focus:border-zinc-700"
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label="Canvas stage. Press question mark for shortcuts."
     >
       {/* header */}
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2 border-b border-zinc-800/70 pb-2.5">
         <span className="text-sm font-semibold">Canvas</span>
-        <span className="text-xs text-zinc-500">{time.toFixed(1)}s</span>
+        <span className="rounded-md bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400 ring-1 ring-zinc-800">{time.toFixed(1)}s</span>
         {multi.size > 1 && <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[11px] text-orange-300">{multi.size} selected</span>}
         <div className="ml-auto flex gap-1.5">
           <button type="button" className={btn} onClick={addLayer}>
@@ -576,10 +576,10 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
       </div>
 
       {showHelp && (
-        <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs sm:grid-cols-3">
+        <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-3 text-xs shadow-inner sm:grid-cols-3">
           {SHORTCUTS.map(([k, what]) => (
             <div key={k} className="flex items-baseline gap-2">
-              <kbd className="shrink-0 rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">{k}</kbd>
+              <kbd className="shrink-0 rounded border border-zinc-700/80 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 shadow-sm">{k}</kbd>
               <span className="text-zinc-400">{what}</span>
             </div>
           ))}
@@ -591,7 +591,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
         {/* preview stage */}
         <div
           ref={stageRef}
-          className="relative mx-auto aspect-[9/16] w-full max-w-[300px] touch-none overflow-hidden rounded-lg bg-zinc-900"
+          className="relative mx-auto aspect-[9/16] w-full max-w-[300px] touch-none overflow-hidden rounded-lg bg-zinc-900 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_10px_28px_rgba(0,0,0,0.4)] ring-1 ring-zinc-800"
           style={{
             backgroundImage:
               'linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px)',
@@ -690,7 +690,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
                     min={10}
                     max={300}
                     value={Math.round(selT.scale * 100)}
-                    className="w-full accent-orange-500"
+                    className="w-full cursor-pointer accent-orange-500"
                     onChange={(e) => applyTransform(selected.id, { scale: Number(e.target.value) / 100 })}
                   />
                 </label>
@@ -701,7 +701,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
                     min={0}
                     max={100}
                     value={Math.round(selT.opacity * 100)}
-                    className="w-full accent-orange-500"
+                    className="w-full cursor-pointer accent-orange-500"
                     onChange={(e) => applyTransform(selected.id, { opacity: Number(e.target.value) / 100 })}
                   />
                 </label>
@@ -712,11 +712,11 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
           {/* layers / z-order, front first */}
           <div>
             <div className={label}>Layers · front → back</div>
-            <ul className="mt-1.5 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+            <ul className="mt-1.5 divide-y divide-zinc-800/70 overflow-hidden rounded-lg border border-zinc-800/80 bg-zinc-900/40">
               {[...layers].reverse().map((layer) => (
                 <li
                   key={layer.id}
-                  className={`flex items-center gap-1.5 px-2 py-1 text-xs ${layer.id === selectedId ? 'bg-zinc-900 text-white' : 'text-zinc-300'}`}
+                  className={`flex items-center gap-1.5 px-2 py-1 text-xs transition-colors ${layer.id === selectedId ? 'bg-zinc-800/80 text-white' : 'text-zinc-300 hover:bg-zinc-900/80'}`}
                 >
                   <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: layer.color }} />
                   <button
@@ -756,7 +756,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
               </button>
               <select
                 aria-label="Easing"
-                className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200"
+                className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-200 shadow-sm transition-colors hover:border-zinc-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60"
                 value={easing}
                 onChange={(e) => changeEasing(e.target.value as CanvasEasing)}
               >
@@ -769,7 +769,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
               <span className="text-[11px] text-zinc-500">scale · position · opacity</span>
             </div>
             {/* keyframe lane */}
-            <div className="relative mt-2 h-5 rounded bg-zinc-900">
+            <div className="relative mt-2 h-5 overflow-hidden rounded-md border border-zinc-800/80 bg-zinc-900/70 shadow-inner">
               <div className="absolute top-0 h-full w-px bg-orange-500" style={{ left: `${playhead01 * 100}%` }} />
               {selectedKfs.map((k) => (
                 <span
@@ -785,7 +785,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
             {selectedKfs.length > 0 && (
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {selectedKfs.map((k) => (
-                  <span key={k.id} className="inline-flex items-center gap-1 rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300">
+                  <span key={k.id} className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300">
                     {k.time.toFixed(1)}s {k.easing}
                     <button
                       type="button"
@@ -819,7 +819,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
             <svg
               ref={speedSvgRef}
               viewBox="0 0 300 110"
-              className="mt-1.5 w-full touch-none rounded-lg border border-zinc-800 bg-zinc-900"
+              className="mt-1.5 w-full touch-none rounded-lg border border-zinc-800/80 bg-zinc-900/70 shadow-inner"
               role="img"
               aria-label="Speed ramp graph"
               onPointerDown={(e) => onSpeedDown(e)}
@@ -889,7 +889,7 @@ export default function CanvasStage({ time, clips, onAdd }: CanvasStageProps) {
         </div>
         <div
           ref={timelineRef}
-          className="relative mt-1.5 touch-none overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 p-1.5"
+          className="relative mt-1.5 touch-none overflow-hidden rounded-lg border border-zinc-800/80 bg-zinc-900/70 p-1.5 shadow-inner"
           onPointerDown={onTimelineDown}
           onPointerMove={onTimelineMove}
           onPointerUp={onTimelineUp}

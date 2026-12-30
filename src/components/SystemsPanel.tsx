@@ -16,6 +16,7 @@ export type AtlasSystemId =
   | 'motivational-preset'
   | 'teaching-preset'
   | 'faceless'
+  | 'sabbir'
   | 'no-template-lock';
 
 export interface AtlasSystem {
@@ -187,12 +188,12 @@ export default function SystemsPanel(props: SystemsPanelProps) {
     <section className="card p-4" aria-label="ATLAS systems">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-gray-900">ATLAS Systems</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">ATLAS Systems</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             One click applies a proven ATLAS system to this project.
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#f05623] ring-1 ring-inset ring-emerald-200">
           {ATLAS_SYSTEMS.length} systems
         </span>
       </div>
@@ -217,18 +218,18 @@ export default function SystemsPanel(props: SystemsPanelProps) {
                   className={
                     'rounded-xl border p-3 transition ' +
                     (applied
-                      ? 'border-emerald-500 bg-white ring-1 ring-emerald-500'
+                      ? 'border-emerald-500 bg-white dark:bg-[#15181d] ring-1 ring-emerald-500'
                       : isNote
                         ? 'border-amber-200 bg-amber-50'
-                        : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50')
+                        : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]')
                   }
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-[13px] font-bold leading-snug text-gray-900">
+                    <h4 className="text-[13px] font-bold leading-snug text-gray-900 dark:text-gray-100">
                       {system.name}
                     </h4>
                     {(isActivePreset || isActiveLayout) && (
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#f05623]">
                         Active
                       </span>
                     )}
@@ -236,7 +237,7 @@ export default function SystemsPanel(props: SystemsPanelProps) {
                   <p
                     className={
                       'mt-1 text-xs leading-relaxed ' +
-                      (isNote ? 'text-amber-800' : 'text-gray-600')
+                      (isNote ? 'text-amber-800' : 'text-gray-600 dark:text-gray-400')
                     }
                   >
                     {system.desc}
@@ -248,9 +249,9 @@ export default function SystemsPanel(props: SystemsPanelProps) {
                     className={
                       'mt-2.5 w-full rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ' +
                       (applied
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        ? 'bg-[#f05623] text-white hover:bg-emerald-700'
                         : isNote
-                          ? 'border border-amber-300 bg-white text-amber-800 hover:bg-amber-100'
+                          ? 'border border-amber-300 bg-white dark:bg-[#15181d] text-amber-800 hover:bg-amber-100'
                           : 'bg-gray-900 text-white hover:bg-gray-700')
                     }
                   >

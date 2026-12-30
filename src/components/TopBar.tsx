@@ -4,26 +4,30 @@ interface TopBarProps {
   onSave: () => void;
   onLoad: () => void;
   onExport: () => void;
+  theme?: "dark" | "light";
+  onToggleTheme?: () => void;
 }
 
 const secondaryButtonClass =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-gray-900 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 active:bg-gray-100";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-[13px] font-semibold text-gray-800 transition-colors hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-100 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10 sm:px-3.5";
 
 const primaryButtonClass =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gray-900 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 active:bg-black";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#f05623] px-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#d94a1d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-[#c4421a] dark:focus-visible:ring-offset-[#111113] sm:px-3.5";
+
+const iconProps = {
+  "aria-hidden": true,
+  className: "h-4 w-4 shrink-0",
+  fill: "none",
+  stroke: "currentColor",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  strokeWidth: "2",
+  viewBox: "0 0 24 24",
+} as const;
 
 function SaveIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
+    <svg {...iconProps}>
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
       <path d="M17 21v-8H7v8" />
       <path d="M7 3v5h8" />
@@ -33,16 +37,7 @@ function SaveIcon() {
 
 function LoadIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
+    <svg {...iconProps}>
       <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
     </svg>
   );
@@ -50,19 +45,34 @@ function LoadIcon() {
 
 function ExportIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
+    <svg {...iconProps}>
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
       <path d="m7 10 5 5 5-5" />
       <path d="M12 15V3" />
+    </svg>
+  );
+}
+
+function SunIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
     </svg>
   );
 }
@@ -73,36 +83,34 @@ export default function TopBar({
   onSave,
   onLoad,
   onExport,
+  theme = "light",
+  onToggleTheme,
 }: TopBarProps) {
+  const isDark = theme === "dark";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <div className="mx-auto flex min-h-16 w-full max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 shrink-0 items-center gap-3">
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#111113]/95">
+      <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <img
             alt="ATLAS Video Editor"
-            className="h-10 w-10 shrink-0 rounded-xl border border-gray-100 object-cover"
+            className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
             src="/logo-icon.png"
           />
-          <div className="min-w-0 leading-tight">
-            <h1 className="truncate text-[15px] font-bold tracking-tight text-gray-900">
-              ATLAS Video Editor
-            </h1>
-            <p className="truncate text-xs text-gray-500">
-              Create and export your video project
-            </p>
-          </div>
+          <h1 className="hidden truncate text-[15px] font-bold tracking-tight text-gray-900 dark:text-white min-[480px]:block">
+            ATLAS <span className="font-semibold text-gray-500 dark:text-gray-400">Video Editor</span>
+          </h1>
         </div>
 
-        <div className="order-3 flex w-full min-w-0 items-center gap-2 sm:order-none sm:w-auto sm:flex-1 sm:px-2">
-          <label
-            className="shrink-0 text-[13px] font-semibold text-gray-700"
-            htmlFor="atlas-project-name"
-          >
-            Project
+        <div className="mx-1 hidden h-6 w-px shrink-0 bg-gray-200 dark:bg-white/10 sm:block" aria-hidden="true" />
+
+        <div className="flex min-w-0 flex-1 items-center">
+          <label className="sr-only" htmlFor="atlas-project-name">
+            Project name
           </label>
           <input
             aria-label="Project name"
-            className="h-9 min-w-0 flex-1 rounded-[10px] border border-gray-200 bg-gray-50 px-3 text-sm font-medium text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:border-gray-300 focus:border-green-600 focus:bg-white focus:ring-2 focus:ring-green-600/20 sm:max-w-sm"
+            className="h-9 w-full min-w-0 rounded-lg border border-transparent bg-gray-100 px-3 text-sm font-medium text-gray-900 outline-none transition placeholder:font-normal placeholder:text-gray-400 hover:bg-gray-200/70 focus:border-[#f05623] focus:bg-white focus:ring-2 focus:ring-[#f05623]/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-gray-500 dark:hover:bg-white/[0.09] dark:focus:bg-white/[0.04] sm:max-w-xs"
             id="atlas-project-name"
             onChange={(event) => setName(event.target.value)}
             placeholder="Untitled project"
@@ -111,18 +119,30 @@ export default function TopBar({
           />
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <button className={secondaryButtonClass} onClick={onSave} type="button">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {onToggleTheme && (
+            <button
+              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              aria-pressed={isDark}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f05623] focus-visible:ring-offset-1 active:bg-gray-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-300 dark:hover:border-white/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-offset-[#111113] dark:active:bg-white/10"
+              onClick={onToggleTheme}
+              title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              type="button"
+            >
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+          )}
+          <button aria-label="Save" className={secondaryButtonClass} onClick={onSave} type="button">
             <SaveIcon />
-            Save
+            <span className="hidden sm:inline">Save</span>
           </button>
-          <button className={secondaryButtonClass} onClick={onLoad} type="button">
+          <button aria-label="Load" className={secondaryButtonClass} onClick={onLoad} type="button">
             <LoadIcon />
-            Load
+            <span className="hidden sm:inline">Load</span>
           </button>
-          <button className={primaryButtonClass} onClick={onExport} type="button">
+          <button aria-label="Export" className={primaryButtonClass} onClick={onExport} type="button">
             <ExportIcon />
-            Export
+            <span className="hidden min-[400px]:inline">Export</span>
           </button>
         </div>
       </div>

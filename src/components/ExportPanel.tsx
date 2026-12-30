@@ -25,11 +25,11 @@ function estimateBitrate(resolution: ResolutionId, crf: number): number {
 }
 
 function crfLabel(crf: number): string {
-  if (crf <= 16) return 'Very high quality, large file';
-  if (crf <= 19) return 'High quality (ATLAS default is 17)';
+  if (crf <= 16) return 'Very high quality · large file';
+  if (crf <= 19) return 'High quality · ATLAS default 17';
   if (crf <= 22) return 'Balanced quality and size';
-  if (crf <= 25) return 'Smaller file, visible softness possible';
-  return 'Smallest file, lower quality';
+  if (crf <= 25) return 'Smaller file · may look soft';
+  return 'Smallest file · lower quality';
 }
 
 function formatBytes(bytes: number): string {
@@ -57,8 +57,12 @@ function Segmented<T extends string | number>(props: {
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{props.label}</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={props.label}>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{props.label}</p>
+      <div
+        className={'grid gap-2 ' + (props.options.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}
+        role="group"
+        aria-label={props.label}
+      >
         {props.options.map((option) => {
           const active = option.value === props.value;
           return (
@@ -69,17 +73,26 @@ function Segmented<T extends string | number>(props: {
               aria-pressed={active}
               onClick={() => props.onChange(option.value)}
               className={
-                'rounded-[10px] border px-3 py-2 text-left text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
+                'relative rounded-[12px] border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
                 (active
-                  ? 'border-gray-900 bg-gray-900 text-white'
-                  : 'border-gray-200 bg-white text-gray-900 hover:border-gray-400')
+                  ? 'border-primary bg-primary/10 ring-1 ring-primary dark:bg-primary/15'
+                  : 'border-gray-200 bg-white hover:border-gray-400 dark:border-gray-700 dark:bg-gray-800/60 dark:hover:border-gray-500')
               }
             >
-              {option.label}
+              <span
+                aria-hidden="true"
+                className={
+                  'absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold ' +
+                  (active
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-gray-300 text-transparent dark:border-gray-600')
+                }
+              >
+                {'✓'}
+              </span>
+              <span className="block pr-5 text-[13px] font-bold text-gray-900 dark:text-gray-100">{option.label}</span>
               {option.hint ? (
-                <span className={'block text-[11px] font-normal ' + (active ? 'text-gray-300' : 'text-gray-500')}>
-                  {option.hint}
-                </span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-gray-500 dark:text-gray-400">{option.hint}</span>
               ) : null}
             </button>
           );
@@ -352,17 +365,20 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
     }
   }
 
+  const outputName = `${safeName}.${format === 'MP4' ? 'mp4' : 'webm'}`;
+  const elapsedSeconds = ((progress / 100) * PREVIEW_SECONDS).toFixed(1);
+
   return (
-    <section className="card space-y-5 p-5" aria-label="Export">
+    <section className="card space-y-5 p-5 text-gray-900 dark:text-gray-100" aria-label="Export">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-gray-900">Export</h2>
-          <p className="mt-0.5 text-[13px] text-gray-500">
-            {projectName.trim() || 'Untitled project'} · vertical video
+        <div className="min-w-0">
+          <h2 className="text-base font-bold tracking-tight">Export</h2>
+          <p className="mt-0.5 truncate text-[13px] text-gray-500 dark:text-gray-400">
+            {projectName.trim() || 'Untitled project'} · vertical 9:16
           </p>
         </div>
-        <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-600">
-          Browser: WebM preview only
+        <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          Preview: WebM · Final: ffmpeg
         </span>
       </div>
 
@@ -383,8 +399,8 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
           disabled={recording}
           onChange={setFormat}
           options={[
-            { value: 'MP4', label: 'MP4', hint: 'Final file via ffmpeg' },
-            { value: 'WebM', label: 'WebM', hint: 'Preview downloads as WebM' },
+            { value: 'MP4', label: 'MP4', hint: 'Final render via ffmpeg' },
+            { value: 'WebM', label: 'WebM', hint: 'Preview + ffmpeg render' },
           ]}
         />
         <Segmented<number>
@@ -395,8 +411,11 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
           options={FPS_OPTIONS.map((value) => ({ value, label: `${value} fps` }))}
         />
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Quality (CRF) <span className="ml-1 text-sm normal-case tracking-normal text-gray-900">{crf}</span>
+          <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Quality (CRF)
+            <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[12px] font-bold normal-case tracking-normal text-gray-900 dark:bg-gray-800 dark:text-gray-100">
+              {crf}
+            </span>
           </p>
           <input
             type="range"
@@ -409,65 +428,98 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
             onChange={(event) => setCrf(Number(event.target.value))}
             className="w-full disabled:opacity-50"
           />
-          <p className="mt-1 text-[12px] text-gray-500">
-            Lower CRF = higher quality, larger file. {crfLabel(crf)}.
+          <p className="mt-1 text-[12px] text-gray-500 dark:text-gray-400">
+            Lower = better quality, larger file. {crfLabel(crf)}.
           </p>
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-gray-200 bg-gray-200 text-[12px] dark:border-gray-700 dark:bg-gray-700 sm:grid-cols-4">
+        {[
+          ['Output', outputName],
+          ['Size', `${width} x ${height}`],
+          ['Settings', `${fps} fps · CRF ${crf}`],
+          ['Preview est.', `~${formatBytes((bitrate * PREVIEW_SECONDS) / 8)}`],
+        ].map(([term, value]) => (
+          <div key={term} className="min-w-0 bg-gray-50 px-3 py-2.5 dark:bg-gray-800/60">
+            <dt className="font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">{term}</dt>
+            <dd className="mt-0.5 truncate font-semibold text-gray-900 dark:text-gray-100" title={value}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Preview frame</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Preview frame
+          </p>
           <canvas
             ref={canvasRef}
             width={width}
             height={height}
-            className="aspect-[9/16] w-full rounded-[12px] border border-gray-200 bg-gray-900"
+            className="aspect-[9/16] w-full rounded-[12px] border border-gray-200 bg-gray-900 dark:border-gray-700"
             aria-label={`Preview placeholder frame at ${width} by ${height}`}
           />
-          <p className="mt-1.5 text-[12px] text-gray-500">
-            Placeholder frame with subtitle preview. Your timeline clips are not in this preview.
+          <p className="mt-1.5 text-[12px] text-gray-500 dark:text-gray-400">
+            Placeholder only — timeline clips are not included.
           </p>
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-[12px] border border-gray-200 bg-gray-50 p-3.5 text-[13px] leading-relaxed text-gray-700">
-            <p className="font-semibold text-gray-900">What the button actually does</p>
+          <div className="rounded-[12px] border border-gray-200 bg-gray-50 p-3.5 text-[13px] leading-relaxed text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+            <p className="font-semibold text-gray-900 dark:text-gray-100">Browser preview (WebM)</p>
             <p className="mt-1">
-              It records the placeholder frame above for {PREVIEW_SECONDS} seconds at {width} x {height}, {fps} fps,
-              using canvas captureStream + MediaRecorder, and downloads a real WebM file
-              (about {(bitrate / 1_000_000).toFixed(1)} Mbps, roughly {formatBytes((bitrate * PREVIEW_SECONDS) / 8)}).
-              CRF itself is an ffmpeg setting, so the browser preview approximates it with that bitrate.
+              Records this placeholder for {PREVIEW_SECONDS}s at {width} x {height}, {fps} fps
+              (~{(bitrate / 1_000_000).toFixed(1)} Mbps; CRF approximated as bitrate) and downloads a real WebM.
             </p>
             <p className="mt-1.5">
               {format === 'MP4'
-                ? 'MP4 is not encoded in the browser here. The final MP4 comes from the ffmpeg route below.'
-                : 'The downloaded preview is WebM. For a full-quality WebM of the real timeline, use the ffmpeg route below.'}
+                ? 'MP4 is not encoded in the browser — use the ffmpeg command below for the final file.'
+                : 'For the full timeline in WebM, use the ffmpeg command below.'}
             </p>
           </div>
 
           {!supported ? (
-            <p className="rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-900" role="alert">
-              This browser does not support canvas captureStream + MediaRecorder, so the WebM preview cannot be
-              recorded here. The ffmpeg route below still gives you the final {format} file.
+            <p
+              className="rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+              role="alert"
+            >
+              This browser cannot record the WebM preview (no canvas captureStream / MediaRecorder).
+              The ffmpeg command below still renders the final {format}.
             </p>
           ) : null}
 
-          {recording ? (
-            <div>
+          {recording || status === 'done' ? (
+            <div aria-live="polite">
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <p className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">
+                  {recording ? 'Recording WebM preview…' : 'Preview ready'}
+                </p>
+                <p className="text-[13px] font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                  {progress}%
+                  <span className="ml-2 font-medium text-gray-500 dark:text-gray-400">
+                    {elapsedSeconds}s / {PREVIEW_SECONDS.toFixed(1)}s
+                  </span>
+                </p>
+              </div>
               <div
-                className="h-2 w-full overflow-hidden rounded-full bg-gray-200"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress}
                 aria-label="Recording preview"
               >
-                <div className="h-full bg-green-600 transition-[width] duration-150" style={{ width: `${progress}%` }} />
+                <div
+                  className={
+                    'h-full rounded-full transition-[width] duration-150 ' +
+                    (recording ? 'bg-primary' : 'bg-green-600 dark:bg-green-500')
+                  }
+                  style={{ width: `${progress}%` }}
+                />
               </div>
-              <p className="mt-1.5 text-[12px] text-gray-500" aria-live="polite">
-                Recording WebM preview… {progress}%
-              </p>
             </div>
           ) : null}
 
@@ -479,9 +531,9 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
               className="btn disabled:cursor-not-allowed disabled:opacity-50"
             >
               {recording
-                ? `Recording preview… ${progress}%`
+                ? `Recording… ${progress}%`
                 : format === 'MP4'
-                  ? 'Download WebM preview (MP4 via ffmpeg below)'
+                  ? 'Download WebM preview'
                   : 'Export WebM preview'}
             </button>
             {recording ? (
@@ -492,14 +544,20 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
           </div>
 
           {error ? (
-            <p className="rounded-[12px] border border-red-200 bg-red-50 p-3.5 text-[13px] text-red-800" role="alert">
+            <p
+              className="rounded-[12px] border border-red-200 bg-red-50 p-3.5 text-[13px] text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+              role="alert"
+            >
               {error}
             </p>
           ) : null}
 
           {status === 'done' && result ? (
-            <p className="rounded-[12px] border border-green-200 bg-green-50 p-3.5 text-[13px] text-green-900" aria-live="polite">
-              Preview downloaded: <span className="font-semibold">{result.fileName}</span> ({formatBytes(result.size)},{' '}
+            <p
+              className="rounded-[12px] border border-green-200 bg-green-50 p-3.5 text-[13px] text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200"
+              aria-live="polite"
+            >
+              Downloaded: <span className="font-semibold">{result.fileName}</span> ({formatBytes(result.size)},{' '}
               {result.mimeType}).{' '}
               <a href={result.url} download={result.fileName} className="font-semibold underline">
                 Download again
@@ -509,21 +567,21 @@ export default function ExportPanel({ projectName }: { projectName: string }) {
         </div>
       </div>
 
-      <div className="border-t border-gray-100 pt-4">
+      <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-gray-900">
-            Final {format} render — ffmpeg route
+          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+            Final {format} — ffmpeg
           </h3>
           <button type="button" onClick={handleCopyCommand} className="btn2">
             {copied ? 'Copied' : 'Copy command'}
           </button>
         </div>
-        <p className="mt-1 text-[13px] leading-relaxed text-gray-500">
-          Run this on the source file (replace <span className="font-mono text-gray-700">input.mp4</span>) or on the
-          server render for the real timeline export at {width} x {height}, {fps} fps, CRF {crf}.
-          {format === 'WebM' ? ' Note: VP9 CRF uses a 0–63 scale, so check quality after the first render.' : ''}
+        <p className="mt-1 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">
+          Replace <span className="font-mono text-gray-700 dark:text-gray-300">input.mp4</span> with your source.
+          Renders {outputName} at {width} x {height}, {fps} fps, CRF {crf}.
+          {format === 'WebM' ? ' VP9 CRF scale is 0–63 — check quality after first render.' : ''}
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-[12px] bg-gray-900 p-3.5 font-mono text-[12px] leading-relaxed text-gray-100">
+        <pre className="mt-2 overflow-x-auto rounded-[12px] border border-gray-200 bg-gray-900 p-3.5 font-mono text-[12px] leading-relaxed text-gray-100 dark:border-gray-700 dark:bg-black/60">
           {ffmpegCommand}
         </pre>
       </div>

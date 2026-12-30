@@ -44,6 +44,8 @@ export const PRO_FEATURES: ProFeature[] = [
   { id: 'beat-sync', label: 'Beat Sync', group: 'Audio' },
 ];
 
+const GROUPS = ['Motion', 'Keying', 'Time', 'Captions', 'Design', 'Color', 'Timeline', 'Audio'] as const;
+
 const BLEND_MODES = ['Normal', 'Multiply', 'Screen', 'Overlay', 'Soft Light', 'Hard Light', 'Difference', 'Exclusion', 'Darken', 'Lighten', 'Color Dodge', 'Color Burn'];
 const KF_PROPS = ['Position X', 'Position Y', 'Scale', 'Rotation', 'Opacity'];
 const EASINGS = ['Linear', 'Ease In', 'Ease Out', 'Ease In-Out', 'Hold'];
@@ -85,23 +87,69 @@ function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
 
+/* ---------- icons (stroke, currentColor) ---------- */
+
+const ICON_PATHS: Record<string, ReactNode> = {
+  keyframes: <path d="M12 3l7 9-7 9-7-9z" />,
+  masks: <><rect x="4" y="6" width="16" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></>,
+  'motion-tracking': <><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>,
+  stabilize: <path d="M3 12h4l2-5 4 10 2-5h6" />,
+  'chroma-key': <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18" /></>,
+  'blend-opacity': <><circle cx="9" cy="12" r="6" /><circle cx="15" cy="12" r="6" /></>,
+  'speed-ramp': <><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5" /></>,
+  'time-tools': <><path d="M11 6 5 12l6 6z" /><path d="M20 6l-6 6 6 6z" /></>,
+  'auto-captions': <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 12h4M14 12h3M7 15.5h7" /></>,
+  templates: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" /></>,
+  stickers: <path d="m12 3 2.7 5.6 6.1.8-4.4 4.2 1.1 6L12 16.8 6.5 19.6l1.1-6L3.2 9.4l6.1-.8z" />,
+  'filters-lut': <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m5 19 5-5 3 3 3-3 3 3" /></>,
+  'curves-hsl': <><path d="M4 4v16h16" /><path d="M5 19C11 19 13 5 20 5" /></>,
+  'adjustment-layer': <><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>,
+  'nested-sequence': <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+  markers: <><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z" /><circle cx="12" cy="11" r="2.2" /></>,
+  multicam: <><rect x="3" y="7" width="12" height="10" rx="2" /><path d="m15 11 6-3.5v9L15 13" /></>,
+  'audio-tools': <path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 10v4" />,
+  'beat-sync': <><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>,
+};
+
+function ToolIcon({ id }: { id: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON_PATHS[id]}
+    </svg>
+  );
+}
+
 /* ---------- small controls ---------- */
 
-function Section({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+function Section({ id, title, tag, open, onToggle, children }: {
+  id: string; title: string; tag?: string; open: boolean; onToggle: () => void; children: ReactNode;
+}) {
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+    <div className={`overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] transition-colors dark:bg-gray-900 dark:shadow-none ${
+      open ? 'border-green-600/50 dark:border-green-500/40' : 'border-gray-200 dark:border-gray-800'
+    }`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-3 py-2.5 text-left transition hover:bg-gray-50"
+        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800/60"
       >
-        <span className="text-[13px] font-bold text-gray-900">{title}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}>
+        <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+          open ? 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+        }`}>
+          <ToolIcon id={id} />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-gray-900 dark:text-gray-100">{title}</span>
+        {tag && (
+          <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+            {tag}
+          </span>
+        )}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className={`shrink-0 text-gray-400 transition-transform dark:text-gray-500 ${open ? 'rotate-180' : ''}`}>
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      {open && <div className="space-y-3 border-t border-gray-100 px-3 py-3">{children}</div>}
+      {open && <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-800">{children}</div>}
     </div>
   );
 }
@@ -112,21 +160,21 @@ function Num({ label, value, set, min, max, step = 1, unit = '' }: {
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-24 shrink-0 text-[12px] font-semibold text-gray-700">{label}</span>
+      <span className="w-24 shrink-0 text-[12px] font-semibold text-gray-700 dark:text-gray-300">{label}</span>
       <input
         type="range" min={min} max={max} step={step} value={value}
         aria-label={label}
         onChange={(e) => set(Number(e.target.value))}
-        className="min-w-0 flex-1 cursor-pointer"
+        className="min-w-0 flex-1 cursor-pointer accent-green-600"
       />
       <span className="flex shrink-0 items-center gap-0.5">
         <input
           type="number" min={min} max={max} step={step} value={value}
           aria-label={`${label} value`}
           onChange={(e) => set(clamp(Number(e.target.value), min, max))}
-          className="w-16 rounded-md border border-gray-200 px-1.5 py-1 text-right text-[12px] font-semibold tabular-nums text-gray-900 outline-none focus:border-green-600"
+          className="w-16 rounded-md border border-gray-200 bg-white px-1.5 py-1 text-right text-[12px] font-semibold tabular-nums text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-green-500"
         />
-        {unit && <span className="w-4 text-[11px] font-medium text-gray-400">{unit}</span>}
+        {unit && <span className="w-4 text-[11px] font-medium text-gray-400 dark:text-gray-500">{unit}</span>}
       </span>
     </div>
   );
@@ -135,13 +183,13 @@ function Num({ label, value, set, min, max, step = 1, unit = '' }: {
 function Toggle({ label, value, set }: { label: string; value: boolean; set: (v: boolean) => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[12px] font-semibold text-gray-700">{label}</span>
+      <span className="text-[12px] font-semibold text-gray-700 dark:text-gray-300">{label}</span>
       <button
         type="button" role="switch" aria-checked={value} aria-label={label}
         onClick={() => set(!value)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${value ? 'bg-green-600' : 'bg-gray-300'}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${value ? 'bg-green-600' : 'bg-gray-300 dark:bg-gray-700'}`}
       >
-        <span aria-hidden="true" className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${value ? 'left-[22px]' : 'left-0.5'}`} />
+        <span aria-hidden="true" className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all dark:bg-gray-100 ${value ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
     </div>
   );
@@ -154,7 +202,9 @@ function Chips<T extends string>({ items, value, set }: { items: readonly T[]; v
         <button
           key={item} type="button" onClick={() => set(item)} aria-pressed={value === item}
           className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition ${
-            value === item ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+            value === item
+              ? 'border-green-600 bg-green-50 text-green-800 dark:border-green-500 dark:bg-green-500/10 dark:text-green-300'
+              : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-gray-600'
           }`}
         >
           {item}
@@ -172,14 +222,27 @@ function AddBtn({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-const selectCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-semibold text-gray-900 outline-none focus:border-green-600';
-const inputCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-medium text-gray-900 outline-none focus:border-green-600';
+const selectCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-semibold text-gray-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:border-green-500';
+const inputCls = 'w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[13px] font-medium text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-green-500';
+const colorCls = 'cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-800';
+const tileCls = 'rounded-xl border border-gray-200 bg-white transition hover:border-green-600 hover:bg-green-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-green-500 dark:hover:bg-green-500/10';
+
+interface ToolSection {
+  id: string;
+  title: string;
+  group: (typeof GROUPS)[number];
+  tag?: string;
+  keywords: string;
+  body: ReactNode;
+}
 
 /* ---------- panel ---------- */
 
 export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
   const [open, setOpen] = useState<string>('keyframes');
   const [status, setStatus] = useState('');
+  const [query, setQuery] = useState('');
+  const [groupFilter, setGroupFilter] = useState<string>('All');
 
   const addClip = (title: string, track: TrackKind, id: string) => {
     if (onAdd) onAdd(title, track);
@@ -314,268 +377,402 @@ export default function ProPanel({ onAdd, onApply }: ProPanelProps) {
     addClip(`Beat Markers · ${bpm} BPM ×${beats}`, 'audio', `beat-sync:${bpm}bpm:${beats}`);
   };
 
-  const sec = (id: string, title: string, body: ReactNode) => (
-    <Section key={id} title={title} open={open === id} onToggle={() => setOpen(open === id ? '' : id)}>
-      {body}
-    </Section>
+  const sections: ToolSection[] = [
+    {
+      id: 'keyframes', title: 'Keyframes', group: 'Motion',
+      keywords: 'keyframe position scale rotation opacity easing animation',
+      body: <>
+        <Chips items={KF_PROPS} value={kfProp} set={setKfProp} />
+        <Num label="Time" value={kfTime} set={setKfTime} min={0} max={60} step={0.1} unit="s" />
+        <Num label="Value" value={kfValue} set={setKfValue} min={-500} max={500} />
+        <select aria-label="Easing" value={kfEase} onChange={(e) => setKfEase(e.target.value)} className={selectCls}>
+          {EASINGS.map((e) => <option key={e}>{e}</option>)}
+        </select>
+        <AddBtn label="Add Keyframe" onClick={() => applyFx(
+          `Keyframe · ${kfProp} ${kfValue} @${kfTime.toFixed(1)}s`, 'graphic',
+          `keyframe:${kfProp}:${kfValue}@${kfTime}:${kfEase}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'masks', title: 'Masks', group: 'Motion',
+      keywords: 'mask rectangle ellipse linear feather invert crop',
+      body: <>
+        <Chips<(typeof MASK_SHAPES)[number]> items={MASK_SHAPES} value={maskShape} set={setMaskShape} />
+        <Num label="Feather" value={maskFeather} set={setMaskFeather} min={0} max={100} unit="%" />
+        <Num label="Size" value={maskSize} set={setMaskSize} min={5} max={100} unit="%" />
+        <Num label="Rotation" value={maskRot} set={setMaskRot} min={-180} max={180} unit="°" />
+        <Toggle label="Invert" value={maskInvert} set={setMaskInvert} />
+        <AddBtn label="Add Mask" onClick={() => applyFx(
+          `Mask · ${maskShape} F${maskFeather}%`, 'graphic',
+          `mask:${maskShape}:feather${maskFeather}:size${maskSize}:rot${maskRot}${maskInvert ? ':invert' : ''}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'motion-tracking', title: 'Motion Tracking', group: 'Motion', tag: 'Manual',
+      keywords: 'track point follow manual keyframe',
+      body: <>
+        <Num label="Point X" value={trackX} set={setTrackX} min={0} max={100} unit="%" />
+        <Num label="Point Y" value={trackY} set={setTrackY} min={0} max={100} unit="%" />
+        <AddBtn label="Add Track Point" onClick={() => applyFx(
+          `Track Point · ${trackX}%, ${trackY}%`, 'graphic',
+          `motion-track:manual:${trackX},${trackY}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'stabilize', title: 'Stabilize / BG Remove', group: 'Motion', tag: 'Server BG',
+      keywords: 'stabilize shake background remove server cutout',
+      body: <>
+        <Toggle label="Stabilize" value={stabOn} set={(v) => {
+          setStabOn(v);
+          applyFx(`Stabilize · ${v ? `${stabAmt}%` : 'Off'}`, 'video', `stabilize:${v ? stabAmt : 'off'}`);
+        }} />
+        <Num label="Strength" value={stabAmt} set={setStabAmt} min={0} max={100} unit="%" />
+        <Toggle label="BG Remove (Server)" value={bgRemove} set={(v) => {
+          setBgRemove(v);
+          applyFx(`BG Remove (Server) · ${v ? 'On' : 'Off'}`, 'video', `bg-remove-server:${v ? 'on' : 'off'}`);
+        }} />
+      </>,
+    },
+    {
+      id: 'chroma-key', title: 'Chroma Key', group: 'Keying',
+      keywords: 'chroma green screen key tolerance spill',
+      body: <>
+        <div className="flex items-center gap-2">
+          <span className="w-24 shrink-0 text-[12px] font-semibold text-gray-700 dark:text-gray-300">Key Color</span>
+          <input type="color" value={chromaColor} aria-label="Key color" onChange={(e) => setChromaColor(e.target.value)} className={`h-9 w-14 ${colorCls}`} />
+          <span className="text-[12px] font-semibold uppercase tabular-nums text-gray-500 dark:text-gray-400">{chromaColor}</span>
+        </div>
+        <Num label="Tolerance" value={chromaTol} set={setChromaTol} min={0} max={100} unit="%" />
+        <Num label="Softness" value={chromaSoft} set={setChromaSoft} min={0} max={100} unit="%" />
+        <Num label="Spill" value={chromaSpill} set={setChromaSpill} min={0} max={100} unit="%" />
+        <AddBtn label="Apply Chroma Key" onClick={() => applyFx(
+          `Chroma Key · ${chromaColor} T${chromaTol}%`, 'video',
+          `chroma:${chromaColor}:tol${chromaTol}:soft${chromaSoft}:spill${chromaSpill}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'blend-opacity', title: 'Blend / Opacity', group: 'Keying',
+      keywords: 'blend mode multiply screen overlay opacity alpha',
+      body: <>
+        <select aria-label="Blend mode" value={blend} onChange={(e) => setBlend(e.target.value)} className={selectCls}>
+          {BLEND_MODES.map((b) => <option key={b}>{b}</option>)}
+        </select>
+        <Num label="Opacity" value={opacity} set={setOpacity} min={0} max={100} unit="%" />
+        <AddBtn label="Apply Blend" onClick={() => applyFx(
+          `Blend · ${blend} ${opacity}%`, 'graphic',
+          `blend:${blend}:opacity${opacity}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'speed-ramp', title: 'Speed Ramp', group: 'Time',
+      keywords: 'speed ramp slow motion montage hero bullet curve velocity',
+      body: <>
+        <div className="grid grid-cols-3 gap-1.5">
+          {SPEED_PRESETS.map((p) => (
+            <button
+              key={p.name} type="button" onClick={() => setSpeedPreset(p.name)} aria-pressed={speedPreset === p.name}
+              className={`rounded-xl border px-2 py-2 transition ${speedPreset === p.name
+                ? 'border-green-600 bg-green-50 dark:border-green-500 dark:bg-green-500/10'
+                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600'}`}
+            >
+              <svg viewBox="0 0 60 30" aria-hidden="true" className={`h-7 w-full ${speedPreset === p.name ? 'text-green-600 dark:text-green-400' : 'text-gray-400 dark:text-gray-500'}`}>
+                <polyline points={p.points} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className={`mt-1 block text-[11px] font-bold ${speedPreset === p.name ? 'text-green-800 dark:text-green-300' : 'text-gray-700 dark:text-gray-300'}`}>{p.name}</span>
+            </button>
+          ))}
+        </div>
+        <Num label="Duration" value={speedDur} set={setSpeedDur} min={0.5} max={30} step={0.5} unit="s" />
+        <AddBtn label="Apply Speed Ramp" onClick={() => applyFx(
+          `Speed Ramp · ${speedPreset} ${speedDur}s`, 'video',
+          `speed-ramp:${speedPreset}:${speedDur}s`,
+        )} />
+      </>,
+    },
+    {
+      id: 'time-tools', title: 'Freeze / Reverse', group: 'Time',
+      keywords: 'freeze frame reverse rewind backwards',
+      body: <>
+        <Num label="Freeze" value={freezeDur} set={setFreezeDur} min={0.1} max={10} step={0.1} unit="s" />
+        <AddBtn label="Add Freeze Frame" onClick={() => addClip(
+          `Freeze Frame · ${freezeDur.toFixed(1)}s`, 'video', `freeze-frame:${freezeDur}s`,
+        )} />
+        <Toggle label="Reverse" value={reverseOn} set={(v) => {
+          setReverseOn(v);
+          applyFx(`Reverse · ${v ? 'On' : 'Off'}`, 'video', `reverse:${v ? 'on' : 'off'}`);
+        }} />
+      </>,
+    },
+    {
+      id: 'auto-captions', title: 'Auto Captions', group: 'Captions', tag: 'SRT / Text',
+      keywords: 'caption subtitle srt transcript words',
+      body: <>
+        <input ref={srtRef} type="file" accept=".srt,text/plain" className="hidden" aria-label="SRT file" onChange={onSrt} />
+        <button type="button" onClick={() => srtRef.current?.click()} className="btn2 w-full transition hover:border-green-600 hover:text-green-700 dark:hover:border-green-500 dark:hover:text-green-400">
+          SRT Import
+        </button>
+        <textarea
+          value={transcript} onChange={(e) => setTranscript(e.target.value)}
+          placeholder="Paste transcript…" rows={3} aria-label="Transcript"
+          className={`${inputCls} resize-none`}
+        />
+        <Num label="Words / line" value={wordsPer} set={(v) => setWordsPer(Math.round(v))} min={1} max={12} />
+        <AddBtn label="Split & Add Captions" onClick={splitTranscript} />
+        {capCount > 0 && <p className="text-[12px] font-semibold text-green-700 dark:text-green-400">{capCount} captions added</p>}
+      </>,
+    },
+    {
+      id: 'templates', title: 'Templates', group: 'Design',
+      keywords: 'template title lower third countdown quote end card chapter result mcq',
+      body: (
+        <div className="grid grid-cols-2 gap-1.5">
+          {TEMPLATES.map((t) => (
+            <button key={t} type="button" onClick={() => addClip(`Template · ${t}`, 'graphic', `template:${t}`)}
+              className={`${tileCls} px-3 py-2.5 text-left text-[13px] font-semibold text-gray-900 dark:text-gray-100`}>
+              {t}<span className="block text-[10px] font-bold text-green-700 dark:text-green-400">+ Add</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'stickers', title: 'Stickers', group: 'Design',
+      keywords: 'sticker shape circle square star arrow badge text',
+      body: <>
+        <div className="grid grid-cols-4 gap-1.5">
+          {SHAPE_STICKERS.map((s) => (
+            <button key={s} type="button" onClick={() => addClip(`Sticker · ${s}`, 'graphic', `sticker:shape:${s}`)}
+              className={`${tileCls} px-1 py-2 text-[11px] font-bold text-gray-800 dark:text-gray-200`}>
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {TEXT_STICKERS.map((s) => (
+            <button key={s} type="button" onClick={() => addClip(`Sticker · ${s}`, 'graphic', `sticker:text:${s}`)}
+              className="rounded-full bg-gray-900 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-green-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-green-600 dark:hover:text-white">
+              {s}
+            </button>
+          ))}
+        </div>
+      </>,
+    },
+    {
+      id: 'filters-lut', title: 'Filters / LUT', group: 'Color',
+      keywords: 'filter lut cinematic vintage mono neon grade look',
+      body: <>
+        <div className="grid grid-cols-4 gap-1.5">
+          {FILTERS.map((f) => (
+            <button key={f.name} type="button" onClick={() => setFilterName(f.name)} aria-pressed={filterName === f.name}
+              className={`overflow-hidden rounded-xl border bg-white text-left transition dark:bg-gray-800 ${filterName === f.name
+                ? 'border-green-600 ring-1 ring-green-600 dark:border-green-500 dark:ring-green-500'
+                : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'}`}>
+              <span className="block h-9" style={{ background: f.css }} />
+              <span className="block truncate px-1.5 py-1 text-[10px] font-bold text-gray-800 dark:text-gray-200">{f.name}</span>
+            </button>
+          ))}
+        </div>
+        <Num label="Intensity" value={filterAmt} set={setFilterAmt} min={0} max={100} unit="%" />
+        <AddBtn label="Apply Filter" onClick={() => applyFx(
+          `Filter · ${filterName} ${filterAmt}%`, 'graphic',
+          `lut:${filterName}:${filterAmt}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'curves-hsl', title: 'Curves / HSL', group: 'Color',
+      keywords: 'curves hsl hue saturation luminance shadows midtones highlights grade',
+      body: <>
+        <Num label="Shadows" value={curveSh} set={setCurveSh} min={-100} max={100} />
+        <Num label="Midtones" value={curveMid} set={setCurveMid} min={-100} max={100} />
+        <Num label="Highlights" value={curveHi} set={setCurveHi} min={-100} max={100} />
+        <Num label="Hue" value={hslH} set={setHslH} min={-180} max={180} unit="°" />
+        <Num label="Saturation" value={hslS} set={setHslS} min={-100} max={100} />
+        <Num label="Luminance" value={hslL} set={setHslL} min={-100} max={100} />
+        <AddBtn label="Apply Color" onClick={() => applyFx(
+          `Curves/HSL · S${curveSh} M${curveMid} H${curveHi}`, 'graphic',
+          `curves-hsl:sh${curveSh}:mid${curveMid}:hi${curveHi}:h${hslH}:s${hslS}:l${hslL}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'adjustment-layer', title: 'Adjustment Layer', group: 'Timeline',
+      keywords: 'adjustment layer effect duration',
+      body: <>
+        <Num label="Duration" value={adjDur} set={setAdjDur} min={0.5} max={120} step={0.5} unit="s" />
+        <AddBtn label="Add Adjustment Layer" onClick={() => addClip(
+          `Adjustment Layer · ${adjDur}s`, 'graphic', `adjustment-layer:${adjDur}s`,
+        )} />
+      </>,
+    },
+    {
+      id: 'nested-sequence', title: 'Nested / Compound', group: 'Timeline',
+      keywords: 'nested compound sequence precompose group clip',
+      body: <>
+        <input value={compoundName} onChange={(e) => setCompoundName(e.target.value)} aria-label="Compound name" className={inputCls} />
+        <AddBtn label="Add Compound Clip" onClick={() => addClip(
+          `Compound · ${compoundName.trim() || 'Compound'}`, 'video',
+          `compound:${compoundName.trim() || 'Compound'}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'markers', title: 'Markers', group: 'Timeline',
+      keywords: 'marker label color time chapter point',
+      body: <>
+        <div className="flex gap-1.5">
+          <input value={markerLabel} onChange={(e) => setMarkerLabel(e.target.value)} placeholder="Label" aria-label="Marker label" className={inputCls} />
+          <input type="color" value={markerColor} aria-label="Marker color" onChange={(e) => setMarkerColor(e.target.value)} className={`h-10 w-12 shrink-0 ${colorCls}`} />
+        </div>
+        <Num label="Time" value={markerTime} set={setMarkerTime} min={0} max={600} step={0.1} unit="s" />
+        <AddBtn label="Add Marker" onClick={addMarker} />
+        {markers.length > 0 && (
+          <ul className="max-h-36 space-y-1 overflow-y-auto pr-1">
+            {markers.map((m) => (
+              <li key={m.id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5 dark:bg-gray-800">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: m.color }} />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-800 dark:text-gray-200">{m.label}</span>
+                <span className="text-[11px] font-medium tabular-nums text-gray-400 dark:text-gray-500">{m.time.toFixed(1)}s</span>
+                <button type="button" aria-label={`Delete ${m.label}`} onClick={() => setMarkers((all) => all.filter((x) => x.id !== m.id))}
+                  className="shrink-0 px-1 text-[13px] font-bold text-gray-400 transition hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400">×</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>,
+    },
+    {
+      id: 'multicam', title: 'Multicam', group: 'Timeline', tag: 'Angle clips',
+      keywords: 'multicam angle camera switch',
+      body: <>
+        <Num label="Angles" value={angles} set={(v) => setAngles(Math.round(v))} min={2} max={4} />
+        <AddBtn label="Add Multicam" onClick={() => addClip(
+          `Multicam · ${angles} angles`, 'video', `multicam:${angles}`,
+        )} />
+      </>,
+    },
+    {
+      id: 'audio-tools', title: 'Noise / Voice', group: 'Audio',
+      keywords: 'noise reduction voice enhance denoise clean audio',
+      body: <>
+        <Num label="Noise Reduction" value={noiseAmt} set={setNoiseAmt} min={0} max={100} unit="%" />
+        <AddBtn label="Apply Noise Reduction" onClick={() => applyFx(
+          `Noise Reduction · ${noiseAmt}%`, 'audio', `noise-reduction:${noiseAmt}`,
+        )} />
+        <Toggle label="Voice Enhance" value={voiceOn} set={(v) => {
+          setVoiceOn(v);
+          applyFx(`Voice Enhance · ${v ? `${voiceAmt}%` : 'Off'}`, 'audio', `voice-enhance:${v ? voiceAmt : 'off'}`);
+        }} />
+        <Num label="Enhance" value={voiceAmt} set={setVoiceAmt} min={0} max={100} unit="%" />
+      </>,
+    },
+    {
+      id: 'beat-sync', title: 'Beat Sync', group: 'Audio',
+      keywords: 'beat sync bpm rhythm music markers tempo',
+      body: <>
+        <Num label="BPM" value={bpm} set={(v) => setBpm(Math.round(v))} min={40} max={240} />
+        <Num label="Beats" value={beats} set={(v) => setBeats(Math.round(v))} min={1} max={128} />
+        <AddBtn label="Add Beat Markers" onClick={addBeatMarkers} />
+      </>,
+    },
+  ];
+
+  const searching = query.trim().length > 0;
+  const q = query.trim().toLowerCase();
+  const shown = sections.filter((s) =>
+    (groupFilter === 'All' || s.group === groupFilter) &&
+    (!q || `${s.title} ${s.group} ${s.keywords}`.toLowerCase().includes(q)),
   );
+
+  const clearFilters = () => { setQuery(''); setGroupFilter('All'); };
 
   return (
     <section className="card flex w-full flex-col gap-2.5 p-4" aria-label="Pro tools">
       <header className="flex items-center justify-between">
-        <h2 className="text-sm font-bold tracking-tight text-gray-900">Pro</h2>
-        <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-bold text-white">{PRO_FEATURES.length} tools</span>
+        <h2 className="text-sm font-bold tracking-tight text-gray-900 dark:text-gray-50">Pro Tools</h2>
+        <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-bold text-white dark:bg-gray-100 dark:text-gray-900">{PRO_FEATURES.length} tools</span>
       </header>
 
+      <div className="relative">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search tools…" aria-label="Search pro tools"
+          className={`${inputCls} pl-8 pr-8`}
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery('')}
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-[15px] font-bold leading-none text-gray-400 transition hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200">
+            ×
+          </button>
+        )}
+      </div>
+
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Filter by group">
+        {['All', ...GROUPS].map((g) => (
+          <button
+            key={g} type="button" onClick={() => setGroupFilter(g)} aria-pressed={groupFilter === g}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+              groupFilter === g
+                ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-gray-600'
+            }`}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+
       {status && (
-        <p role="status" className="truncate rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-800">
-          Added: {status}
+        <p role="status" className="flex items-center gap-1.5 truncate rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-800 dark:bg-green-500/10 dark:text-green-300">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+            <path d="M4 12.5 9.5 18 20 6" />
+          </svg>
+          <span className="truncate">Added: {status}</span>
         </p>
       )}
 
-      <div className="flex max-h-[640px] flex-col gap-2 overflow-y-auto pr-1">
-        {sec('keyframes', 'Keyframes', <>
-          <Chips items={KF_PROPS} value={kfProp} set={setKfProp} />
-          <Num label="Time" value={kfTime} set={setKfTime} min={0} max={60} step={0.1} unit="s" />
-          <Num label="Value" value={kfValue} set={setKfValue} min={-500} max={500} />
-          <select aria-label="Easing" value={kfEase} onChange={(e) => setKfEase(e.target.value)} className={selectCls}>
-            {EASINGS.map((e) => <option key={e}>{e}</option>)}
-          </select>
-          <AddBtn label="Add Keyframe" onClick={() => applyFx(
-            `Keyframe · ${kfProp} ${kfValue} @${kfTime.toFixed(1)}s`, 'graphic',
-            `keyframe:${kfProp}:${kfValue}@${kfTime}:${kfEase}`,
-          )} />
-        </>)}
-
-        {sec('masks', 'Masks', <>
-          <Chips items={MASK_SHAPES} value={maskShape} set={setMaskShape} />
-          <Num label="Feather" value={maskFeather} set={setMaskFeather} min={0} max={100} unit="%" />
-          <Num label="Size" value={maskSize} set={setMaskSize} min={5} max={100} unit="%" />
-          <Num label="Rotation" value={maskRot} set={setMaskRot} min={-180} max={180} unit="°" />
-          <Toggle label="Invert" value={maskInvert} set={setMaskInvert} />
-          <AddBtn label="Add Mask" onClick={() => applyFx(
-            `Mask · ${maskShape} F${maskFeather}%`, 'graphic',
-            `mask:${maskShape}:feather${maskFeather}:size${maskSize}:rot${maskRot}${maskInvert ? ':invert' : ''}`,
-          )} />
-        </>)}
-
-        {sec('chroma-key', 'Chroma Key', <>
-          <div className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-[12px] font-semibold text-gray-700">Key Color</span>
-            <input type="color" value={chromaColor} aria-label="Key color" onChange={(e) => setChromaColor(e.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5" />
-            <span className="text-[12px] font-semibold uppercase tabular-nums text-gray-500">{chromaColor}</span>
+      <div className="flex max-h-[640px] flex-col gap-4 overflow-y-auto pr-1">
+        {shown.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center dark:border-gray-700">
+            <p className="text-[12px] font-semibold text-gray-500 dark:text-gray-400">
+              No tools match{query.trim() ? ` “${query.trim()}”` : ''}.
+            </p>
+            <button type="button" onClick={clearFilters}
+              className="mt-2 text-[12px] font-bold text-green-700 transition hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
+              Clear search
+            </button>
           </div>
-          <Num label="Tolerance" value={chromaTol} set={setChromaTol} min={0} max={100} unit="%" />
-          <Num label="Softness" value={chromaSoft} set={setChromaSoft} min={0} max={100} unit="%" />
-          <Num label="Spill" value={chromaSpill} set={setChromaSpill} min={0} max={100} unit="%" />
-          <AddBtn label="Apply Chroma Key" onClick={() => applyFx(
-            `Chroma Key · ${chromaColor} T${chromaTol}%`, 'video',
-            `chroma:${chromaColor}:tol${chromaTol}:soft${chromaSoft}:spill${chromaSpill}`,
-          )} />
-        </>)}
-
-        {sec('speed-ramp', 'Speed Ramp', <>
-          <div className="grid grid-cols-3 gap-1.5">
-            {SPEED_PRESETS.map((p) => (
-              <button
-                key={p.name} type="button" onClick={() => setSpeedPreset(p.name)} aria-pressed={speedPreset === p.name}
-                className={`rounded-xl border px-2 py-2 transition ${speedPreset === p.name ? 'border-green-600 bg-green-50' : 'border-gray-200 bg-white hover:border-gray-300'}`}
-              >
-                <svg viewBox="0 0 60 30" className="h-7 w-full" aria-hidden="true">
-                  <polyline points={p.points} fill="none" stroke={speedPreset === p.name ? '#16a34a' : '#9ca3af'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <span className={`mt-1 block text-[11px] font-bold ${speedPreset === p.name ? 'text-green-800' : 'text-gray-700'}`}>{p.name}</span>
-              </button>
-            ))}
-          </div>
-          <Num label="Duration" value={speedDur} set={setSpeedDur} min={0.5} max={30} step={0.5} unit="s" />
-          <AddBtn label="Apply Speed Ramp" onClick={() => applyFx(
-            `Speed Ramp · ${speedPreset} ${speedDur}s`, 'video',
-            `speed-ramp:${speedPreset}:${speedDur}s`,
-          )} />
-        </>)}
-
-        {sec('auto-captions', 'Auto Captions', <>
-          <input ref={srtRef} type="file" accept=".srt,text/plain" className="hidden" aria-label="SRT file" onChange={onSrt} />
-          <button type="button" onClick={() => srtRef.current?.click()} className="btn2 w-full transition hover:border-green-600 hover:text-green-700">
-            SRT Import
-          </button>
-          <textarea
-            value={transcript} onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Paste transcript…" rows={3} aria-label="Transcript"
-            className={`${inputCls} resize-none`}
-          />
-          <Num label="Words / line" value={wordsPer} set={(v) => setWordsPer(Math.round(v))} min={1} max={12} />
-          <AddBtn label="Split & Add Captions" onClick={splitTranscript} />
-          {capCount > 0 && <p className="text-[12px] font-semibold text-green-700">{capCount} captions added</p>}
-        </>)}
-
-        {sec('templates', 'Templates', <>
-          <div className="grid grid-cols-2 gap-1.5">
-            {TEMPLATES.map((t) => (
-              <button key={t} type="button" onClick={() => addClip(`Template · ${t}`, 'graphic', `template:${t}`)}
-                className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-left text-[13px] font-semibold text-gray-900 transition hover:border-green-600 hover:bg-green-50">
-                {t}<span className="block text-[10px] font-bold text-green-700">+ Add</span>
-              </button>
-            ))}
-          </div>
-        </>)}
-
-        {sec('stickers', 'Stickers', <>
-          <div className="grid grid-cols-4 gap-1.5">
-            {SHAPE_STICKERS.map((s) => (
-              <button key={s} type="button" onClick={() => addClip(`Sticker · ${s}`, 'graphic', `sticker:shape:${s}`)}
-                className="rounded-xl border border-gray-200 bg-white px-1 py-2 text-[11px] font-bold text-gray-800 transition hover:border-green-600 hover:bg-green-50">
-                {s}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {TEXT_STICKERS.map((s) => (
-              <button key={s} type="button" onClick={() => addClip(`Sticker · ${s}`, 'graphic', `sticker:text:${s}`)}
-                className="rounded-full bg-gray-900 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-green-700">
-                {s}
-              </button>
-            ))}
-          </div>
-        </>)}
-
-        {sec('filters-lut', 'Filters / LUT', <>
-          <div className="grid grid-cols-4 gap-1.5">
-            {FILTERS.map((f) => (
-              <button key={f.name} type="button" onClick={() => setFilterName(f.name)} aria-pressed={filterName === f.name}
-                className={`overflow-hidden rounded-xl border text-left transition ${filterName === f.name ? 'border-green-600 ring-1 ring-green-600' : 'border-gray-200 hover:border-gray-300'}`}>
-                <span className="block h-9" style={{ background: f.css }} />
-                <span className="block truncate px-1.5 py-1 text-[10px] font-bold text-gray-800">{f.name}</span>
-              </button>
-            ))}
-          </div>
-          <Num label="Intensity" value={filterAmt} set={setFilterAmt} min={0} max={100} unit="%" />
-          <AddBtn label="Apply Filter" onClick={() => applyFx(
-            `Filter · ${filterName} ${filterAmt}%`, 'graphic',
-            `lut:${filterName}:${filterAmt}`,
-          )} />
-        </>)}
-
-        {sec('curves-hsl', 'Curves / HSL', <>
-          <Num label="Shadows" value={curveSh} set={setCurveSh} min={-100} max={100} />
-          <Num label="Midtones" value={curveMid} set={setCurveMid} min={-100} max={100} />
-          <Num label="Highlights" value={curveHi} set={setCurveHi} min={-100} max={100} />
-          <Num label="Hue" value={hslH} set={setHslH} min={-180} max={180} unit="°" />
-          <Num label="Saturation" value={hslS} set={setHslS} min={-100} max={100} />
-          <Num label="Luminance" value={hslL} set={setHslL} min={-100} max={100} />
-          <AddBtn label="Apply Color" onClick={() => applyFx(
-            `Curves/HSL · S${curveSh} M${curveMid} H${curveHi}`, 'graphic',
-            `curves-hsl:sh${curveSh}:mid${curveMid}:hi${curveHi}:h${hslH}:s${hslS}:l${hslL}`,
-          )} />
-        </>)}
-
-        {sec('adjustment-layer', 'Adjustment Layer', <>
-          <Num label="Duration" value={adjDur} set={setAdjDur} min={0.5} max={120} step={0.5} unit="s" />
-          <AddBtn label="Add Adjustment Layer" onClick={() => addClip(
-            `Adjustment Layer · ${adjDur}s`, 'graphic', `adjustment-layer:${adjDur}s`,
-          )} />
-        </>)}
-
-        {sec('nested-sequence', 'Nested / Compound', <>
-          <input value={compoundName} onChange={(e) => setCompoundName(e.target.value)} aria-label="Compound name" className={inputCls} />
-          <AddBtn label="Add Compound Clip" onClick={() => addClip(
-            `Compound · ${compoundName.trim() || 'Compound'}`, 'video',
-            `compound:${compoundName.trim() || 'Compound'}`,
-          )} />
-        </>)}
-
-        {sec('markers', 'Markers', <>
-          <div className="flex gap-1.5">
-            <input value={markerLabel} onChange={(e) => setMarkerLabel(e.target.value)} placeholder="Label" aria-label="Marker label" className={inputCls} />
-            <input type="color" value={markerColor} aria-label="Marker color" onChange={(e) => setMarkerColor(e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-white p-0.5" />
-          </div>
-          <Num label="Time" value={markerTime} set={setMarkerTime} min={0} max={600} step={0.1} unit="s" />
-          <AddBtn label="Add Marker" onClick={addMarker} />
-          {markers.length > 0 && (
-            <ul className="max-h-36 space-y-1 overflow-y-auto pr-1">
-              {markers.map((m) => (
-                <li key={m.id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: m.color }} />
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-800">{m.label}</span>
-                  <span className="text-[11px] font-medium tabular-nums text-gray-400">{m.time.toFixed(1)}s</span>
-                  <button type="button" aria-label={`Delete ${m.label}`} onClick={() => setMarkers((all) => all.filter((x) => x.id !== m.id))}
-                    className="shrink-0 px-1 text-[13px] font-bold text-gray-400 transition hover:text-red-600">×</button>
-                </li>
+        ) : GROUPS.map((group) => {
+          const items = shown.filter((s) => s.group === group);
+          if (!items.length) return null;
+          return (
+            <div key={group} className="flex flex-col gap-2">
+              <h3 className="flex items-center gap-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                {group}
+                <span className="h-px flex-1 bg-gray-200 dark:bg-gray-800" aria-hidden="true" />
+                <span className="tabular-nums">{items.length}</span>
+              </h3>
+              {items.map((s) => (
+                <Section
+                  key={s.id} id={s.id} title={s.title} tag={s.tag}
+                  open={searching || open === s.id}
+                  onToggle={() => setOpen(open === s.id ? '' : s.id)}
+                >
+                  {s.body}
+                </Section>
               ))}
-            </ul>
-          )}
-        </>)}
-
-        {sec('time-tools', 'Freeze / Reverse', <>
-          <Num label="Freeze" value={freezeDur} set={setFreezeDur} min={0.1} max={10} step={0.1} unit="s" />
-          <AddBtn label="Add Freeze Frame" onClick={() => addClip(
-            `Freeze Frame · ${freezeDur.toFixed(1)}s`, 'video', `freeze-frame:${freezeDur}s`,
-          )} />
-          <Toggle label="Reverse" value={reverseOn} set={(v) => {
-            setReverseOn(v);
-            applyFx(`Reverse · ${v ? 'On' : 'Off'}`, 'video', `reverse:${v ? 'on' : 'off'}`);
-          }} />
-        </>)}
-
-        {sec('stabilize', 'Stabilize / BG Remove', <>
-          <Toggle label="Stabilize" value={stabOn} set={(v) => {
-            setStabOn(v);
-            applyFx(`Stabilize · ${v ? `${stabAmt}%` : 'Off'}`, 'video', `stabilize:${v ? stabAmt : 'off'}`);
-          }} />
-          <Num label="Strength" value={stabAmt} set={setStabAmt} min={0} max={100} unit="%" />
-          <Toggle label="BG Remove (Server)" value={bgRemove} set={(v) => {
-            setBgRemove(v);
-            applyFx(`BG Remove (Server) · ${v ? 'On' : 'Off'}`, 'video', `bg-remove-server:${v ? 'on' : 'off'}`);
-          }} />
-        </>)}
-
-        {sec('motion-tracking', 'Motion Tracking', <>
-          <p className="text-[11px] font-semibold text-gray-400">Manual keyframes</p>
-          <Num label="Point X" value={trackX} set={setTrackX} min={0} max={100} unit="%" />
-          <Num label="Point Y" value={trackY} set={setTrackY} min={0} max={100} unit="%" />
-          <AddBtn label="Add Track Point" onClick={() => applyFx(
-            `Track Point · ${trackX}%, ${trackY}%`, 'graphic',
-            `motion-track:manual:${trackX},${trackY}`,
-          )} />
-        </>)}
-
-        {sec('multicam', 'Multicam', <>
-          <p className="text-[11px] font-semibold text-gray-400">Angle clips</p>
-          <Num label="Angles" value={angles} set={(v) => setAngles(Math.round(v))} min={2} max={4} />
-          <AddBtn label="Add Multicam" onClick={() => addClip(
-            `Multicam · ${angles} angles`, 'video', `multicam:${angles}`,
-          )} />
-        </>)}
-
-        {sec('blend-opacity', 'Blend / Opacity', <>
-          <select aria-label="Blend mode" value={blend} onChange={(e) => setBlend(e.target.value)} className={selectCls}>
-            {BLEND_MODES.map((b) => <option key={b}>{b}</option>)}
-          </select>
-          <Num label="Opacity" value={opacity} set={setOpacity} min={0} max={100} unit="%" />
-          <AddBtn label="Apply Blend" onClick={() => applyFx(
-            `Blend · ${blend} ${opacity}%`, 'graphic',
-            `blend:${blend}:opacity${opacity}`,
-          )} />
-        </>)}
-
-        {sec('audio-tools', 'Noise / Voice', <>
-          <Num label="Noise Reduction" value={noiseAmt} set={setNoiseAmt} min={0} max={100} unit="%" />
-          <AddBtn label="Apply Noise Reduction" onClick={() => applyFx(
-            `Noise Reduction · ${noiseAmt}%`, 'audio', `noise-reduction:${noiseAmt}`,
-          )} />
-          <Toggle label="Voice Enhance" value={voiceOn} set={(v) => {
-            setVoiceOn(v);
-            applyFx(`Voice Enhance · ${v ? `${voiceAmt}%` : 'Off'}`, 'audio', `voice-enhance:${v ? voiceAmt : 'off'}`);
-          }} />
-          <Num label="Enhance" value={voiceAmt} set={setVoiceAmt} min={0} max={100} unit="%" />
-        </>)}
-
-        {sec('beat-sync', 'Beat Sync', <>
-          <Num label="BPM" value={bpm} set={(v) => setBpm(Math.round(v))} min={40} max={240} />
-          <Num label="Beats" value={beats} set={(v) => setBeats(Math.round(v))} min={1} max={128} />
-          <AddBtn label="Add Beat Markers" onClick={addBeatMarkers} />
-        </>)}
+            </div>
+          );
+        })}
       </div>
     </section>
   );

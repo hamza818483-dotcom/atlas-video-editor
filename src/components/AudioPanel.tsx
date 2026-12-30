@@ -95,10 +95,10 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-[13px] font-semibold text-gray-900">
+        <label htmlFor={id} className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">
           {label}
         </label>
-        <span className="min-w-[44px] rounded-md bg-gray-100 px-2 py-0.5 text-right text-[12px] font-semibold tabular-nums text-gray-700">
+        <span className="min-w-[44px] rounded-md bg-gray-100 dark:bg-[#1c2027] px-2 py-0.5 text-right text-[12px] font-semibold tabular-nums text-gray-700 dark:text-gray-300">
           {Math.round(percent)}%
         </span>
       </div>
@@ -111,7 +111,7 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
             muted
               ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
-              : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:bg-[#1c2027] hover:text-gray-900 dark:text-gray-100'
           }`}
         >
           <VolumeIcon muted={muted} />
@@ -127,7 +127,7 @@ function VolumeSlider({ id, label, hint, percent, onPercentChange }: VolumeSlide
           className="h-2 w-full cursor-pointer"
         />
       </div>
-      <p className="mt-1 text-[11px] leading-snug text-gray-500">{hint}</p>
+      <p className="mt-1 text-[11px] leading-snug text-gray-500 dark:text-gray-400">{hint}</p>
     </div>
   );
 }
@@ -159,8 +159,8 @@ export default function AudioPanel({
     <section className="card w-full max-w-md p-5" aria-label="Audio panel">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-bold text-gray-900">Audio</h2>
-          <p className="mt-0.5 text-[12px] text-gray-500">Music bed, sound effects and mix levels</p>
+          <h2 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Audio</h2>
+          <p className="mt-0.5 text-[12px] text-gray-500 dark:text-gray-400">Music bed, sound effects and mix levels</p>
         </div>
         <span className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
           -14 LUFS
@@ -169,7 +169,7 @@ export default function AudioPanel({
 
       {/* Music bed options */}
       <div className="mt-5">
-        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-gray-500">
+        <h3 className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           <MusicIcon />
           Music bed
         </h3>
@@ -186,14 +186,14 @@ export default function AudioPanel({
                   className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
                     active
                       ? 'border-green-600 bg-green-50'
-                      : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+                      : 'border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] hover:border-gray-300 hover:bg-gray-50 dark:bg-[#1c2027]'
                   }`}
                 >
                   <span className="min-w-0">
-                    <span className={`block truncate text-[13px] font-semibold ${active ? 'text-green-800' : 'text-gray-900'}`}>
+                    <span className={`block truncate text-[13px] font-semibold ${active ? 'text-green-800' : 'text-gray-900 dark:text-gray-100'}`}>
                       {bed.name}
                     </span>
-                    <span className="block truncate text-[11px] text-gray-500">{bed.mood}</span>
+                    <span className="block truncate text-[11px] text-gray-500 dark:text-gray-400">{bed.mood}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <span className="text-[11px] font-medium tabular-nums text-gray-400">{bed.bpm} BPM</span>
@@ -222,7 +222,7 @@ export default function AudioPanel({
 
       {/* SFX */}
       <div className="mt-5">
-        <h3 className="text-[12px] font-bold uppercase tracking-wide text-gray-500">Sound effects</h3>
+        <h3 className="text-[12px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Sound effects</h3>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {SFX_ITEMS.map((sfx) => (
             <button
@@ -230,20 +230,20 @@ export default function AudioPanel({
               type="button"
               onClick={() => handleAdd(sfx.id, sfx.name)}
               title={sfx.use}
-              className="rounded-xl border border-gray-200 bg-white px-2 py-2.5 text-center transition-colors hover:border-green-600 hover:bg-green-50"
+              className="rounded-xl border border-gray-200 dark:border-[#262c36] bg-white dark:bg-[#15181d] px-2 py-2.5 text-center transition-colors hover:border-green-600 hover:bg-green-50"
             >
-              <span className="block text-[13px] font-semibold text-gray-900">{sfx.name}</span>
+              <span className="block text-[13px] font-semibold text-gray-900 dark:text-gray-100">{sfx.name}</span>
               <span className="mt-0.5 block text-[10px] font-medium text-green-700">+ Add</span>
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[11px] text-gray-500">
+        <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
           Pop for entrances, whoosh for transitions, click for taps. Added at the playhead.
         </p>
       </div>
 
       {/* Volume sliders */}
-      <div className="mt-5 space-y-4 border-t border-gray-100 pt-4">
+      <div className="mt-5 space-y-4 border-t border-gray-100 dark:border-[#262c36] pt-4">
         <VolumeSlider
           id="audio-music-volume"
           label="Music volume"
@@ -261,12 +261,12 @@ export default function AudioPanel({
       </div>
 
       {/* Voice ducking */}
-      <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3">
+      <div className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-gray-200 dark:border-[#262c36] bg-gray-50 dark:bg-[#1c2027] px-3.5 py-3">
         <div>
-          <p id="audio-ducking-label" className="text-[13px] font-semibold text-gray-900">
+          <p id="audio-ducking-label" className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">
             Voice ducking
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-gray-500">
+          <p className="mt-0.5 text-[11px] leading-snug text-gray-500 dark:text-gray-400">
             Automatically lowers the music bed by 12 dB while voice is speaking, then
             smoothly brings it back up in the gaps.
           </p>
@@ -283,7 +283,7 @@ export default function AudioPanel({
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white dark:bg-[#15181d] shadow transition-all ${
               ducking ? 'left-[22px]' : 'left-0.5'
             }`}
           />

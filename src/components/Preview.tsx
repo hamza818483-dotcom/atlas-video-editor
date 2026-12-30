@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { SubtitleStyle } from '../types';
 
 export interface PreviewProps {
@@ -41,7 +41,22 @@ export default function Preview({
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const safeTime = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), safeDuration || 0);
   const scrim = normalizeOpacity(subtitle.scrimOpacity);
-  const heroSize = Number.isFinite(subtitle.size) && subtitle.size > 0 ? subtitle.size : 64;
+  // size arrives as a multiplier (1 = 100%) or px (42-64); normalize to px.
+  const rawSize = Number.isFinite(subtitle.size) && subtitle.size > 0 ? subtitle.size : 64;
+  const heroSize = rawSize <= 3 ? rawSize * 64 : rawSize;
+  // Sabbir punch-in: jump-cut scale alternates every ~2.4s of playhead time.
+  const punchSegment = Math.floor(safeTime / 2.4);
+  const punchScale = punchSegment % 2 === 0 ? 1.03 : 1.16;
+  const mediaStyle: CSSProperties = {
+    transform: `scale(${punchScale})`,
+    transformOrigin: '50% 32%',
+    transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+    // Warm grade: gentle sepia + saturation/contrast lift, skin stays natural.
+    filter: 'sepia(0.22) saturate(1.22) contrast(1.06) brightness(1.03) hue-rotate(-8deg)',
+  };
+  // Karaoke: hero words light up one by one; upcoming words stay dim.
+  const heroWords = (subtitle.hero || '').trim().split(/\s+/).filter(Boolean);
+  const activeWord = heroWords.length ? Math.floor(safeTime / 0.45) % heroWords.length : 0;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -66,11 +81,13 @@ export default function Preview({
     setPlaying(!playing);
   };
 
-  const renderMedia = (label: string) =>
-    videoSrc ? (
+  const renderMedia = (label: string) => (
+    <div className="relative h-full w-full overflow-hidden bg-gray-950">
+      {videoSrc ? (
       <video
         ref={videoRef}
         src={videoSrc}
+        style={mediaStyle}
         className="h-full w-full object-cover"
         playsInline
         preload="metadata"
@@ -80,6 +97,7 @@ export default function Preview({
     ) : (
       <div
         aria-label={label}
+        style={mediaStyle}
         className="relative h-full w-full overflow-hidden bg-[linear-gradient(165deg,#1f2937_0%,#14532d_52%,#7c2d12_115%)]"
       >
         <div className="absolute -right-[18%] -top-[10%] h-[55%] w-[75%] rounded-full bg-emerald-300/20 blur-2xl" />
@@ -104,7 +122,14 @@ export default function Preview({
           SPEAKER
         </span>
       </div>
-    );
+      )}
+      {/* Warm grade wash over the media only (never over subtitles). */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(249,115,22,0.14),rgba(120,53,15,0.10)_55%,rgba(0,0,0,0.12))] mix-blend-overlay"
+      />
+    </div>
+  );
 
   const renderStageContent = () => {
     switch (layout) {
@@ -187,13 +212,6 @@ export default function Preview({
 
   return (
     <section className="card p-4" aria-label="Video preview">
-      <style>{`
-        @keyframes atlas-subtitle-in {
-          from { opacity: 0; filter: blur(6px); transform: translateY(10px); }
-          to { opacity: 1; filter: blur(0); transform: translateY(0); }
-        }
-      `}</style>
-
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">Preview</h2>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
@@ -227,53 +245,90 @@ export default function Preview({
           {/* Halka black shadow scrim behind the subtitle, fading upward. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[46%]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[54%]"
             style={{
-              background: `linear-gradient(to top, rgba(0,0,0,${scrim}) 0%, rgba(0,0,0,${scrim * 0.55}) 46%, rgba(0,0,0,0) 100%)`,
+              background: `linear-gradient(to top, rgba(0,0,0,${Math.min(0.9, scrim + 0.22)}) 0%, rgba(0,0,0,${scrim * 0.72}) 38%, rgba(0,0,0,${scrim * 0.28}) 68%, rgba(0,0,0,0) 100%)`,
             }}
           />
 
-          {/* Always in the bottom 18-32% band: below the face, above platform UI. */}
+          {/* Icon pop chips: right edge, re-pop on every punch-in segment. */}
           <div
-            className={`pointer-events-none absolute bottom-[18%] left-1/2 z-30 -translate-x-1/2 text-center ${subtitleWidth}`}
+            key={punchSegment}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-[5%] top-[34%] z-30 flex flex-col gap-2.5"
+          >
+            {[
+              'M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z',
+              'm5 12.5 4.5 4.5L19 7.5',
+              'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z M5 17a3 3 0 0 1 3-3h11',
+            ].map((path, index) => (
+              <span
+                key={path}
+                className="animate-sabbir-pop flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-lg ring-1 ring-black/10"
+                style={{ animationDelay: `${index * 130}ms` }}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5 text-[#F97316]"
+                  fill={index === 0 ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth={index === 0 ? 0 : 2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={path} />
+                </svg>
+              </span>
+            ))}
+          </div>
+
+          {/* Always in the bottom band: below the face, above platform UI. */}
+          <div
+            className={`pointer-events-none absolute bottom-[16%] left-1/2 z-30 -translate-x-1/2 text-center ${subtitleWidth}`}
             style={{ fontFamily: FONT }}
           >
             <div
               key={`${subtitle.small}-${subtitle.hero}-${subtitle.entrance}`}
-              style={{ animation: 'atlas-subtitle-in 450ms ease-out both' }}
+              className="animate-sabbir-pop"
             >
               {subtitle.small ? (
                 <p
                   className="font-semibold leading-snug text-white"
                   style={{
-                    fontSize: `clamp(12px, ${(heroSize * 0.065).toFixed(2)}cqw, 22px)`,
-                    textShadow: '0 2px 10px rgba(0,0,0,0.65), 0 1px 3px rgba(0,0,0,0.8)',
+                    fontSize: `clamp(13px, ${(heroSize * 0.07).toFixed(2)}cqw, 24px)`,
+                    textShadow: '0 2px 10px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,0.85)',
                   }}
                 >
                   {subtitle.small}
                 </p>
               ) : null}
-              {subtitle.hero ? (
+              {heroWords.length ? (
                 <p
-                  className="mt-1 font-bold leading-[1.08]"
+                  className="mt-1 font-extrabold leading-[1.05] tracking-tight"
                   style={{
-                    fontSize: `clamp(20px, ${(heroSize * 0.15).toFixed(2)}cqw, 54px)`,
-                    ...(subtitle.gradient
-                      ? {
-                          backgroundImage: `linear-gradient(92deg, ${subtitle.heroColor}, #ffb020 55%, #ff5c8a)`,
-                          WebkitBackgroundClip: 'text',
-                          backgroundClip: 'text',
-                          color: 'transparent',
-                          filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
-                        }
-                      : {
-                          color: subtitle.heroColor,
-                          textShadow:
-                            '0 2px 12px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.85)',
-                        }),
+                    fontSize: `clamp(26px, ${(heroSize * 0.19).toFixed(2)}cqw, 68px)`,
+                    color: '#F97316',
+                    textShadow:
+                      '0 3px 16px rgba(0,0,0,0.65), 0 1px 4px rgba(0,0,0,0.9)',
                   }}
                 >
-                  {subtitle.hero}
+                  {heroWords.map((word, index) => (
+                    <span
+                      key={`${word}-${index}`}
+                      className="inline-block transition-all duration-200"
+                      style={{
+                        opacity: index === activeWord ? 1 : index < activeWord ? 0.88 : 0.34,
+                        transform: index === activeWord ? 'scale(1.07)' : 'scale(1)',
+                        filter:
+                          index === activeWord
+                            ? 'drop-shadow(0 0 14px rgba(249,115,22,0.55))'
+                            : undefined,
+                      }}
+                    >
+                      {word}
+                      {index < heroWords.length - 1 ? '\u00A0' : ''}
+                    </span>
+                  ))}
                 </p>
               ) : null}
             </div>
@@ -281,12 +336,12 @@ export default function Preview({
         </div>
       </div>
 
-      <div className="mx-auto mt-4 flex w-full max-w-[400px] items-center gap-3">
+      <div className="mx-auto mt-4 flex w-full max-w-[440px] items-center gap-2.5 rounded-2xl bg-gray-950 px-3 py-2.5 shadow-lg ring-1 ring-white/10">
         <button
           type="button"
           onClick={togglePlaying}
           aria-label={playing ? 'Pause' : 'Play'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F97316] text-white shadow-md shadow-orange-500/30 transition hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950"
         >
           {playing ? (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
@@ -300,13 +355,23 @@ export default function Preview({
           )}
         </button>
 
-        <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-gray-700">
+        <button
+          type="button"
+          onClick={() => setTime(Math.max(0, safeTime - 5))}
+          aria-label="Back 5 seconds"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+        >
+          <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 5 4 12l7 7M20 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-white">
           {formatTime(safeTime)}
         </span>
         <input
           type="range"
           aria-label="Scrub preview"
-          className="min-w-0 flex-1 cursor-pointer"
+          className="min-w-0 flex-1 cursor-pointer accent-[#F97316]"
           min={0}
           max={safeDuration}
           step={0.1}
@@ -314,9 +379,19 @@ export default function Preview({
           disabled={safeDuration === 0}
           onChange={(event) => setTime(Number(event.target.value))}
         />
-        <span className="w-12 shrink-0 text-xs font-semibold tabular-nums text-gray-500">
+        <span className="w-12 shrink-0 text-xs font-semibold tabular-nums text-gray-400">
           {formatTime(safeDuration)}
         </span>
+        <button
+          type="button"
+          onClick={() => setTime(Math.min(safeDuration, safeTime + 5))}
+          aria-label="Forward 5 seconds"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+        >
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m13 5 7 7-7 7M4 5l7 7-7 7" />
+          </svg>
+        </button>
       </div>
     </section>
   );

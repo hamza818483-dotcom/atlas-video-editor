@@ -127,6 +127,15 @@ export const PRESETS: Preset[] = [
     musicVolume: 0.3,
     sfxVolume: 0.4,
   },
+  {
+    id: "sabbir",
+    name: "Sabbir",
+    description: "Punch-in, warm grade, orange hero, karaoke dim, icon pop.",
+    layout: "full",
+    transition: "zoom-blur",
+    subtitle: {small:"কেমিস্ট্রিতে দক্ষতা চাই",hero:"কেমিস্ট্রি ২০+",heroColor:"#F97316",gradient:false,scrimOpacity:0.48,size:64,entrance:"pop",sfx:true},
+    musicVolume:0.2,sfxVolume:0.55,
+  },
 ];
 
 /** Preset applied to a brand-new project when none is chosen. */

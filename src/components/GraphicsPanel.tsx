@@ -136,7 +136,7 @@ function SubjectCardsPreview() {
       {SUBJECTS.map((subject, index) => (
         <div
           key={subject.name}
-          className="gp-rise w-[30%] rounded-xl border border-neutral-200 bg-white p-2 text-center shadow-sm"
+          className="gp-rise w-[30%] rounded-xl border border-neutral-200 bg-white dark:bg-[#15181d] p-2 text-center shadow-sm"
           style={{ animationDelay: `${index * 0.18}s` }}
         >
           <div
@@ -341,7 +341,7 @@ export default function GraphicsPanel({ onAdd, setLayout }: GraphicsPanelProps) 
           return (
             <article
               key={template.id}
-              className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition ${
+              className={`overflow-hidden rounded-2xl border bg-white dark:bg-[#15181d] shadow-sm transition ${
                 isSelected
                   ? "border-orange-400 ring-2 ring-orange-200"
                   : "border-neutral-200 hover:border-orange-300"
