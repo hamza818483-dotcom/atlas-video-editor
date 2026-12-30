@@ -1,13 +1,27 @@
 import type {Clip,Project,SubtitleStyle,TrackKind} from '../types';
 export const EDITOR_API_VERSION='1.0.0';
+const finite=(v:unknown,fallback:number)=>Number.isFinite(Number(v))?Number(v):fallback;
 const tracks:TrackKind[]=['video','audio','text','stock','graphic'];
 let seq=1000; export const newClipId=()=>'c'+(++seq)+Date.now().toString(36);
 export function normalizeClip(raw:any,fallbackStart=0):Clip{
  const track=tracks.includes(raw?.track)?raw.track:'stock';
  return {id:String(raw?.id||newClipId()),track,title:String(raw?.title||'Clip'),
-  start:Math.max(0,Number(raw?.start??fallbackStart)||0),duration:Math.max(.1,Number(raw?.duration??4)||4),
+  start:Math.max(0,finite(raw?.start??fallbackStart,0)),duration:Math.max(.001,finite(raw?.duration??4,4)),
   color:String(raw?.color||(track==='audio'?'#3A4A66':track==='text'?'#7A4E38':track==='video'?'#3E4A5A':track==='graphic'?'#5A4A3A':'#3F5A4C')),
-  ...(raw?.src?{src:String(raw.src)}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
+  ...(raw?.src?{src:String(raw.src)}:{}),
+  ...(['video','audio','image'].includes(raw?.mediaKind)?{mediaKind:raw.mediaKind}:{}),
+  ...(raw?.mediaKey?{mediaKey:String(raw.mediaKey)}:{}),
+  ...(raw?.sourceOffset!==undefined?{sourceOffset:Math.max(0,finite(raw.sourceOffset,0))}:{}),
+  ...(raw?.sourceDuration!==undefined?{sourceDuration:Math.max(0,finite(raw.sourceDuration,0))}:{}),
+  ...(raw?.rate!==undefined?{rate:Math.max(.25,Math.min(4,finite(raw.rate,1)))}:{}),
+  ...(raw?.volume!==undefined?{volume:Math.max(0,Math.min(1,finite(raw.volume,1)))}:{}),
+  ...(raw?.muted!==undefined?{muted:!!raw.muted}:{}),
+  ...(['Hind Siliguri','Inter'].includes(raw?.textFont)?{textFont:raw.textFont}:{}),
+  ...(raw?.textSize!==undefined?{textSize:Math.max(12,Math.min(160,finite(raw.textSize,48)))}:{}),
+  ...(typeof raw?.textColor==='string'&&/^#[0-9a-f]{6}$/i.test(raw.textColor)?{textColor:raw.textColor}:{}),
+  ...(typeof raw?.textGradient==='string'&&/^#[0-9a-f]{6}$/i.test(raw.textGradient)?{textGradient:raw.textGradient}:{}),
+  ...(raw?.textShadow!==undefined?{textShadow:Math.max(0,Math.min(32,finite(raw.textShadow,8)))}:{}),
+  ...(['bottom','lower-third','center'].includes(raw?.textPosition)?{textPosition:raw.textPosition}:{}),...(raw?.text?{text:String(raw.text)}:{}),...(raw?.hero?{hero:String(raw.hero)}:{})};
 }
 export function normalizeProject(raw:any,current:Project):Project{
  if(!raw||typeof raw!=='object')throw new Error('Project JSON object lagbe');

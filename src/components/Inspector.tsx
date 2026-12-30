@@ -4,6 +4,9 @@ import type { Clip } from '../types';
 export interface InspectorProps {
   selected: Clip | null;
   onDelete: () => void;
+  missingMedia?:boolean;
+  onRelink?:(file:File)=>void;
+  onUpdate?: (patch:Partial<Clip>)=>void;
   onDuplicate: () => void;
 }
 
@@ -91,7 +94,7 @@ function FineControl({
   );
 }
 
-export default function Inspector({ selected, onDelete, onDuplicate }: InspectorProps) {
+export default function Inspector({ selected, onDelete, onDuplicate, onUpdate,missingMedia,onRelink }: InspectorProps) {
   const [opacity, setOpacity] = useState(100);
   const [scale, setScale] = useState(100);
 
@@ -144,6 +147,8 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
       <Header subtitle={`${selected.track} clip`} />
 
       <div className="space-y-3 px-3 py-3">
+        {missingMedia&&<label className="block rounded border border-amber-500 p-2 text-xs">Media missing — relink original file<input aria-label="Relink media" type="file" className="mt-2 w-full" accept={selected.mediaKind==='image'?'image/*':selected.mediaKind==='audio'?'audio/*':'video/*'} onChange={e=>{const f=e.target.files?.[0];if(f)onRelink?.(f);e.target.value=''}}/></label>}
+
         <section>
           <div className="flex items-start gap-3">
             <span
@@ -181,6 +186,13 @@ export default function Inspector({ selected, onDelete, onDuplicate }: Inspector
           </div>
         </section>
 
+        {(selected.src||selected.mediaKey)&&selected.mediaKind!=='image'&&<section className="space-y-2 border-t border-border-subtle pt-3">
+          <h3 className="label">Playback</h3>
+          <PropertyRow label="Source in"><span>{seconds(selected.sourceOffset??0)}</span></PropertyRow>
+          <PropertyRow label="Speed"><select aria-label="Clip speed" className="field" value={selected.rate??1} onChange={e=>onUpdate?.({rate:Number(e.target.value)})}>{[.25,.5,.75,1,1.25,1.5,2,3,4].map(v=><option key={v} value={v}>{v}×</option>)}</select></PropertyRow>
+          <PropertyRow label="Volume"><input aria-label="Clip volume" type="number" className="field" min={0} max={100} value={Math.round((selected.volume??1)*100)} onChange={e=>onUpdate?.({volume:Math.max(0,Math.min(1,Number(e.target.value)/100))})}/></PropertyRow>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!selected.muted} onChange={e=>onUpdate?.({muted:e.target.checked})}/>Mute clip</label>
+        </section>}
         <section className="space-y-3 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between">
             <h3 className="label">Transform</h3>

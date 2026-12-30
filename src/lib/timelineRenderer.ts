@@ -1,0 +1,146 @@
+import type {Clip,SubtitleStyle} from '../types';
+import type {CaptionCue} from '../auto/captions';
+import {frameAt,kindOf,sourceTime,rateOf,activeAt} from './composition';
+export interface CompositionView {zoom:number;pan:{x:number;y:number};captionPosition:{x:number;y:number};captionFont:string;beat?:{enabled:boolean;interval:number;holdMs:number}}
+export function readCompositionView():CompositionView{
+ const fallback={zoom:1,pan:{x:50,y:32},captionPosition:{x:50,y:16},captionFont:'Hind Siliguri, Inter, sans-serif'};
+ try{const f=JSON.parse(localStorage.getItem('atlas-preview-frame-v1')||'{}'),p=JSON.parse(localStorage.getItem('atlas-text-pos')||'null');
+ return {...fallback,zoom:Number.isFinite(f.zoom)?Math.max(.5,Math.min(2.5,f.zoom)):1,pan:f.pan&&Number.isFinite(f.pan.x)&&Number.isFinite(f.pan.y)?f.pan:fallback.pan,captionPosition:p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:fallback.captionPosition,captionFont:localStorage.getItem('atlas-text-font')||fallback.captionFont}}catch{return fallback}
+}
+export interface Composition {view?:CompositionView;clips:Clip[];subtitle:SubtitleStyle;layout:string;cues?:CaptionCue[];cueSource?:string;duration:number}
+type Element=HTMLMediaElement|HTMLImageElement;
+interface Entry{source:string;el:Element;gain?:GainNode}
+const isMedia=(el:Element):el is HTMLMediaElement=>el instanceof HTMLMediaElement;
+
+function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:number,color:string,width:number,font='Hind Siliguri, Inter, sans-serif'){
+  ctx.save();ctx.font=`700 ${size}px ${font}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=size*.12;ctx.fillStyle=color;ctx.fillText(value,x,y,width);ctx.restore();
+}
+function drawCover(ctx:CanvasRenderingContext2D,el:Element,x:number,y:number,w:number,h:number,zoom=1,pan={x:50,y:50}){
+  const iw=el instanceof HTMLVideoElement?el.videoWidth:el instanceof HTMLImageElement?el.naturalWidth:0;
+  const ih=el instanceof HTMLVideoElement?el.videoHeight:el instanceof HTMLImageElement?el.naturalHeight:0;
+  if(!iw||!ih||!(el instanceof HTMLVideoElement||el instanceof HTMLImageElement))return;
+  const s=Math.max(w/iw,h/ih)*zoom;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.drawImage(el,x+(w-iw*s)*pan.x/100,y+(h-ih*s)*pan.y/100,iw*s,ih*s);ctx.restore();
+}
+
+export class TimelineRenderer {
+  private entries=new Map<string,Entry>();
+  private audio?:AudioContext;
+  private destination?:MediaStreamAudioDestinationNode;
+  private disposed=false;
+  constructor(private canvas:HTMLCanvasElement){}
+  async enableAudio(){
+    this.audio=new AudioContext();this.destination=this.audio.createMediaStreamDestination();
+    await this.audio.resume();return this.destination.stream;
+  }
+  private entry(clip:Clip):Entry|undefined{
+    if(!clip.src||this.disposed)return;
+    const old=this.entries.get(clip.id);
+    if(old?.source===clip.src)return old;
+    if(old)this.release(old);
+    const kind=kindOf(clip),el=kind==='image'?new Image():document.createElement(kind);
+    // Cross-origin media must explicitly permit canvas/audio access.
+    el.crossOrigin='anonymous';
+    let gain:GainNode|undefined;
+    if(isMedia(el)){
+      el.preload='auto';if(el instanceof HTMLVideoElement)el.playsInline=true;
+      if(this.audio&&this.destination){
+        gain=this.audio.createGain();gain.gain.value=0;
+        this.audio.createMediaElementSource(el).connect(gain).connect(this.destination);
+      }
+    }
+    el.src=clip.src;const entry={source:clip.src,el,gain};this.entries.set(clip.id,entry);return entry;
+  }
+  private release(entry:Entry){if(isMedia(entry.el)){entry.el.pause();entry.el.removeAttribute('src');entry.el.load()}else entry.el.removeAttribute('src');entry.gain?.disconnect()}
+  reconcile(clips:Clip[]){
+    const ids=new Set(clips.map(c=>c.id));for(const [id,e] of this.entries)if(!ids.has(id)){this.release(e);this.entries.delete(id)}
+    // Load source metadata/data ahead of playback; cap only active decode via pause.
+    clips.forEach(c=>this.entry(c));
+  }
+  async prepare(comp:Composition,signal:AbortSignal){
+    this.reconcile(comp.clips);
+    const wait=(el:Element,ready:()=>boolean)=>new Promise<void>((resolve,reject)=>{
+      const done=(error?:Error)=>{clearInterval(timer);clearTimeout(timeout);signal.removeEventListener('abort',abort);error?reject(error):resolve()};
+      const abort=()=>done(new Error('Cancelled'));
+      const timer=setInterval(()=>{if(ready())done();else if(isMedia(el)?!!el.error:el.complete&&!el.naturalWidth)done(new Error('Media failed to load'))},30);
+      const timeout=setTimeout(()=>done(new Error('Media load or seek timed out')),12000);
+      signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();else if(ready())done();
+    });
+    await Promise.all(comp.clips.filter(c=>c.src).map(async c=>{
+      const e=this.entry(c)!;await wait(e.el,()=>isMedia(e.el)?e.el.readyState>=2:e.el.complete&&!!e.el.naturalWidth);
+      if(isMedia(e.el)){const el=e.el;if(sourceTime(c,c.start+c.duration)>el.duration+.05)throw new Error('Clip exceeds source duration: '+c.title);el.currentTime=Math.min(Math.max(0,el.duration-.001),sourceTime(c,c.start));await wait(el,()=>!el.seeking&&el.readyState>=2)}
+    }));
+  }
+  render(comp:Composition,time:number,playing:boolean){
+    const ctx=this.canvas.getContext('2d');if(!ctx||this.disposed)return;
+    const frame=frameAt(comp.clips,time);
+    const audible=new Set(frame.audible.map(c=>c.id));
+    const wanted=new Set([...frame.visual,...frame.audible].map(c=>c.id));
+    // A single project clock drives every media element. Seek only to correct
+    // material drift while playing; while paused seek to the exact source position.
+    for(const c of comp.clips){
+      const e=this.entry(c);if(!e||!isMedia(e.el))continue;
+      const el=e.el,active=wanted.has(c.id);
+      const volume=audible.has(c.id)?Math.max(0,Math.min(1,c.volume??1)):0;
+      if(e.gain)e.gain.gain.value=volume;else{el.volume=volume;el.muted=volume===0}
+      if(!active){el.pause();continue}
+      if(el.readyState>=1){
+        const target=Math.max(0,Math.min(sourceTime(c,time),Number.isFinite(el.duration)?Math.max(0,el.duration-.001):Infinity));
+        if(Math.abs(el.currentTime-target)>(playing ? .18 : .002)&&!el.seeking)el.currentTime=target;
+        el.playbackRate=rateOf(c);
+      }
+      if(playing&&el.paused&&el.readyState>=2)void el.play().catch(()=>{});
+      if(!playing&&!el.paused)el.pause();
+    }
+    const beat=comp.view?.beat,phase=beat?.enabled&&time>.5?time%Math.min(4,Math.max(2.5,beat.interval)):99,hold=Math.min(167,Math.max(100,beat?.holdMs??140))/1000;
+    const beatScale=phase<hold||phase>=hold+.45?1:1+.03*Math.exp(-(phase-hold)/.07);
+    const w=this.canvas.width,h=this.canvas.height;ctx.fillStyle='#090a0d';ctx.fillRect(0,0,w,h);
+    let rect=[0,0,w,h];
+    if(comp.layout==='mobile-tab'){ctx.fillStyle='#cbd5e1';ctx.fillRect(0,0,w,h);rect=[w*.18,h*.04,w*.64,h*.92]}
+    if(comp.layout==='left-square-right-panel'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.05,h*.1,w*.46,w*.46];text(ctx,'ATLAS',w*.735,h*.12,w*.035,'#ff8a50',w*.41);text(ctx,comp.subtitle.hero,w*.735,h*.17,w*.045,'#222',w*.41)}
+    if(comp.layout==='cream-cards'){ctx.fillStyle='#fff7e8';ctx.fillRect(0,0,w,h);rect=[w*.06,h*.05,w*.88,h*.47]}
+    if(comp.layout==='speaker-stock-split'){ctx.fillStyle='#14532d';ctx.fillRect(0,0,w,h*.46);rect=[0,h*.46,w,h*.54]}
+    for(const c of frame.visual){const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.readyState>=2&&!el.seeking:el.complete&&el.naturalWidth))drawCover(ctx,el,rect[0],comp.layout==='speaker-stock-split'&&c.track==='stock'?0:rect[1],rect[2],comp.layout==='speaker-stock-split'&&c.track==='stock'?h*.46:rect[3],(comp.view?.zoom??1)*beatScale,comp.view?.pan)}
+    const s=comp.subtitle;
+    if(comp.layout==='closing-lower-third'&&frame.visual.length){ctx.fillStyle='#fff';ctx.fillRect(0,h*.66,w,h*.1);text(ctx,s.hero||'ATLAS',w/2,h*.71,w*.045,'#222',w*.9)}
+
+    const primary=frame.visual[frame.visual.length-1];
+    const cueTime=comp.cueSource?(primary&&(primary.mediaKey===comp.cueSource||primary.src===comp.cueSource)?sourceTime(primary,time):-1):time;
+    const cue=comp.cues?.find(c=>cueTime>=c.start&&cueTime<c.end);
+    // Source-timed auto captions follow a moved/trimmed/split source.
+    const hasCaption=cue||(!comp.cues?.length&&primary&&(s.small||s.hero));
+    const overlays=frame.text;
+    if(hasCaption||overlays.length){
+      const opacity=Math.max(0,Math.min(.85,s.scrimOpacity>1?s.scrimOpacity/100:s.scrimOpacity));
+      const gradient=ctx.createLinearGradient(0,h*.48,0,h);gradient.addColorStop(0,'transparent');gradient.addColorStop(1,`rgba(0,0,0,${opacity})`);ctx.fillStyle=gradient;ctx.fillRect(0,h*.48,w,h*.52);
+    }
+    const captionX=w*(comp.view?.captionPosition.x??50)/100,captionY=h*(1-(comp.view?.captionPosition.y??16)/100);
+    const scale=Math.min(w/1080,h/1920),size=(s.size<=3?s.size*64:s.size)*scale;
+    if(cue){
+      const words=cue.words;
+      if(words.length){
+        ctx.save();ctx.font=`700 ${size}px ${comp.view?.captionFont||"Hind Siliguri, Inter, sans-serif"}`;
+        const widths=words.map(v=>ctx.measureText(v.word+' ').width),sum=widths.reduce((a,b)=>a+b,0),shrink=Math.min(1,w*.92/Math.max(1,sum));
+        let x=captionX-sum*shrink/2;ctx.textAlign='left';ctx.textBaseline='middle';ctx.font=`700 ${size*shrink}px ${comp.view?.captionFont||"Hind Siliguri, Inter, sans-serif"}`;ctx.shadowColor='#000';ctx.shadowBlur=size*.12;
+        words.forEach((v,i)=>{ctx.fillStyle=cueTime>=v.start&&cueTime<v.end?(s.heroColor||'#ff8a50'):'#fff';ctx.globalAlpha=cueTime<v.start?.55:1;ctx.fillText(v.word,x,captionY);x+=widths[i]*shrink});ctx.restore()
+      }else text(ctx,cue.text,captionX,captionY,size,'#fff',w*.92,comp.view?.captionFont);
+    }else if(hasCaption&&overlays.length===0){
+      if(s.small)text(ctx,s.small,captionX,captionY-size,size*.7,'#fff',w*.9,comp.view?.captionFont);
+      if(s.hero)text(ctx,s.hero,captionX,captionY,size*1.2,s.heroColor||'#ff8a50',w*.9,comp.view?.captionFont);
+    }
+    overlays.forEach((c,i)=>{
+      const y=h*(c.textPosition==='center'?.5:c.textPosition==='lower-third'?.67:.82)-i*size*1.2;
+      ctx.save();const px=(c.textSize??64)*scale;ctx.font=`700 ${px}px "${c.textFont??'Hind Siliguri'}", Inter, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=(c.textShadow??8)*scale;
+      if(c.textGradient){const g=ctx.createLinearGradient(w*.15,y,w*.85,y);g.addColorStop(0,c.textColor||'#fff');g.addColorStop(1,c.textGradient);ctx.fillStyle=g}else ctx.fillStyle=c.textColor||'#fff';
+      if(c.text)ctx.fillText(c.text,w/2,y,w*.9);ctx.restore();
+      if(c.hero)text(ctx,c.hero,w/2,y+size,size*1.1,s.heroColor||'#ff8a50',w*.9)
+    });
+  }
+  issue(comp:Composition,time:number){
+    for(const c of comp.clips){if(!c.src&&c.mediaKey)return `Missing media: ${c.title}`;if(!activeAt(c,time)||!c.src)continue;
+      const el=this.entry(c)?.el;if(el&&(isMedia(el)?el.error:el.complete&&!el.naturalWidth))return `Cannot decode ${c.title}`;
+    }return '';
+  }
+  pause(){for(const e of this.entries.values())if(isMedia(e.el))e.el.pause()}
+  dispose(){this.disposed=true;for(const e of this.entries.values())this.release(e);this.entries.clear();void this.audio?.close().catch(()=>{});}
+}

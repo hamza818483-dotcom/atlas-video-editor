@@ -1,26 +1,15 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 
+import {makeAsset,type MediaAsset as MediaItem} from '../lib/mediaAssets';
+
 export interface MediaPanelProps {
-  onVideo: (url: string, name: string) => void;
-  onAdd: (t: string) => void;
-}
-
-type MediaKind = 'video' | 'audio' | 'image';
-
-interface MediaItem {
-  id: string;
-  name: string;
-  url: string;
-  kind: MediaKind;
-  size: number;
-}
-
-function kindOf(file: File): MediaKind | null {
-  if (file.type.startsWith('video/')) return 'video';
-  if (file.type.startsWith('audio/')) return 'audio';
-  if (file.type.startsWith('image/')) return 'image';
-  return null;
+  items: MediaItem[];
+  onImport: (items: MediaItem[]) => void;
+  onAdd: (item: MediaItem) => void;
+  onRemove: (item: MediaItem) => void;
+  onPreview: (item: MediaItem) => void;
+  onAddText: () => void;
 }
 
 function formatSize(bytes: number): string {
@@ -29,41 +18,19 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-let seq = 0;
-
-export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
-  const [items, setItems] = useState<MediaItem[]>([]);
+export default function MediaPanel({ items,onImport,onAdd,onRemove,onPreview,onAddText }: MediaPanelProps) {
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const addFiles = (files: FileList | File[]) => {
-    const next: MediaItem[] = [];
-    let skipped = 0;
-    for (const file of Array.from(files)) {
-      const kind = kindOf(file);
-      if (!kind) {
-        skipped += 1;
-        continue;
-      }
-      seq += 1;
-      next.push({
-        id: `media-${Date.now()}-${seq}`,
-        name: file.name,
-        url: URL.createObjectURL(file),
-        kind,
-        size: file.size,
-      });
-    }
-    if (next.length > 0) setItems((prev) => [...next, ...prev]);
-    setNotice(
-      skipped > 0
-        ? `${skipped} file${skipped === 1 ? '' : 's'} skipped. Only video, audio and image files are supported.`
-        : '',
-    );
-    // Load the first uploaded video into the preview straight away.
-    const firstVideo = next.find((item) => item.kind === 'video');
-    if (firstVideo) onVideo(firstVideo.url, firstVideo.name);
+  const addFiles = async (files: FileList | File[]) => {
+    const list=Array.from(files);
+    setNotice('Reading media…');
+    const results=await Promise.allSettled(list.map(makeAsset));
+    const next=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]);
+    if(next.length)onImport(next);
+    const failures=results.flatMap((r,i)=>r.status==='rejected'?[list[i].name]:[]);
+    setNotice(failures.length?'Could not decode: '+failures.join(', '):'');
   };
 
   const onInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -77,21 +44,8 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
     if (e.dataTransfer.files.length > 0) addFiles(e.dataTransfer.files);
   };
 
-  const addToTimeline = (item: MediaItem) => {
-    if (item.kind === 'video') {
-      onVideo(item.url, item.name);
-      onAdd('video');
-    } else if (item.kind === 'audio') {
-      onAdd('audio');
-    } else {
-      onAdd('graphic');
-    }
-  };
-
-  const removeItem = (item: MediaItem) => {
-    URL.revokeObjectURL(item.url);
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
-  };
+  const addToTimeline = onAdd;
+  const removeItem = onRemove;
 
   return (
     <section className="flex min-h-0 flex-col" aria-label="Media panel">
@@ -279,7 +233,7 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
                     {item.kind === 'video' && (
                       <button
                         type="button"
-                        onClick={() => onVideo(item.url, item.name)}
+                        onClick={() => onPreview(item)}
                         className="btn2 min-w-0 flex-1 px-1 text-[11px]"
                       >
                         Preview
@@ -295,7 +249,7 @@ export default function MediaPanel({ onVideo, onAdd }: MediaPanelProps) {
 
       <button
         type="button"
-        onClick={() => onAdd('text')}
+        onClick={() => onAddText()}
         className="btn2 mt-3 flex w-full items-center justify-center gap-1.5"
       >
         <svg

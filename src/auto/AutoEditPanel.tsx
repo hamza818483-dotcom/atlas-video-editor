@@ -76,7 +76,7 @@ export default function AutoEditPanel({onAdd,onVideo,onCues,onDuration,initialFi
  useEffect(()=>{
   if(initialFile&&ranFor.current!==initialFile){
    ranFor.current=initialFile;setFile(initialFile);window.dispatchEvent(new CustomEvent('atlas-video-file',{detail:{file:initialFile}}));
-   const u=URL.createObjectURL(initialFile);setUrl(u);onVideo(u);
+   const u=URL.createObjectURL(initialFile);setUrl(u);
    const key='atlas-auto-ran:'+initialFile.name+':'+initialFile.size;
    if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');run(initialFile)}
    else addLog('Agei auto edit hoyeche — subtitle preview-te ache, abar chaile button chapun');
