@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Clip, TrackKind } from '../types';
 import { MIN_SPLIT_DURATION } from '../lib/clipHistory';
+import {snapFrame,type TimelineCommand} from '../timeline/engine';
+import {frameToSeconds,makeTimelineId,secondsToFrame,type TimelineState} from '../timeline/schema';
 
 interface TimelineProps {
   clips: Clip[];
@@ -17,6 +19,8 @@ interface TimelineProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  timeline?: TimelineState;
+  onCommand?: (command: TimelineCommand) => void;
 }
 
 const TRACKS: { kind: TrackKind; label: string }[] = [
@@ -25,6 +29,8 @@ const TRACKS: { kind: TrackKind; label: string }[] = [
   { kind: 'text', label: 'Text' },
   { kind: 'stock', label: 'Stock' },
   { kind: 'graphic', label: 'Graphic' },
+  { kind: 'effect', label: 'Effect' },
+  { kind: 'adjustment', label: 'Adjustment' },
 ];
 
 const LABEL_W = "var(--track-header-width)";
@@ -42,14 +48,20 @@ function fmt(t: number): string {
 interface DragState {
   id: string;
   pointerId: number;
-  mode: 'move' | 'trim';
+  mode: 'move' | 'trim-start' | 'trim-end';
   startX: number;
   origStart: number;
   origDuration: number;
 }
 
-export default function Timeline({ clips, setClips, time, setTime, duration, selectedId, onSelect, onSplit, canSplit, onDelete, onUndo, onRedo, canUndo, canRedo }: TimelineProps) {
-  const [pxPerSec, setPxPerSec] = useState(56);
+export default function Timeline({ clips, setClips, time, setTime, duration, selectedId, onSelect, onSplit, canSplit, onDelete, onUndo, onRedo, canUndo, canRedo, timeline, onCommand }: TimelineProps) {
+  const [localZoom, setLocalZoom] = useState(56);
+  const [newTrackKind, setNewTrackKind] = useState<TrackKind>('video');
+  const fps=timeline?.fps??30;const pxPerSec=timeline?.zoom??localZoom;
+  const quant=(seconds:number)=>frameToSeconds(secondsToFrame(seconds,fps),fps);
+  const snapTime=(seconds:number,id?:string)=>timeline?frameToSeconds(snapFrame(timeline,secondsToFrame(seconds,fps),id),fps):snap(seconds);
+  const format=(seconds:number)=>{const f=secondsToFrame(seconds,fps);const whole=Math.floor(f/fps);return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')+':'+String(f%fps).padStart(2,'0')};
+  const tracks=timeline?.tracks??TRACKS.map(({kind,label})=>({id:kind,kind,name:label,locked:false,muted:false,hidden:false}));
   const [draft, setDraft] = useState<{id: string; start: number; duration: number} | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -69,11 +81,10 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
     return out;
   }, [total, tickStep]);
 
-  function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim') {
+  function startDrag(e: React.PointerEvent, clip: Clip, mode: 'move' | 'trim-start' | 'trim-end') {
     if (!e.isPrimary || e.button !== 0 || dragRef.current) return;
-    e.preventDefault();
-    e.stopPropagation();
-    onSelect(clip.id);
+    e.preventDefault();e.stopPropagation();onSelect(clip.id);
+    if(timeline?.tracks.find(t=>t.id===clip.trackId)?.locked)return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       id: clip.id, pointerId: e.pointerId, mode, startX: e.clientX,
@@ -82,30 +93,34 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
   }
 
   function dragPosition(e: React.PointerEvent) {
-    const d = dragRef.current;
-    if (!d || e.pointerId !== d.pointerId) return null;
-    const dx = e.clientX - d.startX;
-    const dt = dx / pxPerSec;
-    if (Math.abs(dx) < 2) return {id: d.id, start: d.origStart, duration: d.origDuration};
-    return d.mode === 'move'
-      ? {id: d.id, start: clamp(snap(d.origStart + dt), 0, Math.max(0, total - d.origDuration)), duration: d.origDuration}
-      : {id: d.id, start: d.origStart, duration: clamp(snap(d.origDuration + dt), Math.min(MIN_CLIP, d.origDuration), total - d.origStart)};
+    const d=dragRef.current;if(!d||e.pointerId!==d.pointerId)return null;
+    const dx=e.clientX-d.startX;const dt=dx/pxPerSec;
+    if(Math.abs(dx)<2)return{id:d.id,start:d.origStart,duration:d.origDuration};
+    const clip=clips.find(c=>c.id===d.id);
+    if(d.mode==='move')return{id:d.id,start:Math.max(0,snapTime(d.origStart+dt,d.id)),duration:d.origDuration};
+    const end=d.origStart+d.origDuration;
+    if(d.mode==='trim-start'){
+      const minStart=Math.max(0,d.origStart-(clip?.sourceInFrame??0)/fps);
+      const start=clamp(snapTime(d.origStart+dt,d.id),minStart,end-1/fps);
+      return{id:d.id,start,duration:end-start};
+    }
+    const maxEnd=clip?.sourceDurationFrames!==undefined?d.origStart+(clip.sourceDurationFrames-(clip.sourceInFrame??0))/fps:Math.max(total,end);
+    const newEnd=clamp(snapTime(end+dt,d.id),d.origStart+1/fps,maxEnd);
+    return{id:d.id,start:d.origStart,duration:newEnd-d.origStart};
   }
-
   function updateDrag(e: React.PointerEvent) {
     const next = dragPosition(e);
     if (next) setDraft(next);
   }
 
   function finishDrag(e: React.PointerEvent) {
-    const next = dragPosition(e);
-    if (!next) return;
-    dragRef.current = null;
-    setDraft(null);
-    // One undoable change per completed gesture, regardless of pointermove count.
-    setClips(prev => prev.map(clip => clip.id !== next.id ? clip : {...clip, start: next.start, duration: next.duration}));
+    const d=dragRef.current;const next=dragPosition(e);if(!d||!next)return;
+    dragRef.current=null;setDraft(null);
+    if(timeline&&onCommand){
+      if(d.mode==='move')onCommand({type:'moveClip',clipId:d.id,toFrame:secondsToFrame(next.start,fps),snap:true});
+      else onCommand({type:'trimClip',clipId:d.id,edge:d.mode==='trim-start'?'start':'end',toFrame:secondsToFrame(d.mode==='trim-start'?next.start:next.start+next.duration,fps),snap:true});
+    }else setClips(prev=>prev.map(clip=>clip.id!==next.id?clip:{...clip,start:next.start,duration:next.duration}));
   }
-
   function cancelDrag(e: React.PointerEvent) {
     if (dragRef.current?.pointerId !== e.pointerId) return;
     dragRef.current = null;
@@ -114,7 +129,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
 
   function seekFromEvent(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
-    setTime(snap(clamp((e.clientX - rect.left) / pxPerSec, 0, total)));
+    setTime(quant(clamp((e.clientX - rect.left) / pxPerSec, 0, total)));
   }
 
   return (
@@ -123,7 +138,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
       <div className="timeline-toolbar flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle bg-toolbar px-2 py-1">
         <span className="text-[13px] font-semibold text-ink-primary">Timeline</span>
         <span className="timecode whitespace-nowrap rounded-sm bg-surface-raised px-2 py-0.5 text-ink-secondary">
-          {fmt(time)} / {fmt(total)}
+          {format(time)} / {format(total)}
         </span>
         <button type="button" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/Cmd+Z)" className="atlas-ghost h-8 whitespace-nowrap text-xs">Undo</button>
         <button type="button" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" className="atlas-ghost h-8 whitespace-nowrap text-xs">Redo</button>
@@ -146,18 +161,19 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
         </button>
         {selected && (
           <span className="max-w-56 truncate text-xs text-ink-secondary">
-            {selected.title} · {fmt(selected.start)} · {selected.duration.toFixed(1)}s
+            {selected.title} · {format(selected.start)} · {selected.duration.toFixed(2)}s
           </span>
         )}
+        {timeline&&onCommand&&<><select aria-label="New track type" value={newTrackKind} onChange={e=>setNewTrackKind(e.target.value as TrackKind)} className="h-8 rounded bg-surface-raised px-1 text-xs">{TRACKS.map(t=><option key={t.kind} value={t.kind}>{t.label}</option>)}</select><button type="button" className="atlas-ghost h-8 text-xs" onClick={()=>onCommand({type:'addTrack',track:{id:makeTimelineId('track'),kind:newTrackKind,name:newTrackKind.charAt(0).toUpperCase()+newTrackKind.slice(1),locked:false,muted:false,hidden:false}})}>Add track</button><button type="button" className="atlas-ghost h-8 text-xs" onClick={()=>{const f=secondsToFrame(time,fps);const marker=timeline.markers.find(m=>m.frame===f);marker?onCommand({type:'deleteMarker',markerId:marker.id}):onCommand({type:'addMarker',marker:{id:makeTimelineId('marker'),frame:f,label:'Marker'}})}}>Marker</button></>}
         <label className="ml-auto flex items-center gap-2 text-xs text-ink-secondary">
           Zoom
           <input
             type="range"
             min={16}
-            max={160}
+            max={320}
             step={4}
             value={pxPerSec}
-            onChange={(e) => setPxPerSec(Number(e.target.value))}
+            onChange={(e) => {const zoom=Number(e.target.value);if(timeline&&onCommand)onCommand({type:'setZoom',zoom});else setLocalZoom(zoom)}}
             className="atlas-range w-24 sm:w-32"
             aria-label="Timeline zoom"
           />
@@ -186,6 +202,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
               <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-10 w-px bg-accent" style={{ left: time * pxPerSec }}>
                 <div className="absolute left-[-5px] top-0 h-[10px] w-3 bg-accent [clip-path:polygon(0_0,100%_0,100%_55%,50%_100%,0_55%)]" />
               </div>
+              {timeline?.markers.map(m=><button key={m.id} type="button" title={m.label||'Marker'} aria-label={m.label||'Marker'} onPointerDown={e=>{e.stopPropagation();setTime(frameToSeconds(m.frame,fps))}} className="absolute top-0 z-20 h-3 w-3 -translate-x-1/2 rotate-45 bg-amber-400" style={{left:frameToSeconds(m.frame,fps)*pxPerSec}}/>)}
               {ticks.map((t) => (
                 <div
                   key={t}
@@ -201,13 +218,13 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
           </div>
 
           {/* Track rows */}
-          {TRACKS.map(({ kind, label }) => (
-            <div key={kind} className="atlas-track-row flex" data-track={kind}>
+          {tracks.map(({ id,kind,name,locked }) => (
+            <div key={id} className="atlas-track-row flex" data-track={kind} data-track-id={id}>
               <div
                 className="atlas-track-header sticky left-0 z-[41] flex shrink-0 items-center border-b border-r border-border-subtle bg-toolbar px-3 text-[12px] font-medium text-ink-secondary"
                 style={{ width: LABEL_W }}
               >
-                {label}
+                <span className="min-w-0 flex-1 truncate">{name}</span>{timeline&&onCommand&&<button type="button" className="ml-1 text-[10px]" aria-label={locked?'Unlock '+name:'Lock '+name} title={locked?'Unlock track':'Lock track'} onClick={()=>onCommand({type:'updateTrack',trackId:id,patch:{locked:!locked}})}>{locked?'🔒':'🔓'}</button>}
               </div>
               <div
                 className="atlas-track-body relative shrink-0 border-b border-border-subtle"
@@ -228,7 +245,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                   />
                 ))}
                 {clips
-                  .filter((c) => c.track === kind)
+                  .filter((c) => timeline?c.trackId===id:c.track===kind)
                   .map((clip) => {
                     const isSelected = clip.id === selectedId;
                     const shown = draft?.id === clip.id ? draft : clip;
@@ -247,7 +264,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                         onPointerUp={finishDrag}
                         onPointerCancel={cancelDrag}
                         onLostPointerCapture={cancelDrag}
-                        className={`atlas-timeline-clip absolute inset-y-[3px] flex cursor-grab touch-none select-none items-center gap-1 overflow-hidden rounded-clip border px-1.5 active:cursor-grabbing ${
+                        className={`atlas-timeline-clip absolute inset-y-[3px] flex touch-none select-none items-center gap-1 overflow-hidden rounded-clip border px-1.5 ${locked?'cursor-not-allowed opacity-60':'cursor-grab active:cursor-grabbing'} ${
                           isSelected
                             ? 'z-[2] border-accent ring-1 ring-inset ring-accent'
                             : 'border-transparent hover:border-white/50'
@@ -256,7 +273,7 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                           left: shown.start * pxPerSec,
                           width: Math.max(14, shown.duration * pxPerSec),
                         }}
-                        title={`${clip.title} — drag to move, drag right edge to trim`}
+                        title={`${clip.title} — drag to move, drag edges to trim`}
                       >
                         <span aria-hidden="true" className="pointer-events-none h-2 w-2 shrink-0 rounded-[2px] ring-1 ring-white/35" style={{ backgroundColor: clip.color }} />
                         <span className="pointer-events-none min-w-0 truncate text-[11px] font-medium text-[#F1F3F7]">
@@ -265,12 +282,8 @@ export default function Timeline({ clips, setClips, time, setTime, duration, sel
                         <span className="pointer-events-none shrink-0 pr-2 font-time text-[10px] text-white/85">
                           {shown.duration.toFixed(1)}s
                         </span>
-                        {/* Trim handle (right edge) */}
-                        <div
-                          onPointerDown={(e) => startDrag(e, clip, 'trim')}
-                          className="absolute inset-y-0 right-0 w-3 cursor-ew-resize touch-none border-l border-white/20 bg-black/15 hover:bg-black/30"
-                          title="Drag to trim"
-                        />
+                        {/* Non-destructive source trim handles */}
+                        {!locked&&<><div onPointerDown={(e)=>startDrag(e,clip,'trim-start')} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none border-r border-white/20 bg-black/15 hover:bg-black/30" title="Trim source in"/><div onPointerDown={(e)=>startDrag(e,clip,'trim-end')} className="absolute inset-y-0 right-0 w-3 cursor-ew-resize touch-none border-l border-white/20 bg-black/15 hover:bg-black/30" title="Trim source out"/></>}
                       </div>
                     );
                   })}
