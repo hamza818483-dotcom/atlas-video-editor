@@ -144,7 +144,7 @@ export default function Preview({
   const updateGesture=(event:React.PointerEvent)=>{
     const g=clipGesture.current;if(!g)return;event.stopPropagation();
     const dx=event.clientX-g.x,dy=event.clientY-g.y;
-    const patch=g.mode==='move'?{x:g.initial.x+dx/g.w*100,y:g.initial.y+dy/g.h*100}:g.mode==='scale'?{scale:g.initial.scale*Math.hypot(event.clientX-g.cx,event.clientY-g.cy)/Math.max(8,Math.hypot(g.x-g.cx,g.y-g.cy))}:{rotation:((g.initial.rotation+(Math.atan2(event.clientY-g.cy,event.clientX-g.cx)-Math.atan2(g.y-g.cy,g.x-g.cx))*180/Math.PI+540)%360)-180};
+    const patch=g.mode==='move'?{x:g.initial.x+dx/g.w*100,y:g.initial.y+dy/g.h*100}:g.mode==='scale'?{scale:g.initial.scale*Math.exp(dx/g.w*2)}:{rotation:((g.initial.rotation+dx/g.w*360+540)%360)-180};
     g.value=normalizeTransform({...g.initial,...patch});setDraftTransform({id:g.id,value:g.value});
   };
   const finishGesture=(event:React.PointerEvent,commit:boolean)=>{
@@ -392,10 +392,13 @@ export default function Preview({
           {composition?<><canvas ref={canvasRef} width={540} height={960} className="absolute inset-0 h-full w-full object-contain" aria-label="Timeline composition"
           onClick={e=>{const region=hitAt(e);if(region){e.stopPropagation();setPlaying(false);onSelectClip?.(region.clipId)}}}
           onDoubleClick={e=>{const region=hitAt(e);const clip=composition.clips.find(c=>c.id===region?.clipId);if(clip?.track==='text'&&!clip.id.includes('::')&&!selectedLocked){e.stopPropagation();setPlaying(false);onSelectClip?.(clip.id);setInlineEdit({id:clip.id,text:clip.text??''})}}}/>
-          {hitRegion&&selectedClip&&hitRegion.clipId===selectedClip.id&&!selectedLocked&&!playing&&<div data-testid="preview-selection" className="pointer-events-none absolute z-40 border border-[#FF8A50]" style={{left:`${hitRegion.x/540*100}%`,top:`${hitRegion.y/960*100}%`,width:`${hitRegion.width/540*100}%`,height:`${hitRegion.height/960*100}%`,transform:`translate(-50%,-50%) rotate(${hitRegion.rotation}deg)`}}>
-            {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} className={`pointer-events-auto absolute h-6 w-6 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-move':mode==='scale'?'-bottom-3 -right-3 cursor-nwse-resize':'-top-3 left-1/2 -translate-x-1/2 cursor-crosshair'}`} onClick={e=>e.stopPropagation()} onPointerDown={e=>startGesture(e,mode)} >{mode==='move'?'✥':mode==='scale'?'↘':'↻'}</button>)}
-            {selectedClip.track==='text'&&<button type="button" className="pointer-events-auto absolute -bottom-8 left-0 rounded bg-black/90 px-2 py-1 text-xs text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setInlineEdit({id:selectedClip.id,text:selectedClip.text??''})}}>Edit text</button>}
-          </div>}
+          {hitRegion&&selectedClip&&hitRegion.clipId===selectedClip.id&&!selectedLocked&&!playing&&<>
+            <div data-testid="preview-selection" className="pointer-events-none absolute z-40 border border-[#FF8A50]" style={{left:`${hitRegion.x/540*100}%`,top:`${hitRegion.y/960*100}%`,width:`${hitRegion.width/540*100}%`,height:`${hitRegion.height/960*100}%`,transform:`translate(-50%,-50%) rotate(${hitRegion.rotation}deg)`}}/>
+            <div role="toolbar" aria-label="Selected clip transform" className="absolute inset-x-1 top-1 z-40 flex flex-wrap justify-center gap-1 rounded-lg bg-black/80 p-1" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
+              {(['move','scale','rotate'] as const).map(mode=><button key={mode} type="button" aria-label={mode==='move'?'Move selected clip':mode==='scale'?'Resize selected clip':'Rotate selected clip'} title={mode==='move'?'Drag to move':mode==='scale'?'Drag horizontally to resize':'Drag horizontally to rotate'} className={`h-7 w-7 shrink-0 touch-none rounded border border-[#FF8A50] bg-black/80 text-xs text-white ${mode==='move'?'cursor-move':mode==='scale'?'cursor-ew-resize':'cursor-crosshair'}`} onPointerDown={e=>startGesture(e,mode)}>{mode==='move'?'✥':mode==='scale'?'↔':'↻'}</button>)}
+              {selectedClip.track==='text'&&<button type="button" className="rounded bg-black/90 px-2 py-1 text-xs text-white" onClick={()=>setInlineEdit({id:selectedClip.id,text:selectedClip.text??''})}>Edit text</button>}
+            </div>
+          </>}
           {inlineEdit&&selectedClip?.id===inlineEdit.id&&!selectedLocked&&<div className="absolute inset-x-2 top-1/3 z-50 space-y-2 rounded-lg border border-[#FF8A50] bg-[#181a1f] p-2 text-white" onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
             <textarea autoFocus aria-label="Inline clip text" value={inlineEdit.text} onChange={e=>setInlineEdit({...inlineEdit,text:e.target.value})} className="field w-full" rows={3}/>
             <div className="flex justify-end gap-2"><button type="button" className="btn2" onClick={()=>setInlineEdit(null)}>Cancel</button><button type="button" className="btn" onClick={commitInline}>Apply text</button></div>

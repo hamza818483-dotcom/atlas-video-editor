@@ -40,6 +40,13 @@ with sync_playwright() as p:
  page.wait_for_function('!ATLAS_EDITOR.getTimeline().clips[0].transform || ATLAS_EDITOR.getTimeline().clips[0].transform.x===0')
  page.get_by_role('button',name='Redo',exact=True).click()
  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips[0].transform.x>0')
+ for name,field in [('Resize selected clip','scale'),('Rotate selected clip','rotation')]:
+  handle=page.get_by_role('button',name=name,exact=True);handle.click(trial=True)
+  b=handle.bounding_box();x=b['x']+b['width']/2;y=b['y']+b['height']/2
+  page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+14,y,steps=5);page.mouse.up()
+  page.wait_for_function(f'ATLAS_EDITOR.getTimeline().clips[0].transform.{field}>'+('100' if field=='scale' else '0'))
+  page.get_by_role('button',name='Undo',exact=True).click()
+  page.wait_for_function(f'ATLAS_EDITOR.getTimeline().clips[0].transform.{field}==='+('100' if field=='scale' else '0'))
  page.wait_for_timeout(800);page.reload(wait_until='domcontentloaded');page.wait_for_function('!!window.ATLAS_EDITOR')
  page.wait_for_function('ATLAS_EDITOR.getTimeline().clips[0].text==="ATLAS edited" && ATLAS_EDITOR.getTimeline().clips[0].transform.x>0')
  page.wait_for_function(f'() => ({mean})()>{before+10}')
