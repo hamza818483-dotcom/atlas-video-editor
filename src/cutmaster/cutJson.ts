@@ -74,7 +74,13 @@ export interface ResolvedScene {
   payload: CutScene;
   /** Per-scene layout override; falls back to style layout. */
   layout?: 'full' | 'ring' | 'square-left' | 'mobile';
+  /** Animation-tab layout id (SCENE_LAYOUTS). */
+  layoutName?: string;
   accent?: string;
+  /** Hidden scene graphics (Bring back hidden diye fere). */
+  hidden?: boolean;
+  /** Per-scene text size multiplier. */
+  textScale?: number;
 }
 
 export interface TimedCutWord { n: number; word: string; start: number; end: number }
@@ -521,4 +527,97 @@ export function scenesFromSpeech(
     transcript: '', lines: [], wordStart: 0, wordEnd: 0,
     payload: { type: 'full', at: 0 },
   }));
+}
+
+/* ------------------------------------------------------------------ */
+/* 17 scene layouts (Animation tab) + conditional Number/Chart/Switch  */
+/* ------------------------------------------------------------------ */
+
+export interface SceneLayoutDef {
+  id: string;
+  label: string;
+  type: CutSceneType;
+  layout?: ResolvedScene['layout'];
+  /** Payload patch applied when the layout is chosen. */
+  patch?: Partial<CutScene>;
+  /** Only offered when the scene content fits (count varies 15–19). */
+  needs?: 'number' | 'chart' | 'switch';
+}
+
+export const SCENE_LAYOUTS: SceneLayoutDef[] = [
+  { id: 'full-screen', label: 'Full screen', type: 'full', layout: 'full' },
+  { id: 'message', label: 'Message', type: 'chat', layout: 'ring' },
+  { id: 'write-send', label: 'Write and send', type: 'compose', layout: 'ring' },
+  { id: 'crowd', label: 'Crowd', type: 'crowd', layout: 'ring', patch: { crowd: 'wave' } },
+  { id: 'icon', label: 'Icon', type: 'network', layout: 'ring' },
+  { id: 'text-top', label: 'Text on top', type: 'full', layout: 'full', patch: { position: 'top' } },
+  { id: 'text-middle', label: 'Text in middle', type: 'full', layout: 'ring', patch: { position: 'middle' } },
+  { id: 'zoom-in', label: 'Zoom in', type: 'full', layout: 'full', patch: { zoom: true } },
+  { id: 'floating-message', label: 'Floating message', type: 'chat', layout: 'full', patch: { floating: true } },
+  { id: 'voice-message', label: 'Voice message', type: 'chat', layout: 'ring', patch: { voice: true } },
+  { id: 'two-way-chat', label: 'Two-way chat', type: 'chat', layout: 'ring', patch: { twoWay: true } },
+  { id: 'tick-list', label: 'Tick list', type: 'checks', layout: 'ring' },
+  { id: 'steps', label: 'Steps', type: 'steps', layout: 'ring' },
+  { id: 'going-up', label: 'Going up', type: 'chart', layout: 'ring', patch: { direction: 'up' } },
+  { id: 'going-down', label: 'Going down', type: 'chart', layout: 'ring', patch: { direction: 'down' } },
+  { id: 'crowd-thins', label: 'Crowd thins out', type: 'crowd', layout: 'ring', patch: { crowd: 'vanish' } },
+  { id: 'reels-screen', label: 'Reels screen', type: 'full', layout: 'mobile' },
+  { id: 'number', label: 'Number', type: 'counter', layout: 'ring', needs: 'number' },
+  { id: 'chart', label: 'Chart', type: 'chart', layout: 'ring', needs: 'chart' },
+  { id: 'switch', label: 'Switch', type: 'toggle', layout: 'ring', needs: 'switch' },
+];
+
+/** Layouts that fit this scene's content (17 base, +Number/Chart/Switch). */
+export function layoutsForScene(scene: ResolvedScene): SceneLayoutDef[] {
+  const text = scene.transcript || '';
+  return SCENE_LAYOUTS.filter((l) => {
+    if (!l.needs) return true;
+    if (l.needs === 'number') return bnNumber(text) !== null;
+    if (l.needs === 'chart') return bnNumber(text) !== null || /(বাড়|কমে|গ্রাফ|চার্ট)/.test(text);
+    return /(চালু|বন্ধ|অন|অফ|সুইচ)/i.test(text);
+  });
+}
+
+/** Apply an Animation-tab layout to a scene (pure — returns new scene). */
+export function applySceneLayout(scene: ResolvedScene, def: SceneLayoutDef): ResolvedScene {
+  const payload: CutScene = { ...scene.payload, type: def.type, ...(def.patch || {}) };
+  if (!def.patch?.position) delete payload.position;
+  if (!def.patch?.zoom) delete payload.zoom;
+  if (!def.patch?.floating) delete payload.floating;
+  if (!def.patch?.voice) delete payload.voice;
+  if (!def.patch?.twoWay) delete payload.twoWay;
+  if (def.type === 'counter' && typeof payload.to !== 'number') {
+    const n = bnNumber(scene.transcript);
+    if (n !== null) { payload.from = 0; payload.to = n; }
+  }
+  if (def.type === 'chat' && def.patch?.twoWay) {
+    const words = scene.transcript.split(/\s+/).filter(Boolean);
+    const half = Math.ceil(words.length / 2);
+    payload.messages = [
+      { text: words.slice(0, half).join(' ') || scene.transcript, side: 'left' },
+      { text: words.slice(half).join(' ') || 'ঠিক আছে', side: 'right' },
+    ];
+  }
+  if (def.type === 'chat' && !payload.messages?.length) {
+    payload.messages = [{ text: scene.transcript || '...', side: 'left' }];
+  }
+  if (def.type === 'compose' && !payload.text) payload.text = scene.transcript;
+  if (def.type === 'checks' && !payload.rows?.length) {
+    payload.rows = [{ text: scene.transcript || 'সঠিক', ok: !/ভুল/.test(scene.transcript) }];
+  }
+  if (def.type === 'network' && !payload.nodes?.length) {
+    payload.nodes = scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4)
+      .map((label) => ({ icon: 'star', label }));
+  }
+  return { ...scene, type: def.type, layout: def.layout, layoutName: def.id, payload };
+}
+
+/** remove[] word-mark pairs → source-time ranges to cut (false starts). */
+export function removeRanges(
+  script: CutScript, timed: TimedCutWord[], duration: number,
+): { start: number; end: number }[] {
+  return (script.remove || []).map(([a, b]) => ({
+    start: markToSeconds(a, timed, duration),
+    end: Math.max(markToSeconds(a, timed, duration), markToSeconds(b, timed, duration)),
+  })).filter((r) => r.end > r.start);
 }

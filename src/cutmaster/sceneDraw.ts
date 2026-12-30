@@ -8,6 +8,21 @@ import type { ResolvedScene, TimedCutWord } from './cutJson';
 import type { StyleConfig, VideoMode } from './styleRegistry';
 
 export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number }
+
+/** User-added text / picture / logo overlay (draggable in editor). */
+export interface SceneOverlay {
+  id: string;
+  kind: 'text' | 'picture' | 'logo';
+  text?: string;
+  img?: HTMLImageElement | null;
+  scope: 'scene' | 'whole';
+  sceneId?: string;
+  /** Centre position, 0..1 of stage. */
+  x: number; y: number;
+  size: number;
+  color?: string;
+  back?: string | null;
+}
 export interface DrawState {
   video: HTMLVideoElement | null;
   /** Source-timeline seconds. */
@@ -24,6 +39,9 @@ export interface DrawState {
   bgOverride?: string;
   /** Output-timeline progress 0..1 for the thin progress bar. */
   progress: number;
+  overlays?: SceneOverlay[];
+  /** Voice-sync offset seconds applied to subtitle timing. */
+  subtitleOffset?: number;
 }
 
 export const STAGE_W = 720;
@@ -96,11 +114,16 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
   const mode = s.scene?.layout || s.framing.mode;
+  const sceneSpan = s.scene ? Math.max(0.3, s.scene.end - s.scene.start) : 1;
+  const sceneP = s.scene ? clamp01((s.time - s.scene.start) / sceneSpan) : 0;
+  const effFraming = s.scene?.payload?.zoom
+    ? { ...s.framing, zoom: s.framing.zoom * (1 + 0.16 * sceneP) }
+    : s.framing;
   const ringSize = s.framing.ringSize;
   // Video layer per framing.
   if (s.video && s.video.readyState >= 2) {
     if (mode === 'full') {
-      drawVideoCover(ctx, s.video, 0, 0, STAGE_W, STAGE_H, s.framing);
+      drawVideoCover(ctx, s.video, 0, 0, STAGE_W, STAGE_H, effFraming);
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
       shade.addColorStop(1, 'rgba(0,0,0,0.66)');
@@ -110,7 +133,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const cx = STAGE_W / 2, cy = 90 + d / 2;
       ctx.save();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
-      drawVideoCover(ctx, s.video, cx - d / 2, cy - d / 2, d, d, s.framing);
+      drawVideoCover(ctx, s.video, cx - d / 2, cy - d / 2, d, d, effFraming);
       ctx.restore();
       ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 3, 0, Math.PI * 2);
       ctx.strokeStyle = accent; ctx.lineWidth = style.variant === 'premium' ? 7 : 5; ctx.stroke();
@@ -120,22 +143,26 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       }
     } else if (mode === 'square-left') {
       ctx.save(); rr(ctx, 36, 150, 320, 320, style.layout.radius); ctx.clip();
-      drawVideoCover(ctx, s.video, 36, 150, 320, 320, s.framing); ctx.restore();
+      drawVideoCover(ctx, s.video, 36, 150, 320, 320, effFraming); ctx.restore();
       rr(ctx, 36, 150, 320, 320, style.layout.radius);
       ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
     } else { // mobile frame
       const mw = 380, mh = 800, mx = (STAGE_W - mw) / 2, my = 56;
       ctx.fillStyle = '#0A0A0C'; rr(ctx, mx - 10, my - 10, mw + 20, mh + 20, 44); ctx.fill();
       ctx.save(); rr(ctx, mx, my, mw, mh, 36); ctx.clip();
-      drawVideoCover(ctx, s.video, mx, my, mw, mh, s.framing); ctx.restore();
+      drawVideoCover(ctx, s.video, mx, my, mw, mh, effFraming); ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       rr(ctx, STAGE_W / 2 - 52, my + 14, 104, 8, 4); ctx.fill();
     }
   }
 
   const scene = s.scene;
-  if (scene) {
-    const area = sceneArea(mode, ringSize);
+  if (scene && !scene.hidden) {
+    const area = scene.payload?.position === 'top'
+      ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
+      : scene.payload?.position === 'middle'
+        ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+        : sceneArea(mode, ringSize);
     const local = Math.max(0, s.time - scene.start);
     const span = Math.max(0.3, scene.end - scene.start);
     const p = clamp01(local / span);
@@ -149,7 +176,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
 
   // Subtitle: full-width lower gradient scrim (never a tight box).
   if (s.showSubtitle && s.words.length) {
-    const idx = s.words.findIndex((w) => s.time >= w.start && s.time < w.end + 0.06);
+    const subT = s.time + (s.subtitleOffset || 0);
+    const idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
     if (idx >= 0) {
       const from = Math.max(0, idx - 3);
       const slice = s.words.slice(from, Math.min(s.words.length, idx + 4));
@@ -166,12 +194,36 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       let x = STAGE_W / 2 - total / 2;
       slice.forEach((w, i) => {
         const current = from + i === idx;
-        ctx.fillStyle = current ? style.subtitle.currentColor : (s.time >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
+        ctx.fillStyle = current ? style.subtitle.currentColor : (subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
         ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 10;
         ctx.fillText(w.word, x + widths[i] / 2, STAGE_H - 92);
         x += widths[i];
       });
       ctx.shadowBlur = 0;
+    }
+  }
+
+  // User overlays: text / picture / logo (scene or whole video).
+  for (const o of s.overlays || []) {
+    if (o.scope === 'scene' && o.sceneId !== s.scene?.id) continue;
+    const ox = o.x * STAGE_W, oy = o.y * STAGE_H;
+    if (o.kind === 'text' && o.text) {
+      const size = 44 * o.size * s.textScale;
+      ctx.font = `${style.font.weight} ${size}px ${font}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(o.text).width;
+      if (o.back) {
+        ctx.fillStyle = o.back;
+        rr(ctx, ox - w / 2 - 22, oy - size * 0.75, w + 44, size * 1.5, 16); ctx.fill();
+      }
+      ctx.fillStyle = o.color || '#FFFFFF';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = o.back ? 0 : 10;
+      ctx.fillText(o.text, ox, oy);
+      ctx.shadowBlur = 0;
+    } else if (o.img && o.img.complete && o.img.naturalWidth > 0) {
+      const w = (o.kind === 'logo' ? 120 : 300) * o.size;
+      const h = w * (o.img.naturalHeight / o.img.naturalWidth);
+      ctx.drawImage(o.img, ox - w / 2, oy - h / 2, w, h);
     }
   }
 
@@ -189,7 +241,7 @@ function drawLines(
   const lines: import('./cutJson').CutLine[] = scene.lines.length ? scene.lines
     : scene.transcript ? [{ words: scene.transcript.split(/\s+/).slice(0, 4).map((t) => ({ t })) }] : [];
   if (!lines.length) return;
-  const base = 54 * style.font.heroScale * s.textScale;
+  const base = 54 * style.font.heroScale * s.textScale * (scene.textScale || 1);
   let y = area.y + yOffset + base * 0.7;
   const align = style.layout.textAlign;
   lines.forEach((line, li) => {
@@ -241,6 +293,25 @@ function drawSceneContent(
       break;
     }
     case 'chat': {
+      if (pay.voice) {
+        const bw = area.w * 0.82, bh = 118, bx = area.x, by = area.y + 30;
+        ctx.fillStyle = c.surface; rr(ctx, bx, by, bw, bh, 28); ctx.fill();
+        ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(bx + 58, by + bh / 2, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(bx + 48, by + bh / 2 - 16); ctx.lineTo(bx + 76, by + bh / 2); ctx.lineTo(bx + 48, by + bh / 2 + 16);
+        ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 22; i++) {
+          const played = i / 22 < p;
+          const h = 14 + Math.abs(Math.sin(i * 1.7)) * 44;
+          ctx.fillStyle = played ? accent : c.muted;
+          rr(ctx, bx + 116 + i * ((bw - 150) / 22), by + bh / 2 - h / 2, 7, h, 3); ctx.fill();
+        }
+        drawLines(ctx, s, scene, area, local, font, 190);
+        break;
+      }
       const msgs = (pay.messages && pay.messages.length ? pay.messages
         : [{ text: scene.transcript || '...', side: 'left' as const }]).slice(0, 4);
       let y = area.y + 10;

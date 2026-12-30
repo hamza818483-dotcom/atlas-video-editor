@@ -1,6 +1,7 @@
 # CutMaster flow (ATLAS version)
 
-One flow in the **CutMaster / অটো এডিট** tab — no duplicate panels:
+Editor-e shudhu ei flow (user order 2026-12-30) — extra tab/tool delete kora.
+Steps bar: **1 Video → 2 AI → 3 Edit → 4 MP4**.
 
 1. **Video upload** — browser-ei thake (object URL). Storage copy nai,
    same file abar dile duplicate bane na.
@@ -22,9 +23,22 @@ One flow in the **CutMaster / অটো এডিট** tab — no duplicate pane
    change, accent colour. Tabs: Style / Animation / Text / Picture /
    Colour / Sound / Pauses. Silence cut readout + **Keep whole video**
    undo.
-6. **Make MP4** — browser-ei canvas render + download, voice + SFX
-   sound shoho, silence cut apply kore. Browser MP4 record na korle
-   WebM hoy ebong UI-te honest label thake.
+6. **Make MP4** — browser-ei render + download, voice + SFX + music
+   sound shoho, silence cut + remove[] false-start cut apply kore.
+   **Full HD 1080x1920 default**, HD 720x1280 option, % + ETA + Pause,
+   Done time/size, Download MP4, Change it again. Browser avc1 MP4
+   record na korle WebM hoy ebong UI-te honest label thake.
+
+Animation tab-e 17 scene layout (Full screen, Message, Write and send,
+Crowd, Icon, Text on top/middle, Zoom in, Floating/Voice message,
+Two-way chat, Tick list, Steps, Going up/down, Crowd thins out,
+Reels screen) + content fit hole Number/Chart/Switch. Text tab-e
+add text (scene/whole, drag, size/colour/back/delete) + voice sync
+-50..50. Picture tab-e add picture/logo + drop. Colour tab-e 10
+swatch + own picker + Keep style own colour. Sound-e music
+None/Soft tune/Your own song + cleaned voice. Pauses 3 mode
+duration shoho (Cut short/all/nothing). Scene thumb, hide/bring
+back, remove + Undo.
 
 ## Pluggable style engine
 

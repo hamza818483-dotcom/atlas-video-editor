@@ -71,6 +71,92 @@ export const BUILTIN_STYLES: StyleConfig[] = [
   },
 ];
 
+
+/** CutMaster premium equivalents — ATLAS-e paywall nai, sob config style. */
+const PREMIUM_STYLES: StyleConfig[] = [
+  {
+    id: 'gold', name: 'Gold', desc: 'Black glass, gold pill headline', tier: 'premium', variant: 'premium',
+    colors: { bg: '#0E0D0B', surface: '#1A1712', fg: '#F5E7C6', muted: '#B8A888', accent: '#F0C75E', onAccent: '#201806', hero: '#F0C75E', border: 'rgba(217,164,65,0.35)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#211A10', to: '#060504', angle: 170 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
+    layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 24 },
+    animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#F0C75E', size: 1 },
+    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'lime', name: 'Lime', desc: 'Deep green, lime accent bars', tier: 'premium', variant: 'classic',
+    colors: { bg: '#0C1A12', surface: '#12241A', fg: '#F2F7EE', muted: '#A9BFA6', accent: '#C6F01C', onAccent: '#16240A', hero: '#D9F99D', border: 'rgba(163,230,53,0.28)', correct: '#A3E635', wrong: '#F87171' },
+    gradient: { from: '#14301F', to: '#060F09', angle: 165 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
+    layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 14 },
+    animation: { entrance: 'pop', sceneMs: 300, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
+    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'neon', name: 'Neon', desc: 'Midnight blue, neon cyan glow', tier: 'premium', variant: 'premium',
+    colors: { bg: '#070B1E', surface: '#0D1430', fg: '#EAF6FF', muted: '#93A8CC', accent: '#22D3EE', onAccent: '#04222B', hero: '#A5F3FC', border: 'rgba(34,211,238,0.35)', correct: '#34D399', wrong: '#FB7185' },
+    gradient: { from: '#101B45', to: '#03050F', angle: 160 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
+    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 16 },
+    animation: { entrance: 'fade-rise', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.6, currentColor: '#22D3EE', size: 1 },
+    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'studio', name: 'Studio', desc: 'Clean light card, orange accent', tier: 'premium', variant: 'minimal',
+    colors: { bg: '#F4F4F5', surface: '#FFFFFF', fg: '#17181C', muted: '#6B6F78', accent: '#F97316', onAccent: '#FFFFFF', hero: '#17181C', border: '#DEDEE2', correct: '#16A34A', wrong: '#DC2626' },
+    gradient: { from: '#FFFFFF', to: '#EBEBEB', angle: 180 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 0.95 },
+    layout: { videoMode: 'square-left', ringSize: 59, textAlign: 'left', radius: 16 },
+    animation: { entrance: 'fade-rise', sceneMs: 340, wordPop: false, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.45, currentColor: '#F97316', size: 1 },
+    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'doc', name: 'Doc', desc: 'Document / class style pack', tier: 'premium', variant: 'minimal',
+    colors: { bg: '#101820', surface: '#18242F', fg: '#F2F5F7', muted: '#9FB2C0', accent: '#38BDF8', onAccent: '#06222E', hero: '#BAE6FD', border: 'rgba(56,189,248,0.3)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#16222C', to: '#0A1118', angle: 170 },
+    font: { display: HIND, subtitle: HIND, weight: 700, heroScale: 0.9 },
+    layout: { videoMode: 'square-left', ringSize: 59, textAlign: 'left', radius: 12 },
+    animation: { entrance: 'fade-rise', sceneMs: 320, wordPop: false, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.5, currentColor: '#38BDF8', size: 1 },
+    sound: { sfxVol: 40, musicVol: 15, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'promo', name: 'Promo', desc: 'Offer / course promo style pack', tier: 'premium', variant: 'premium',
+    colors: { bg: '#1B0A14', surface: '#2A1220', fg: '#FFF5F7', muted: '#D8A9BC', accent: '#EC4899', onAccent: '#FFFFFF', hero: '#F9A8D4', border: 'rgba(236,72,153,0.35)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#33102A', to: '#12060E', angle: 165 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.1 },
+    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 20 },
+    animation: { entrance: 'pop', sceneMs: 300, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#EC4899', size: 1 },
+    sound: { sfxVol: 50, musicVol: 25, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'animation', name: 'Animation', desc: 'Animated explainer style pack', tier: 'premium', variant: 'classic',
+    colors: { bg: '#0B1B2B', surface: '#122A42', fg: '#FFFFFF', muted: '#A5C4DE', accent: '#FACC15', onAccent: '#1A1405', hero: '#FDE68A', border: 'rgba(250,204,21,0.3)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#14324F', to: '#06121E', angle: 170 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
+    layout: { videoMode: 'ring', ringSize: 52, textAlign: 'center', radius: 22 },
+    animation: { entrance: 'word-stagger', sceneMs: 340, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.5, currentColor: '#FACC15', size: 1 },
+    sound: { sfxVol: 50, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+  {
+    id: 'motion-graphics', name: 'Motion Graphics', desc: 'Motion graphics style pack', tier: 'premium', variant: 'premium',
+    colors: { bg: '#0D0D12', surface: '#17171F', fg: '#FFFFFF', muted: '#A8A8B8', accent: '#793CD5', onAccent: '#FFFFFF', hero: '#C4B5FD', border: 'rgba(121,60,213,0.4)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#1D1430', to: '#08080C', angle: 160 },
+    font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
+    layout: { videoMode: 'mobile', ringSize: 59, textAlign: 'center', radius: 20 },
+    animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#A78BFA', size: 1 },
+    sound: { sfxVol: 45, musicVol: 20, duck: true }, sample: SAMPLE,
+  },
+];
+BUILTIN_STYLES.push(...PREMIUM_STYLES);
+
 /** Existing auto styles join the same registry — one picker, no duplicate. */
 function fromAutoStyle(s: (typeof AUTO_STYLES)[number]): StyleConfig {
   return {
@@ -89,7 +175,7 @@ function fromAutoStyle(s: (typeof AUTO_STYLES)[number]): StyleConfig {
 
 const registry = new Map<string, StyleConfig>();
 for (const s of BUILTIN_STYLES) registry.set(s.id, s);
-for (const s of AUTO_STYLES) { const c = fromAutoStyle(s); if (!registry.has(c.id)) registry.set(c.id, c); }
+for (const s of AUTO_STYLES) { if (registry.has(s.id)) continue; const c = fromAutoStyle(s); if (!registry.has(c.id)) registry.set(c.id, c); }
 
 const CUSTOM_KEY = 'atlas-cutmaster-custom-styles-v1';
 

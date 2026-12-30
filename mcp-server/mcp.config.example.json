@@ -1,1 +1,0 @@
-{"mcpServers":{"atlas-video-editor":{"command":"node","args":["/home/hatch/workspace/atlas-video-editor/mcp-server/server.mjs"],"env":{"ATLAS_EDITOR_URL":"https://atlas-video-editor.pages.dev/"}}}}

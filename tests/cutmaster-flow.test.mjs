@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  autoScenesFromWords, buildBeepWav, buildCutPrompt, markToSeconds,
-  parseCutJson, resolveScenes, splitParts, timeWords,
+  SCENE_LAYOUTS, applySceneLayout, autoScenesFromWords, buildBeepWav,
+  buildCutPrompt, layoutsForScene, markToSeconds, parseCutJson,
+  removeRanges, resolveScenes, splitParts, timeWords,
 } from '../src/cutmaster/cutJson.ts';
 import {
   getStyle, importStyleJson, listStyles, validateStyleConfig,
@@ -115,4 +116,32 @@ test('style registry is pluggable: partial JSON config becomes a style', () => {
   assert.equal(getStyle('unit-test-style').layout.videoMode, 'mobile');
   assert.ok(listStyles().some((s) => s.id === 'unit-test-style'), 'appears in picker list');
   assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
+});
+
+test('17 scene layouts + conditional Number/Chart/Switch', () => {
+  assert.equal(SCENE_LAYOUTS.length, 20);
+  const base = { id: 's1', index: 0, type: 'full', start: 0, end: 3, transcript: 'সবাই ভুল করে থাকে', lines: [], wordStart: 0, wordEnd: 3, payload: { type: 'full', at: 0 } };
+  assert.equal(layoutsForScene(base).length, 17);
+  const withNum = { ...base, transcript: '৯০ শতাংশ ভুল কমে যাবে' };
+  assert.ok(layoutsForScene(withNum).some((l) => l.id === 'number'));
+  const zoom = applySceneLayout(base, SCENE_LAYOUTS.find((l) => l.id === 'zoom-in'));
+  assert.equal(zoom.payload.zoom, true);
+  assert.equal(zoom.layout, 'full');
+  const crowd = applySceneLayout(base, SCENE_LAYOUTS.find((l) => l.id === 'crowd-thins'));
+  assert.equal(crowd.type, 'crowd');
+  assert.equal(crowd.payload.crowd, 'vanish');
+});
+
+test('premium styles are config, no paywall; remove[] ranges', () => {
+  for (const id of ['gold', 'lime', 'neon', 'studio', 'doc', 'promo', 'animation', 'motion-graphics']) {
+    assert.equal(getStyle(id).id, id, id);
+    assert.equal(getStyle(id).tier, 'premium', id);
+  }
+  const parsed = parseCutJson(SAMPLE_JSON.replace('"remove":[]', '"remove":[["w1","w2"]]'));
+  assert.equal(parsed.ok, true);
+  const parts = [{ index: 1, start: 0, end: 2.3 }, { index: 2, start: 2.3, end: 4.6 }];
+  const { timedWords } = resolveScenes(parsed.script, parts, 4.6, [{ start: 0, end: 4.6 }]);
+  const ranges = removeRanges(parsed.script, timedWords, 4.6);
+  assert.equal(ranges.length, 1);
+  assert.ok(ranges[0].end > ranges[0].start);
 });
