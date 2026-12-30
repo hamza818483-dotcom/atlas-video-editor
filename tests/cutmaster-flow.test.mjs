@@ -104,8 +104,8 @@ test('style card shudhu CutMaster 5ta: Reel Edit FREE + Gold/Lime/Neon/Studio Pr
   assert.equal(ui[0].layout.ringSize, 59);
   assert.equal(ui[0].id, 'reel-edit', 'default style Reel Edit');
   assert.equal(ui[0].colors.accent, '#C6F01C', 'accent default lime');
-  assert.ok(ui[0].gradient.from.startsWith('#2'), 'Reel Edit blue card');
-  assert.equal(ui[1].colors.bg, '#2A1454', 'Gold purple card');
+  assert.equal(ui[0].gradient.from, '#1F5BFF', 'Reel Edit blue card');
+  assert.equal(ui[1].colors.bg, '#2B0A69', 'Gold purple card');
   for (const x of ui.slice(1)) assert.equal(x.tier, 'premium', x.name);
   // extra style pack delete: purono id ele Reel Edit-e fallback
   for (const id of ['atlas-navy-gold', 'doc', 'promo', 'animation', 'motion-graphics', 'auto-gold']) {
@@ -175,7 +175,7 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
     assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
   }
   assert.ok(ui.includes('listUiStyles()'), 'picker-e shudhu CutMaster 5 card');
-  assert.ok(ui.includes('cm-steps') && ui.includes('cm-sidebar') && ui.includes('cm-style-card'),
+  assert.ok(ui.includes('cm-steps') && ui.includes('cm-drawer') && ui.includes('cm-style-card'),
     'CutMaster-pray-same design: pill step bar, tab bar, style card');
 });
 
@@ -311,7 +311,7 @@ test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async (
   assert.ok(sched.filter(e=>e.kind==='tick').length>=6);
   assert.ok(sched.some(e=>e.kind==='send'));
   const draw=readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  assert.ok(draw.includes('transP')&&draw.includes('0.3'));
+  assert.ok(draw.includes('morphT')&&draw.includes('easeInOutCubic'));
   const flow=readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.ok(flow.includes('sfxSchedule')&&flow.includes('whoosh'));
 });
@@ -323,10 +323,33 @@ test('Send buttons audio+prompt share, Open label nai', () => {
   assert.doesNotMatch(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /Open \{provider\.name\}/);
 });
 
-test('Editor sidebar menu panel', () => {
+test('Header hamburger sidebar drawer, button pill agger moto', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.match(f, /cm-sidebar/); assert.match(f, /cm-side-panel/);
-  assert.match(readFileSync('src/index.css','utf8'), /cm-panel-in/);
+  assert.match(f, /cm-drawer/); assert.match(f, /cm-side-panel/); assert.match(f, /cm-tab/);
+  assert.doesNotMatch(f, /cm-side-item/);
+  assert.match(readFileSync('src/App.tsx','utf8'), /cm-hamburger/);
+  assert.match(readFileSync('src/index.css','utf8'), /translateX\(-105%\)/);
+});
+
+test('Smooth easing + word reveal + checks tick choto centre', async () => {
+  const { easeOutQuint, easeInOutCubic, easeOutBackSoft, wordRevealStart, videoRect } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  assert.equal(easeOutQuint(0), 0); assert.equal(easeOutQuint(1), 1);
+  assert.ok(easeOutQuint(0.5) > 0.9, 'quint soft landing');
+  assert.equal(easeInOutCubic(0.5), 0.5);
+  assert.ok(easeOutBackSoft(0.8) > 1 && easeOutBackSoft(0.8) < 1.05, 'gentle pop');
+  assert.equal(wordRevealStart(2, 1.5, 3), 1.5);
+  assert.ok(Math.abs(wordRevealStart(2, null, 3) - 0.18) < 1e-9);
+  assert.equal(wordRevealStart(9, 9, 3), 2.6);
+  const fr = { mode:'ring', ringSize:59, zoom:1, offsetX:0, offsetY:0 };
+  assert.equal(videoRect('full', null, fr).w, 720);
+  assert.equal(videoRect('ring', { type:'checks' }, fr).w, 400);
+  const draw = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.ok(draw.includes('const ccx = area.x + 58'));
+  assert.ok(draw.includes('cr = 27'));
+  assert.ok(!draw.includes('ctx.arc(area.x + 52, y + cardH / 2, 31'));
+  const reg = readFileSync('src/cutmaster/styleRegistry.ts','utf8');
+  assert.ok(reg.includes('Baloo Da 2') && reg.includes('#FFDC7A') && reg.includes('#1F5BFF'));
 });
 
 test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
@@ -380,4 +403,12 @@ test('double lekha na: subtitle off, lines ekbar', async () => {
   const fs = await import('node:fs');
   const flow = fs.readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
   assert.ok(flow.includes('useState(false); // oder system'));
+});
+
+test('video screen-e angul rekhe scroll: pan-y, drag scroll block na', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.doesNotMatch(flow, /cm-preview-canvas touch-none/);
+  assert.match(flow, /scroll wins/);
+  assert.match(flow, /pointercancel/);
+  assert.match(readFileSync('src/index.css','utf8'), /\.cm-preview-canvas \{[^}]*touch-action: pan-y/);
 });

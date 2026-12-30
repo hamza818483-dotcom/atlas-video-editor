@@ -49,8 +49,8 @@ export function browserExportKind(): 'MP4' | 'WebM' {
 // Colour tab 10 swatch: blue/purple/rose/orange/yellow/green/sky/near-black/lime/pink
 const ACCENTS = ['#1F5BFF', '#7C3AED', '#E11D48', '#F97316', '#FACC15', '#16A34A', '#0EA5E9', '#111827', '#C6F01C', '#EC4899'];
 const FONTS: [string, string][] = [
-  ['Hind Siliguri', '"Hind Siliguri",sans-serif'],
   ['Baloo Da 2', '"Baloo Da 2","Hind Siliguri",sans-serif'],
+  ['Hind Siliguri', '"Hind Siliguri",sans-serif'],
   ['Manrope', 'Manrope,"Hind Siliguri",sans-serif'],
 ];
 
@@ -76,6 +76,16 @@ const sceneStripLabel = (sc: ResolvedScene) =>
 export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [step, setStep] = useState(0);
   const [tab, setTab] = useState<Tab>('Style');
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Header corner hamburger -> sidebar side theke khule, update ekhanei.
+  useEffect(() => {
+    const open = () => setMenuOpen(true);
+    window.addEventListener('atlas-editor-menu', open);
+    // Canvas font ready: Baloo Da 2 800 load na hole fallback font-e
+    // prothom frame ulta-palta dekhay.
+    try { void document.fonts?.load('800 64px "Baloo Da 2"'); void document.fonts?.load('600 36px "Baloo Da 2"'); } catch { /* ignore */ }
+    return () => window.removeEventListener('atlas-editor-menu', open);
+  }, []);
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [duration, setDuration] = useState(0);
@@ -534,9 +544,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           else if (t > sg.sourceStart) { outT += t - sg.sourceStart; break; } else break;
         }
       }
+      const sceneIdx = scene ? st.scenes.indexOf(scene) : -1;
       drawSceneFrame(ctx, {
         video: v, time: t, duration: st.duration || v.duration || 0,
-        scene, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
+        scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
         accent: scene?.accent || st.accent, framing: st.framing, words: st.words,
         showSubtitle: st.showSubtitle, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
@@ -742,38 +753,51 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const preview = (
     <div className="cm-preview-wrap">
       <canvas ref={canvasRef} width={STAGE_W} height={STAGE_H}
-        className="cm-preview-canvas touch-none rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
+        className="cm-preview-canvas rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); addPicture(e.dataTransfer.files?.[0], 'picture'); }}
         onPointerDown={(e) => {
+          // Video screen-e angul rekhe upor-niche scroll hobe:
+          // touch-action pan-y browser-ke scroll dey, drag handler
+          // vertical intent dekhlei nijeke cancel kore.
           const rect = e.currentTarget.getBoundingClientRect();
           const px = (e.clientX - rect.left) / rect.width;
           const py = (e.clientY - rect.top) / rect.height;
-          if (step === 0 && framing.mode !== 'full') {
-            // CutMaster framing: drag/click moves the ring, image fixed.
-            const moveRing = (ev: PointerEvent) => {
-              const nx = Math.min(0.9, Math.max(0.1, (ev.clientX - rect.left) / rect.width));
-              const ny = Math.min(0.85, Math.max(0.08, (ev.clientY - rect.top) / rect.height));
-              setFraming((f) => ({ ...f, ringX: nx, ringY: ny }));
-            };
-            moveRing(e.nativeEvent);
-            const up2 = () => { window.removeEventListener('pointermove', moveRing); window.removeEventListener('pointerup', up2); };
-            window.addEventListener('pointermove', moveRing);
-            window.addEventListener('pointerup', up2);
-            return;
-          }
-          const hit = [...overlays].reverse().find((o) =>
-            (o.scope === 'whole' || o.sceneId === activeScene?.id) &&
-            Math.abs(o.x - px) < 0.22 && Math.abs(o.y - py) < 0.09);
-          if (!hit) return;
-          const move = (ev: PointerEvent) => {
+          const startX = e.clientX, startY = e.clientY;
+          let dragging = false;
+          const apply = (ev: PointerEvent) => {
             const nx = Math.min(0.97, Math.max(0.03, (ev.clientX - rect.left) / rect.width));
             const ny = Math.min(0.97, Math.max(0.03, (ev.clientY - rect.top) / rect.height));
-            setOverlays((list) => list.map((x) => x.id === hit.id ? { ...x, x: nx, y: ny } : x));
+            if (step === 0 && framing.mode !== 'full') {
+              setFraming((fr) => ({ ...fr, ringX: Math.min(0.9, Math.max(0.1, nx)), ringY: Math.min(0.85, Math.max(0.08, ny)) }));
+            } else if (hit) {
+              setOverlays((list) => list.map((x) => x.id === hit.id ? { ...x, x: nx, y: ny } : x));
+            }
           };
-          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+          const hit = step === 0 ? null : [...overlays].reverse().find((o) =>
+            (o.scope === 'whole' || o.sceneId === activeScene?.id) &&
+            Math.abs(o.x - px) < 0.22 && Math.abs(o.y - py) < 0.09);
+          if (step !== 0 && !hit) return;
+          const cleanup = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', cleanup);
+          };
+          const move = (ev: PointerEvent) => {
+            const dx = ev.clientX - startX, dy = ev.clientY - startY;
+            if (!dragging) {
+              if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { cleanup(); return; } // scroll wins
+              if (Math.abs(dx) > 6) dragging = true; else return;
+            }
+            apply(ev);
+          };
+          const up = (ev: PointerEvent) => {
+            if (!dragging && step === 0) apply(ev); // click-e ring boshe
+            cleanup();
+          };
           window.addEventListener('pointermove', move);
           window.addEventListener('pointerup', up);
+          window.addEventListener('pointercancel', cleanup);
         }} />
     </div>
   );
@@ -1088,12 +1112,17 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {sceneStrip}
           </div>
 
-          <div className="card cm-side-wrap">
-            <nav className="cm-sidebar" role="tablist" aria-label="Scene edit menu">
+          {menuOpen && <div className="cm-drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />}
+          <aside className={menuOpen ? 'cm-drawer cm-drawer-open' : 'cm-drawer'} aria-hidden={!menuOpen} aria-label="Edit sidebar">
+            <div className="cm-drawer-head">
+              <b>Edit</b>
+              <button type="button" className="btn2 cm-drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
+            </div>
+            <nav className="cm-tabs" role="tablist" aria-label="Scene edit menu">
               {TABS.map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} aria-expanded={tab === t}
-                  className="cm-side-item" onClick={() => setTab(t)}>
-                  <span>{t}</span><span aria-hidden className="cm-side-chev">›</span>
+                <button key={t} role="tab" aria-selected={tab === t}
+                  className="cm-tab" onClick={() => setTab(t)}>
+                  {t}
                 </button>
               ))}
             </nav>
@@ -1252,7 +1281,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </div>
             )}
             </div>
-          </div>
+          </aside>
 
          </div>
           <div className="space-y-2" aria-label="Scene list">

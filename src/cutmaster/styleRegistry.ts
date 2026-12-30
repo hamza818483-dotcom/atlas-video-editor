@@ -43,18 +43,18 @@ export interface StyleConfig {
   sample: { small: string; hero: string };
 }
 
-const HIND = '"Hind Siliguri",sans-serif';
+const HIND = '"Baloo Da 2","Hind Siliguri",sans-serif'; // CutMaster Bengali font weight 800 ache; Hind max 700, tai true-800 Baloo Da 2
 const SAMPLE = { small: 'মাত্র ২ মার্ক', hero: 'নিশ্চিত' };
 
 /** CutMaster style card hubuhu: Reel Edit FREE + Gold/Lime/Neon/Studio Premium. */
 export const BUILTIN_STYLES: StyleConfig[] = [
   {
     id: 'reel-edit', name: 'Reel Edit', desc: 'CutMaster free style — blue stage, white lines', tier: 'free', variant: 'classic',
-    colors: { bg: '#2456E6', surface: '#173A9E', fg: '#FFFFFF', muted: '#C7D6FF', accent: '#C6F01C', onAccent: '#16240A', hero: '#FFFFFF', border: 'rgba(255,255,255,0.25)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#2B62F0', to: '#1B3FA0', angle: 165 },
+    colors: { bg: '#1F5BFF', surface: '#1443DA', fg: '#FFFFFF', muted: '#C7D6FF', accent: '#C6F01C', onAccent: '#16240A', hero: '#FFFFFF', border: 'rgba(255,255,255,0.28)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#1F5BFF', to: '#1443DA', angle: 165 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 18 },
-    animation: { entrance: 'pop', sceneMs: 320, wordPop: true, beatHoldMs: 80 },
+    animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
     sound: { sfxVol: 100, musicVol: 20, duck: true },
     sample: SAMPLE,
@@ -62,12 +62,12 @@ export const BUILTIN_STYLES: StyleConfig[] = [
   // CutMaster Premium style — oder nam-ei, paywall nai, click-e apply hoy.
   {
     id: 'gold', name: 'Gold', desc: 'Purple stage, gold pill headline', tier: 'premium', variant: 'premium',
-    colors: { bg: '#2A1454', surface: '#341A66', fg: '#FFF3D6', muted: '#CBB8F0', accent: '#F0C75E', onAccent: '#201806', hero: '#F0C75E', border: 'rgba(240,199,94,0.35)', correct: '#4ADE80', wrong: '#F87171' },
-    gradient: { from: '#3B1D73', to: '#1E0E42', angle: 170 },
+    colors: { bg: '#2B0A69', surface: '#34107C', fg: '#FFF3D6', muted: '#D9CEF2', accent: '#F9C846', onAccent: '#201806', hero: '#FFDC7A', border: 'rgba(255,220,122,0.35)', correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#37108A', to: '#1D0549', angle: 170 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1.05 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 24 },
     animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
-    subtitle: { scrimOpacity: 0.55, currentColor: '#F0C75E', size: 1 },
+    subtitle: { scrimOpacity: 0.55, currentColor: '#FFDC7A', size: 1 },
     sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
   },
   {
@@ -76,7 +76,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     gradient: { from: '#14301F', to: '#060F09', angle: 165 },
     font: { display: HIND, subtitle: HIND, weight: 800, heroScale: 1 },
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 14 },
-    animation: { entrance: 'pop', sceneMs: 300, wordPop: true, beatHoldMs: 80 },
+    animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
     sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
   },

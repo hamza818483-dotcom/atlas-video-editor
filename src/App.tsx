@@ -23,6 +23,10 @@ export default function App() {
         className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3"
         style={{ background: 'var(--panel-bg)', borderBottom: '1px solid var(--border-subtle)' }}
       >
+        <button className="cm-hamburger" aria-label="Open edit menu"
+          onClick={() => window.dispatchEvent(new CustomEvent('atlas-editor-menu'))}>
+          <span /><span /><span />
+        </button>
         <img src="/logo-icon.webp" width={36} height={36} alt="" className="rounded-lg" />
         <h1 className="text-[16px] font-bold leading-tight">ATLAS Video Editor</h1>
         <span className="chip" style={{ marginLeft: 'auto', borderColor: styleAccent, color: styleAccent }}>{styleName} · FREE</span>
