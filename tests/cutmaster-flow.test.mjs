@@ -1018,7 +1018,8 @@ test('Font set + real logo + sample + drawer nav', async () => {
   }
   assert.match(f, /document\.fonts\.load/, 'font load confirm kore apply');
   assert.match(f, /Headline font/);
-  assert.match(f, /Try a sample video/);
+  assert.match(f, /Try a sample video \(1 min\)/);
+  assert.match(f, /\/sample-1min\.mp4/, '1 minute sample always asset');
   assert.match(f, /\/logo-real\.png/, 'canvas real logo notun filename (cache-bust)');
   assert.match(f, /\/logo-real-icon\.png/);
   const app = readFileSync('src/App.tsx', 'utf8');

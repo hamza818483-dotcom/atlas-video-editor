@@ -604,28 +604,36 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const loadSample = useCallback(async () => {
     try {
       setBusy('Sample load hocche...');
-      const res = await fetch('/sample.mp4');
+      // 1 minute sample (user 2026-12-31: always thakbe, druto test)
+      const res = await fetch('/sample-1min.mp4');
       const blob = await res.blob();
-      const f = new File([blob], 'sample.mp4', { type: 'video/mp4' });
+      const f = new File([blob], 'sample-1min.mp4', { type: 'video/mp4' });
       acceptFile(f, false, true);
-      const words36 = 'এটলাসে পঁচিশটা ফ্রি মডেল টেস্ট আছে কেমিস্ট্রি বায়োলজি ফিজিক্স মিক্সড থাকবে প্রথমে পড়ো তারপর পরীক্ষা দাও ফলাফল বাড়বে প্রতিদিন অনুশীলন করো সঠিক উত্তর শিখো ভুল কমবে সবার জন্য ফ্রি'.split(' ');
+      const base36 = 'এটলাসে পঁচিশটা ফ্রি মডেল টেস্ট আছে কেমিস্ট্রি বায়োলজি ফিজিক্স মিক্সড থাকবে প্রথমে পড়ো তারপর পরীক্ষা দাও ফলাফল বাড়বে প্রতিদিন অনুশীলন করো সঠিক উত্তর শিখো ভুল কমবে সবার জন্য ফ্রি'.split(' ');
+      const words180 = Array.from({ length: 5 }, () => base36).flat();
       const sampleJson = JSON.stringify({
         style: 'reel', lang: 'bn', title: 'Sample reel', topic: 'ফ্রি মডেল টেস্ট',
-        words: words36.map((w, i) => [i, w, Math.min(5, Math.floor(i / 8) + 1)]),
+        words: words180.map((w, i) => [i, w, Math.floor(i / 6) + 1]),
         remove: [],
         scenes: [
           { type: 'full', at: 0, lines: [{ t: 'ফ্রি মডেল টেস্ট', k: 'x' }] },
-          { type: 'number', at: 'w6', from: 0, to: 25, lines: [{ t: '২৫টা টেস্ট', k: 'x' }] },
-          { type: 'steps', at: 'w12', count: 3, lines: [{ t: 'প্রথমে পড়ো' }, { t: 'পরীক্ষা দাও' }, { t: 'ফলাফল দেখো' }] },
-          { type: 'chart', at: 'w18', dir: 'up', lines: [{ t: 'ফলাফল বাড়বে', k: 'x' }] },
-          { type: 'message', at: 'w24', messages: [{ t: 'সঠিক উত্তর শিখো' }], lines: [{ t: 'সঠিক উত্তর', k: 'x' }] },
-          { type: 'icon', at: 'w30', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
+          { type: 'number', at: 'w15', from: 0, to: 25, lines: [{ t: '২৫টা টেস্ট', k: 'x' }] },
+          { type: 'steps', at: 'w30', count: 3, lines: [{ t: 'প্রথমে পড়ো' }, { t: 'পরীক্ষা দাও' }, { t: 'ফলাফল দেখো' }] },
+          { type: 'chart', at: 'w45', dir: 'up', lines: [{ t: 'ফলাফল বাড়বে', k: 'x' }] },
+          { type: 'message', at: 'w60', messages: [{ t: 'সঠিক উত্তর শিখো' }], lines: [{ t: 'সঠিক উত্তর', k: 'x' }] },
+          { type: 'checks', at: 'w75', lines: [{ t: 'সঠিক উত্তর' }, { t: 'ভুল কমবে' }] },
+          { type: 'crowd', at: 'w90', lines: [{ t: 'সবার জন্য', k: 'x' }] },
+          { type: 'toggle', at: 'w105', lines: [{ t: 'আগে' }, { t: 'পরে' }] },
+          { type: 'network', at: 'w120', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'এটলাস', k: 'x' }] },
+          { type: 'compose', at: 'w135', lines: [{ t: 'প্রতিদিন অনুশীলন', k: 'x' }] },
+          { type: 'full', at: 'w150', lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
+          { type: 'icon', at: 'w165', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
         ],
       });
       setJsonText(sampleJson);
       const parsed = parseCutJson(sampleJson);
       if (parsed.ok) {
-        const resolved = resolveScenes(parsed.script, splitParts(12, []), 12, []);
+        const resolved = resolveScenes(parsed.script, splitParts(60, []), 60, []);
         setProjectTitle('Sample reel'); setTopic('ফ্রি মডেল টেস্ট');
         finishScenes(resolved.scenes, resolved.timedWords, [], 'Sample editor khullo');
       }
@@ -1922,7 +1930,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             </label>
             {!file && (
               <button type="button" className="btn2 min-h-[52px] w-full text-base" onClick={() => void loadSample()}>
-                Try a sample video
+                Try a sample video (1 min)
               </button>
             )}
             {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
