@@ -383,7 +383,7 @@ test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
   assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
   assert.doesNotMatch(flow, /max-w-\[330px\]/);
   assert.match(css, /@media \(min-width: 768px\)/);
-  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
+  assert.match(css, /\.cm-preview-wrap \{ position: relative; width: min\(100%, 620px\)/);
   assert.doesNotMatch(css, /grid-template-columns: minmax\(340px, 46%\)/);
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /overflow-x: clip/);
@@ -793,7 +793,7 @@ test('preview kalo na: canvas remount-e notun ctx, hidden video na, draw fallbac
 test('video screen expand: 2 dike faka kom, pray full width', () => {
   const css = readFileSync('src/index.css','utf8');
   assert.match(css, /\.cm-preview-col\{ padding:10px 4px/);
-  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
+  assert.match(css, /\.cm-preview-wrap \{ position: relative; width: min\(100%, 620px\)/);
   assert.match(css, /aspect-ratio: 9 \/ 16/);
 });
 

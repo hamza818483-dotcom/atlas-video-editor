@@ -491,20 +491,25 @@ export function drawAtlasLogo(ctx: CanvasRenderingContext2D, img: HTMLImageEleme
   if (!img || !img.complete || !img.naturalWidth) return;
   const w = h * (img.naturalWidth / img.naturalHeight);
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  // Dark bg-te logo-r dark text porar jonno halka white plate,
+  // logo nije recolour/redraw na — real file hubuhu.
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
+  rr(ctx, x - 10, y - 8, w + 20, h + 16, 18); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.drawImage(img, x, y, w, h);
   ctx.restore();
 }
 function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, fontIn: string) {
   const { style } = s;
   const font = s.headlineFont || fontIn;
-  drawAtlasLogo(ctx, s.logoImg, 24, (CLASS_BANNER_H - 158) / 2, 158); // real logo bame
+  drawAtlasLogo(ctx, s.logoImg, 22, 34, 72); // real logo bame upore (example position)
   const lines = classHeadlineLines(s.topic);
   if (!lines.length) return;
   const topicColor = s.classTheme?.topicColor || '#FFFFFF';
   const keywordColor = s.classTheme?.keywordColor || '#FFD400';
-  const cx = 452; // logo bame, headline baki jaygar majhe (balance)
-  const maxW = 496;
+  const cx = 472; // logo bame, headline baki jaygar majhe (balance)
+  const maxW = 440;
   let size = (lines.length > 1 ? 56 : 64) * s.textScale;
   const fit = () => {
     ctx.font = `${style.font.weight} ${size}px ${font}`;
@@ -528,8 +533,11 @@ function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, fontIn: st
         kg.addColorStop(0, '#FFE873'); kg.addColorStop(0.55, keywordColor); kg.addColorStop(1, shadeHex(keywordColor.startsWith('#') ? keywordColor : '#FFD400', 0.78));
         ctx.fillStyle = kg;
       } else ctx.fillStyle = topicColor;
-      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
       ctx.textAlign = 'left';
+      ctx.lineWidth = Math.max(2, size * 0.055); ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.strokeText(w, x, y);
+      ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
       ctx.fillText(w, x, y);
       x += widths[wi];
     });
@@ -867,6 +875,21 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       // Class Shorts-e kotha box beshi niche nambe na: V4 safe zone
       // (y1045/1280), bottom UI zone khali. Normal-e ager jayga.
       const subY = style.classClip ? CLASS_SUBTITLE_Y : NORMAL_SUBTITLE_Y;
+      if (style.classClip) {
+        const bw = Math.min(STAGE_W - 48, total + 64);
+        const bh = size + 44;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 7;
+        const glass = ctx.createLinearGradient(0, subY - bh / 2, 0, subY + bh / 2);
+        glass.addColorStop(0, 'rgba(255,255,255,0.10)');
+        glass.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+        glass.addColorStop(1, 'rgba(0,0,0,0.42)');
+        ctx.fillStyle = glass;
+        rr(ctx, (STAGE_W - bw) / 2, subY - bh / 2, bw, bh, 28); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+      }
       if (style.subtitleOn && !style.classClip && !style.guidelines) {
         // Nicher box: black-glass pill, gold hairline, content
         // onujayi choto, 1 line. Design variant topic onujayi vary.
@@ -959,7 +982,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   // Guidelines: logo corner-e (upore bame, choto)
   if (!s.framingGuide && !style.classClip) {
     // Normal + Guidelines corner-e real logo icon
-    drawAtlasLogo(ctx, s.logoIconImg || s.logoImg, 24, 24, style.guidelines ? 72 : 58);
+    drawAtlasLogo(ctx, s.logoImg, 24, 24, style.guidelines ? 54 : 46);
   }
 
   // Thin progress bar.

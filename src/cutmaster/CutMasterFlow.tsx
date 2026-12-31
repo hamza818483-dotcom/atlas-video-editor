@@ -1062,8 +1062,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       grad.addColorStop(0.68, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.6)');
       ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
       if (logoImg && logoImg.complete && logoImg.naturalWidth) {
-        const lh = h * 0.11, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight);
+        const lh = h * 0.075, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.94)';
+        ctx.beginPath(); ctx.roundRect(w * 0.05 - 10, h * 0.04 - 8, lw + 20, lh + 16, 18); ctx.fill();
         ctx.drawImage(logoImg, w * 0.05, h * 0.04, lw, lh);
+        ctx.restore();
       }
       if (headline) {
         // Safe zone: 8% margin each side, headline in lower-middle band.
