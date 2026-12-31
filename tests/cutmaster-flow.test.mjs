@@ -321,7 +321,7 @@ test('AI age model choose, pore Send share-e audio+prompt, direct app fallback',
   assert.match(f, /1\. Choose model/);
   assert.match(f, /role="radiogroup"/);
   assert.match(f, /onClick=\{\(\) => setProvider\(pr\)\}/);
-  assert.match(f, /Send \{provider\.name\}/);
+  assert.match(f, /Send \$\{provider\.name\}/);
   assert.match(f, /nav\.share/);
   assert.match(f, /files: \[audioFile\], text: prompt/);
   assert.match(f, /gemini\.google\.com\/app\?q=/);
@@ -562,4 +562,12 @@ test('cache cap 80MB, duplicate copy na, boro video JSON-only', () => {
   assert.match(persist, /clearLegacyProjectFile/);
   assert.doesNotMatch(flow, /saveProjectFile\(f\)/);
   assert.match(flow, /Site data cap/);
+});
+
+test('overlay mukher upore na, buk niche max ordhek cover', async () => {
+  const { sceneArea } = await import('../src/cutmaster/sceneDraw.ts');
+  const a = sceneArea('full', 40);
+  assert.ok(a.y >= 1280 * 0.55, 'buk level niche');
+  assert.ok(a.h <= 1280 * 0.5, 'max 2/4 cover');
+  assert.ok(a.y + a.h <= 1280);
 });

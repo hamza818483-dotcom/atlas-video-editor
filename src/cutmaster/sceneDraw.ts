@@ -188,11 +188,13 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 }
 
 /** Area where scene graphics live, per framing mode. */
-function sceneArea(mode: VideoMode, ringSize: number) {
+export function sceneArea(mode: VideoMode, ringSize: number) {
   if (mode === 'ring') return { x: 40, y: 544, w: STAGE_W - 80, h: 640 };
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
   if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
-  return { x: 36, y: 492, w: STAGE_W - 72, h: 700 }; // full overlay: content screen-er upore glass sheet-e
+  // Overlay mukher upore na: buk level-er niche theke, screen-er
+  // 1.5-2/4 (max ordhek) cover. y=60%, h=34%.
+  return { x: 36, y: Math.round(STAGE_H * 0.60), w: STAGE_W - 72, h: Math.round(STAGE_H * 0.34) };
 }
 
 /** Exact marking crop: framing guide contain-fit-e video dekhay,
