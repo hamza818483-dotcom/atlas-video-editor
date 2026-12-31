@@ -1,0 +1,405 @@
+package com.atlas.videoeditor;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.MediaStore.Files;
+import android.util.Base64;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * ATLAS Video Editor — professional APK shell.
+ * Live editor WebView-e chole; Send Gemini/ChatGPT/Claude native
+ * bridge diye direct oi app-e audio attached + prompt lekha jay.
+ */
+public class MainActivity extends Activity {
+    private static final String EDITOR_URL = "https://atlas-video-editor.pages.dev/";
+    private static final int REQ_FILE = 1001;
+
+    private WebView web;
+    private ProgressBar progress;
+    private LinearLayout errorView;
+    private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraUri;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        FrameLayout root = new FrameLayout(this);
+
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setSupportZoom(false);           // editor-er moto zoom lock
+        s.setBuiltInZoomControls(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.0");
+        web.addJavascriptInterface(new Bridge(), "AtlasNative");
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chrome());
+        web.setDownloadListener(this::onDownload);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-1, dp(3));
+        pp.gravity = Gravity.TOP;
+        root.addView(progress, pp);
+
+        errorView = buildErrorView();
+        errorView.setVisibility(View.GONE);
+        root.addView(errorView, new FrameLayout.LayoutParams(-1, -1));
+
+        setContentView(root);
+        if (saved != null) web.restoreState(saved); else web.loadUrl(EDITOR_URL);
+    }
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    private LinearLayout buildErrorView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.WHITE);
+        box.setPadding(dp(32), dp(32), dp(32), dp(32));
+        TextView title = new TextView(this);
+        title.setText("ATLAS Video Editor");
+        title.setTextSize(20);
+        title.setTextColor(Color.rgb(17, 24, 39));
+        title.setGravity(Gravity.CENTER);
+        TextView msg = new TextView(this);
+        msg.setText("Internet connection paoa jacche na.\nConnection thik kore abar try korun.");
+        msg.setTextSize(15);
+        msg.setTextColor(Color.rgb(75, 85, 99));
+        msg.setGravity(Gravity.CENTER);
+        msg.setPadding(0, dp(12), 0, dp(20));
+        Button retry = new Button(this);
+        retry.setText("Retry");
+        retry.setOnClickListener(v -> {
+            errorView.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
+            web.reload();
+        });
+        box.addView(title);
+        box.addView(msg);
+        box.addView(retry);
+        return box;
+    }
+
+    private class Client extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            Uri url = req.getUrl();
+            String scheme = url.getScheme() == null ? "" : url.getScheme();
+            if (scheme.equals("intent")) {
+                try {
+                    Intent i = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME);
+                    String fallback = i.getStringExtra("browser_fallback_url");
+                    try { startActivity(i); }
+                    catch (ActivityNotFoundException e) {
+                        if (fallback != null) view.loadUrl(fallback);
+                    }
+                } catch (Exception ignored) { }
+                return true;
+            }
+            if (scheme.equals("http") || scheme.equals("https")) {
+                String host = url.getHost() == null ? "" : url.getHost();
+                if (host.endsWith("atlas-video-editor.pages.dev")) return false;
+                // AI Studio / onno site browser-e khulbe
+                try { startActivity(new Intent(Intent.ACTION_VIEW, url)); }
+                catch (ActivityNotFoundException ignored) { }
+                return true;
+            }
+            return false;
+        }
+
+        @Override public void onReceivedError(WebView view, WebResourceRequest req,
+                                              WebResourceError err) {
+            if (req.isForMainFrame()) {
+                web.setVisibility(View.GONE);
+                errorView.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+
+    private class Chrome extends WebChromeClient {
+        @Override public void onProgressChanged(WebView view, int p) {
+            progress.setProgress(p);
+            progress.setVisibility(p >= 100 ? View.GONE : View.VISIBLE);
+        }
+
+        @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb,
+                                                   FileChooserParams params) {
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = cb;
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            String[] types = params.getAcceptTypes();
+            pick.setType(types != null && types.length > 0 && !types[0].isEmpty()
+                    ? types[0] : "*/*");
+            if (types != null && types.length > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types);
+
+            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            try {
+                File dir = new File(getCacheDir(), "shared");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File photo = new File(dir, "camera-" + System.currentTimeMillis() + ".jpg");
+                //noinspection ResultOfMethodCallIgnored
+                photo.createNewFile();
+                cameraUri = Uri.parse("content://com.atlas.videoeditor.share/" + photo.getName());
+                camera.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception e) { cameraUri = null; }
+
+            Intent chooser = Intent.createChooser(pick, "Video / file choose korun");
+            if (cameraUri != null && camera.resolveActivity(getPackageManager()) != null) {
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+            }
+            try {
+                startActivityForResult(chooser, REQ_FILE);
+            } catch (ActivityNotFoundException e) {
+                fileCallback = null;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FILE || fileCallback == null) return;
+        Uri[] result = null;
+        if (res == RESULT_OK) {
+            if (data != null && data.getData() != null) result = new Uri[]{data.getData()};
+            else if (cameraUri != null) result = new Uri[]{cameraUri};
+        }
+        fileCallback.onReceiveValue(result);
+        fileCallback = null;
+    }
+
+    @Override public void onBackPressed() {
+        if (errorView.getVisibility() == View.VISIBLE) { super.onBackPressed(); return; }
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    /* ---------------- Download (MP4 / audio) ---------------- */
+
+    private void onDownload(String url, String ua, String disposition, String mime, long len) {
+        String name = URLUtil.guessFileName(url, disposition, mime);
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+            // Blob bytes JS diye chunk-e bridge-e ene Downloads-e save
+            String js = "(async()=>{try{const r=await fetch(" + jsStr(url) + ");"
+                    + "const b=new Uint8Array(await r.arrayBuffer());"
+                    + "AtlasNative.saveStart(" + jsStr(name) + "," + jsStr(mime == null ? "" : mime) + ");"
+                    + "for(let i=0;i<b.length;i+=262143){let s='';"
+                    + "const c=b.subarray(i,i+262143);for(let j=0;j<c.length;j+=8192)"
+                    + "s+=String.fromCharCode.apply(null,c.subarray(j,j+8192));"
+                    + "AtlasNative.saveChunk(btoa(s));}"
+                    + "AtlasNative.saveEnd();}catch(e){AtlasNative.saveFail(String(e));}})()";
+            web.evaluateJavascript(js, null);
+            toast("Download hocche...");
+            return;
+        }
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            r.setMimeType(mime);
+            r.setTitle(name);
+            r.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+            toast("Download shuru hoyeche");
+        } catch (Exception e) {
+            toast("Download hoy ni");
+        }
+    }
+
+    private static String jsStr(String v) {
+        return "'" + v.replace("\\", "\\\\").replace("'", "\\'") + "'";
+    }
+
+    private void toast(String msg) {
+        runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
+    }
+
+    /* ---------------- JS bridge ---------------- */
+
+    public class Bridge {
+        private final Map<String, File> saving = new HashMap<>();
+        private File currentSave;
+        private String currentMime;
+
+        @JavascriptInterface public boolean isNative() { return true; }
+
+        /** Send: audio attached + prompt lekha, direct oi app-e. */
+        @JavascriptInterface
+        public boolean sendToApp(String pkg, String prompt, String audioBase64,
+                                 String filename, String mime) {
+            try {
+                File dir = new File(getCacheDir(), "shared");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                String safe = new File(filename == null ? "atlas-reel-audio.wav" : filename).getName();
+                File f = new File(dir, safe);
+                try (FileOutputStream out = new FileOutputStream(f)) {
+                    out.write(Base64.decode(audioBase64, Base64.DEFAULT));
+                }
+                Uri uri = Uri.parse("content://com.atlas.videoeditor.share/" + safe);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(mime == null || mime.isEmpty() ? "audio/*" : mime);
+                i.putExtra(Intent.EXTRA_STREAM, uri);
+                i.putExtra(Intent.EXTRA_TEXT, prompt);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (pkg != null && !pkg.isEmpty()) i.setPackage(pkg);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(i);
+                    } catch (ActivityNotFoundException e) {
+                        // App nai — chooser diye onno app-e pathanor option
+                        try {
+                            Intent any = new Intent(i);
+                            any.setPackage(null);
+                            startActivity(Intent.createChooser(any, "Kon app-e pathaben?"));
+                        } catch (ActivityNotFoundException e2) {
+                            toast("App ta phone-e nai — install kore abar try korun");
+                        }
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                toast("Send hoy ni — abar try korun");
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized void saveStart(String name, String mime) {
+            try {
+                File dir = new File(getCacheDir(), "shared");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                currentSave = new File(dir, new File(name).getName());
+                currentMime = mime;
+                //noinspection ResultOfMethodCallIgnored
+                new FileOutputStream(currentSave).close();
+            } catch (Exception ignored) { currentSave = null; }
+        }
+
+        @JavascriptInterface public synchronized void saveChunk(String b64) {
+            if (currentSave == null) return;
+            try (FileOutputStream out = new FileOutputStream(currentSave, true)) {
+                out.write(Base64.decode(b64, Base64.DEFAULT));
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface public synchronized void saveEnd() {
+            if (currentSave == null) return;
+            File f = currentSave;
+            String mime = currentMime == null || currentMime.isEmpty()
+                    ? "application/octet-stream" : currentMime;
+            currentSave = null;
+            Uri saved = saveToDownloads(f, mime);
+            runOnUiThread(() -> {
+                if (saved == null) { toast("Download save hoy ni"); return; }
+                toast("Downloads-e save hoyeche: " + f.getName());
+                // Share option
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(f.getName())
+                        .setMessage("Downloads-e save hoyeche.")
+                        .setPositiveButton("Share", (d, w) -> {
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType(mime);
+                            share.putExtra(Intent.EXTRA_STREAM, saved);
+                            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            try {
+                                startActivity(Intent.createChooser(share, "Share korun"));
+                            } catch (ActivityNotFoundException ignored) { }
+                        })
+                        .setNegativeButton("OK", null)
+                        .show();
+            });
+        }
+
+        @JavascriptInterface public void saveFail(String err) {
+            currentSave = null;
+            toast("Download hoy ni");
+        }
+
+        private Uri saveToDownloads(File f, String mime) {
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(Files.FileColumns.DISPLAY_NAME, f.getName());
+                    v.put(Files.FileColumns.MIME_TYPE, mime);
+                    v.put(Files.FileColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    Uri uri = getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) return null;
+                    try (OutputStream out = getContentResolver().openOutputStream(uri);
+                         java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    return uri;
+                }
+                File dest = new File(
+                        Environment.getExternalStoragePublicDirectory(
+                                Environment.DIRECTORY_DOWNLOADS), f.getName());
+                try (OutputStream out = new FileOutputStream(dest);
+                     java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                return Uri.parse("content://com.atlas.videoeditor.share/" + f.getName());
+            } catch (Exception e) {
+                return null;
+            }
+        }
+    }
+}

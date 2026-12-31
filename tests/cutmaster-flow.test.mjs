@@ -1035,3 +1035,29 @@ test('Font set + real logo + sample + drawer nav', async () => {
   const html = readFileSync('index.html', 'utf8');
   for (const fam of ['Noto+Serif+Bengali', 'Tiro+Bangla', 'Galada', 'Mina']) assert.ok(html.includes(fam), fam);
 });
+
+test('APK native bridge: Send direct app-e audio+prompt', async () => {
+  const { bytesToBase64, nativeBridge, PROVIDER_PACKAGES } = await import('../src/cutmaster/cutJson.ts');
+  const bytes = new Uint8Array(700000).map((_, i) => i % 251);
+  assert.equal(bytesToBase64(bytes), Buffer.from(bytes).toString('base64'));
+  assert.equal(nativeBridge({}), null);
+  assert.equal(nativeBridge(null), null);
+  const fake = { sendToApp: () => true };
+  assert.equal(nativeBridge({ AtlasNative: fake }), fake);
+  assert.equal(PROVIDER_PACKAGES.chatgpt, 'com.openai.chatgpt');
+  assert.equal(PROVIDER_PACKAGES.claude, 'com.anthropic.claude');
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  assert.match(f, /native\.sendToApp\(nativePkg, prompt, bytesToBase64\(bytes\)/);
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /\/atlas-video-editor\.apk/, 'Download app link');
+  const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
+  assert.match(java, /Intent\.EXTRA_STREAM/);
+  assert.match(java, /Intent\.EXTRA_TEXT/);
+  assert.match(java, /i\.setPackage\(pkg\)/);
+  assert.match(java, /FLAG_GRANT_READ_URI_PERMISSION/);
+  assert.match(java, /addJavascriptInterface\(new Bridge\(\), "AtlasNative"\)/);
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  assert.match(manifest, /package="com\.atlas\.videoeditor"/);
+  assert.match(manifest, /android:label="ATLAS Video Editor"/);
+  assert.match(manifest, /targetSdkVersion="34"/);
+});

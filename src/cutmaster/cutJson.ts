@@ -855,3 +855,30 @@ export function androidSendIntent(pkg: string, prompt: string, fallbackUrl: stri
     + `;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)}`
     + ';end';
 }
+
+/** APK native bridge (window.AtlasNative) — thakle Send direct app-e
+ *  audio attached + prompt lekha jabe, web limit nai. */
+export interface AtlasNativeBridge {
+  isNative?: () => boolean;
+  sendToApp: (pkg: string, prompt: string, audioBase64: string,
+              filename: string, mime: string) => boolean;
+}
+
+export function nativeBridge(win: unknown): AtlasNativeBridge | null {
+  const b = (win as { AtlasNative?: AtlasNativeBridge } | null)?.AtlasNative;
+  return b && typeof b.sendToApp === 'function' ? b : null;
+}
+
+/** Uint8Array → base64, boro file-eo stack overflow chara chunk-e. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 262143) { // 3-er multiple, padding majhe na
+    const chunk = bytes.subarray(i, i + 262143);
+    let s = '';
+    for (let j = 0; j < chunk.length; j += 8192) {
+      s += String.fromCharCode.apply(null, Array.from(chunk.subarray(j, j + 8192)));
+    }
+    out += btoa(s);
+  }
+  return out;
+}

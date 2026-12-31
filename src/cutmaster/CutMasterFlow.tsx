@@ -17,6 +17,7 @@ import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode
 import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
   CUT_SCENE_LABEL, PROVIDER_PACKAGES, androidSendIntent, applySceneLayout, buildBeepWav,
+  bytesToBase64, nativeBridge,
   buildCutPrompt, currentLayoutId, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
   splitParts,
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
@@ -676,6 +677,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       : pr.id === 'claude' ? `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
       : pr.id === 'gemini' ? `https://gemini.google.com/app?q=${encodeURIComponent(prompt)}`
       : `https://aistudio.google.com/prompts/new_chat?prompt=${encodeURIComponent(prompt)}`;
+    const native = nativeBridge(window);
+    const nativePkg = PROVIDER_PACKAGES[pr.id];
+    if (native && nativePkg) {
+      // APK-te achi: direct oi app-e audio attached + prompt lekha
+      // obosthay jabe, user shudhu Send chapbe.
+      const ok = native.sendToApp(nativePkg, prompt, bytesToBase64(bytes),
+        'atlas-reel-audio.wav', 'audio/wav');
+      if (ok) { setNote(`${pr.name} khulche — audio attached, prompt lekha ache, Send chapben`); return; }
+    }
     if (/Android/i.test(navigator.userAgent)) {
       // Direct oi app-ei dhukbe — share chooser ashbe na. Audio
       // download-e ready thakbe attach-er jonno, prompt EXTRA_TEXT

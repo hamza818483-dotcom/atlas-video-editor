@@ -43,6 +43,9 @@ export default function App() {
         />
       </main>
       <footer className="mx-auto flex w-full max-w-[1600px] flex-wrap gap-4 px-4 pb-6 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+        {!(window as unknown as { AtlasNative?: unknown }).AtlasNative && (
+          <a className="font-semibold" href="/atlas-video-editor.apk" download>Download app</a>
+        )}
         <details><summary className="cursor-pointer font-semibold">Help</summary>
           <p className="mt-1 max-w-[420px]">Edit a video → Template choose → video upload → frame thik → model choose kore Send → AI answer paste → Open in editor → Make MP4.</p></details>
         <details><summary className="cursor-pointer font-semibold">Privacy</summary>

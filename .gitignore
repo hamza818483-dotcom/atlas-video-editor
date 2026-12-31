@@ -6,3 +6,4 @@ dist/
 *.tsbuildinfo
 deploy_pages.py
 .DS_Store
+android/build/
