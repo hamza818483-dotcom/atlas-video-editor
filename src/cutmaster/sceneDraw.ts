@@ -1047,10 +1047,10 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     if (q) {
       let qSize = 40 * s.textScale;
       ctx.font = `800 ${qSize}px ${font}`;
-      const maxQW = STAGE_W - 150;
+      const maxQW = STAGE_W - 240; // AI pill tapered ends, text vitore thakbe (real QA 2026-12-31)
       const qw0 = ctx.measureText(q).width;
-      if (qw0 > maxQW) { qSize = Math.max(24, qSize * (maxQW / qw0)); ctx.font = `800 ${qSize}px ${font}`; }
-      const qw = Math.min(STAGE_W - 90, ctx.measureText(q).width + 58);
+      if (qw0 > maxQW) { qSize = Math.max(22, qSize * (maxQW / qw0)); ctx.font = `800 ${qSize}px ${font}`; }
+      const qw = Math.min(STAGE_W - 70, ctx.measureText(q).width + 150);
       const qh = qSize + 30;
       const qx = STAGE_W / 2 - qw / 2, qy = total > 1 ? 82 : 44;
       ctx.save();
@@ -1313,7 +1313,7 @@ function drawLines(
       const t = (local - start) / 0.34;
       if (t <= 0 && normalT) {
         // Karaoke dim: bola hoy nai word halka dim dekhabe
-        ctx.save(); ctx.globalAlpha *= 0.32; ctx.font = `${style.font.weight} ${sizes[i] * fit}px ${font}`;
+        ctx.save(); ctx.globalAlpha *= 0.58; ctx.font = `${style.font.weight} ${sizes[i] * fit}px ${font}`; // real QA: 0.32-e pora jeto na
         ctx.textAlign = 'center'; ctx.fillStyle = w.x ? '#F97316' : '#FFFFFF';
         ctx.fillText(w.t, x + (widths[i] * fit) / 2, y); ctx.restore();
       }
@@ -1350,7 +1350,10 @@ function drawLines(
         const bare = w.t.replace(/[।,?!ঃ]/g, '');
         // Rapid-fire: "na" choto yellow box-e kalo lekha
         if (normalT && bare === 'না') {
-          const bw = widths[i] * fit * 0.92, bh = size * 1.05;
+          // Real QA: hero size-e text box overflow korto — choto font, box padding shoho
+          const naSize = Math.min(size, base * 1.15);
+          ctx.font = `${style.font.weight} ${naSize}px ${font}`;
+          const bw = ctx.measureText(w.t).width + 52, bh = naSize * 1.55;
           ctx.shadowBlur = 0;
           if (!drawAi(ctx, 'pill-yellow', textCx - bw / 2 - 4, y + (1 - fade) * 24 - bh / 2 - 3, bw + 8, bh + 6)) {
             ctx.fillStyle = '#F5B301';
