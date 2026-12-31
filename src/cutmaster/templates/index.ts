@@ -39,7 +39,7 @@ export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
       correct: '#4ADE80', wrong: '#F87171' },
     gradient: { from: '#12325E', via: '#0A1B38', to: '#050B18', angle: 170 },
     font: { display: '"Hind Siliguri",sans-serif', subtitle: '"Hind Siliguri",sans-serif', weight: 700, heroScale: 1.1 },
-    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 20 },
+    layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 20 },
     animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
     // Locked daily subtitle: white, current word purple #793CD5 box,
     // niche low-opacity black gradient scrim + black-glass box.
