@@ -306,9 +306,9 @@ test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async (
   const { sfxSchedule } = await import('../src/cutmaster/sfx.ts');
   const mk=(type,start,end,payload={})=>({id:type+start,type,start,end,payload,lines:[],transcript:'x'});
   const sched=sfxSchedule([mk('full',0,3),mk('counter',3,6),mk('compose',6,9),mk('checks',9,12,{rows:[{text:'a',ok:true},{text:'b',ok:true}]})]);
-  assert.ok(sched.some(e=>e.kind==='whoosh'&&e.at===3));
+  assert.ok(sched.some(e=>e.kind==='whoosh'&&e.at===0)); assert.ok(sched.some(e=>e.kind==='riser'&&e.at===3),'counter alada');
   assert.ok(sched.some(e=>e.kind==='ding'));
-  assert.ok(sched.filter(e=>e.kind==='tick').length>=6);
+  assert.ok(sched.filter(e=>e.kind==='type').length>=6);
   assert.ok(sched.some(e=>e.kind==='send'));
   const draw=readFileSync('src/cutmaster/sceneDraw.ts','utf8');
   assert.ok(draw.includes('morphT')&&draw.includes('easeInOutCubic'));
@@ -377,7 +377,7 @@ test('Zoom lock: desktop mode-eo zoom in hobe na (LMS moto)', () => {
   assert.match(main, /touches\.length>1/);
 });
 
-test('exact marking crop + prottek screen change whoosh', async () => {
+test('exact marking crop + screen change type onujayi sfx', async () => {
   const { markingCrop, ringGeometry, guideTransform } = await import('../src/cutmaster/sceneDraw.ts');
   const f = { mode:'ring', ringSize:40, zoom:1, offsetX:0, offsetY:0, ringX:0.5, ringY:0.3 };
   const c = markingCrop(f, 720, 1280);
@@ -387,7 +387,7 @@ test('exact marking crop + prottek screen change whoosh', async () => {
   const { sfxSchedule } = await import('../src/cutmaster/sfx.ts');
   const mk=(type,start,end)=>({id:type+start,type,start,end,lines:[],payload:{},transcript:''});
   const whoosh = sfxSchedule([mk('full',0,3),mk('chat',3,6),mk('counter',6,9)]).filter(e=>e.kind==='whoosh');
-  assert.equal(whoosh.length, 3);
+  assert.equal(whoosh.length, 1, 'shudhu full-e whoosh, baki alada');
 });
 
 test('prompt 100% CutMaster structure + double kotha na', async () => {
@@ -498,4 +498,16 @@ test('Text paltale font animation style thake k x preserve', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(f, /old \? \{ t, k: old\.k, x: old\.x \}/);
   assert.match(f, /textToLines\(e\.target\.value, hero, sc\.lines\)/);
+});
+
+test('SFX type onujayi alada, sob whoosh na', async () => {
+  const { sfxForScene } = await import('../src/cutmaster/sfx.ts');
+  const mk = (type, payload={}) => ({ id:type, index:0, type, start:0, end:3, transcript:'x y z', lines:[], payload });
+  const kinds = {};
+  for (const t of ['full','chat','counter','chart','toggle','steps','checks','network','crowd','compose'])
+    kinds[t] = [...new Set(sfxForScene(mk(t,{messages:[1,2],rows:[{ok:true}],nodes:[1,2,3]}),false).map(e=>e.kind))];
+  assert.deepEqual(kinds.chat,['bubble']); assert.deepEqual(kinds.network,['chime']);
+  assert.deepEqual(kinds.crowd,['cheer']); assert.ok(kinds.compose.includes('type')&&kinds.compose.includes('send'));
+  assert.ok(!kinds.chat.includes('whoosh')&&!kinds.network.includes('whoosh'));
+  const steps=sfxForScene(mk('steps',{count:3}),false); assert.ok(steps[2].pitch>steps[0].pitch,'pitch bare');
 });

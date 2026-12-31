@@ -481,7 +481,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     } catch { return null; }
   }, [voiceVol, cleanedVoice]);
 
-  const playSfx = useCallback((kind: SfxKind, gainMul = 1) => {
+  const playSfx = useCallback((kind: SfxKind, gainMul = 1, pitch = 1) => {
     const st = stateRef.current;
     if (!st.sfxOn || st.sfxVol <= 0) return;
     try {
@@ -511,13 +511,20 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
         src.connect(bp); bp.connect(g); g.connect(master); src.start(t0);
       };
-      if(kind==='whoosh') noise(0.28,400,2400,0.9);
-      else if(kind==='send'){ noise(0.22,900,3200,0.7); tone(700,1400,0.18,'sine',0.4); }
-      else if(kind==='riser') tone(300,900,0.5,'sine',0.5);
-      else if(kind==='ding'){ tone(1318,1318,0.35,'sine',0.8); tone(1975,1975,0.28,'sine',0.35); }
-      else if(kind==='click'){ tone(1800,900,0.06,'square',0.35); tone(500,300,0.08,'sine',0.6,0.02); }
-      else if(kind==='tick') tone(1100,800,0.05,'sine',0.5);
-      else tone(520,240,0.14,'sine',0.9); // pop
+      // Prottek type alada recipe: waveform/envelope/pitch alada
+      if(kind==='whoosh') noise(0.3,350,2600,0.85);
+      else if(kind==='send'){ noise(0.2,900,3400,0.65); tone(650,1500,0.2,'sine',0.4); }
+      else if(kind==='riser'){ tone(280*pitch,980*pitch,0.55,'triangle',0.5); noise(0.5,500,2200,0.18); }
+      else if(kind==='ding'){ tone(1318*pitch,1318*pitch,0.38,'sine',0.8); tone(1975*pitch,1975*pitch,0.3,'sine',0.32,0.015); }
+      else if(kind==='chime'){ tone(880*pitch,880*pitch,0.42,'sine',0.55); tone(1320*pitch,1320*pitch,0.34,'sine',0.28,0.03); }
+      else if(kind==='click'){ tone(1900,850,0.055,'square',0.32); tone(520,280,0.09,'sine',0.65,0.025); }
+      else if(kind==='tick') tone(1250*pitch,900*pitch,0.045,'triangle',0.55);
+      else if(kind==='type'){ noise(0.035,1800*pitch,2600*pitch,0.5); tone(700*pitch,500*pitch,0.03,'square',0.14); }
+      else if(kind==='bubble') tone(420*pitch,880*pitch,0.16,'sine',0.8);
+      else if(kind==='cheer'){ noise(0.7,700*pitch,1500*pitch,0.55); tone(520*pitch,780*pitch,0.5,'triangle',0.2); }
+      else if(kind==='thump') tone(150,62,0.24,'sine',0.95);
+      else if(kind==='sweep'){ tone(720*pitch,300*pitch,0.28,'sawtooth',0.22); noise(0.24,1600,500,0.3); }
+      else tone(560*pitch,230*pitch,0.14,'sine',0.9); // pop
     } catch { /* sfx optional */ }
   }, []);
 
@@ -548,7 +555,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         for (const e of sched) {
           const key = e.at.toFixed(2) + e.kind;
           // crossing: silence jump/frame drop-eo scene change SFX miss hobe na
-          if (e.at > prev - 0.02 && e.at <= t && t - e.at < 1.5 && !firedSfxRef.current.has(key)) { firedSfxRef.current.add(key); playSfx(e.kind, e.gain); }
+          if (e.at > prev - 0.02 && e.at <= t && t - e.at < 1.5 && !firedSfxRef.current.has(key)) { firedSfxRef.current.add(key); playSfx(e.kind, e.gain, e.pitch || 1); }
         }
         if (firedSfxRef.current.size > 400) firedSfxRef.current.clear();
       }
