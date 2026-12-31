@@ -193,7 +193,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const framingLiveRef = useRef<Framing>(FACE_SAFE_DEFAULT);
   const framingDragRef = useRef(false);
   const overlaysLiveRef = useRef<SceneOverlay[]>([]);
-  const sfxCacheRef = useRef<{ scenes: unknown; sched: ReturnType<typeof sfxSchedule> } | null>(null);
+  const sfxCacheRef = useRef<{ scenes: unknown; words: unknown; sched: ReturnType<typeof sfxSchedule> } | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const ctxCanvasRef = useRef<HTMLCanvasElement | null>(null); // canvas remount hole notun ctx, nahole kalo preview
   const downPosRef = useRef<{x:number;y:number}|null>(null);
@@ -723,8 +723,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       const scene = st.scenes.find((s: ResolvedScene) => t >= s.start && t < s.end) || st.scenes[st.scenes.length - 1] || null;
       if (scene && scene.id !== lastSceneRef.current) lastSceneRef.current = scene.id;
       if (!v.paused && st.scenes?.length) {
-        if (sfxCacheRef.current?.scenes !== st.scenes)
-          sfxCacheRef.current = { scenes: st.scenes, sched: sfxSchedule(st.scenes) };
+        if (sfxCacheRef.current?.scenes !== st.scenes || sfxCacheRef.current?.words !== st.words)
+          sfxCacheRef.current = { scenes: st.scenes, words: st.words, sched: sfxSchedule(st.scenes, st.words) };
         const sched = sfxCacheRef.current!.sched;
         const prev = prevTimeRef.current;
         for (const e of sched) {

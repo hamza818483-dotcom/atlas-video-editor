@@ -824,3 +824,48 @@ test('balance + font contrast: lekha/screen majhe, halka bg-te dark font', async
   assert.match(d, /contrastTextColor\(bgCol, style\.colors\.fg\)/);
   assert.doesNotMatch(d, /y: 70, w: STAGE_W - 96, h: 300/, 'lekha ekdom upore area nai');
 });
+
+test('word animation portion: inline icon na, real segment exact word time-e', async () => {
+  const { wordAnimations, activeWordAnimation, wordAnimationRect, spokenNumber } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const { sfxForScene } = await import('../src/cutmaster/sfx.ts');
+  const mk = (words, start=10, end=14) => ({ id:'x', index:0, type:'full', start, end,
+    transcript:words.join(' '), lines:[{words:words.map(t=>({t}))}], payload:{} });
+  const timed = (words, start=10) => words.map((word,i)=>({ n:i, word, start:start+i*0.5, end:start+i*0.5+0.4 }));
+  // Screenshot case: onek beshi upokar -> ekta graph portion, beshi word-er somoy
+  const words1 = ['আসসালামু','আলাইকুম','অনেক','বেশি','উপকার','হবে'];
+  const a1 = wordAnimations(mk(words1), timed(words1));
+  assert.equal(a1.length, 1, 'eki kind ekta portion-i');
+  assert.equal(a1[0].kind, 'up');
+  assert.equal(a1[0].word, 'বেশি');
+  assert.ok(Math.abs(a1[0].start - 1.5) < 0.01, 'exact spoken word time: ' + a1[0].start);
+  assert.equal(activeWordAnimation(a1, 1.4), null, 'word ashar age portion na');
+  assert.equal(activeWordAnimation(a1, 1.5).kind, 'up');
+  // SFX-o thik oi moment-e
+  const riser = sfxForScene(mk(words1), false, timed(words1)).find(e=>e.kind==='riser');
+  assert.ok(riser && Math.abs(riser.at - 11.5) < 0.01, 'SFX exact word moment-e: ' + riser?.at);
+  // Platform badge, poriborton change, tick, number counter
+  assert.equal(wordAnimations(mk(['Telegram','channel']), timed(['Telegram','channel']))[0].platform, true);
+  assert.equal(wordAnimations(mk(['পরিবর্তন','আসবে']), timed(['পরিবর্তন','আসবে']))[0].kind, 'swap');
+  assert.equal(wordAnimations(mk(['সঠিক','উত্তর']), timed(['সঠিক','উত্তর']))[0].kind, 'check');
+  const num = wordAnimations(mk(['২৫টা','ফ্রি']), timed(['২৫টা','ফ্রি']));
+  assert.equal(spokenNumber('২৫'), 25);
+  assert.ok(num.some(a=>a.kind==='gift'), 'free gift portion');
+  const num2 = wordAnimations(mk(['25','marks']), timed(['25','marks']));
+  assert.equal(num2[0].kind, 'counter'); assert.equal(num2[0].value, 25);
+  // Portion card: content-fit, face-er niche, screen-er vitore
+  const rect = wordAnimationRect({ x:48, y:742, w:624, h:406 });
+  assert.ok(rect.y >= 900 && rect.y + rect.h <= 1160, 'portion lekhar niche, subtitle-er upore');
+  assert.ok(rect.w <= 460 && rect.h <= 158, 'boro faka card na');
+  assert.ok(rect.x >= 0 && rect.x + rect.w <= 720);
+  // Inline icon code nai, portion draw ache
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.doesNotMatch(d, /pIcon/, 'word-er majhe inline icon nai');
+  assert.doesNotMatch(d, /wordIcon\(w\.t\)/, 'lekhar width-e icon-er jayga nai');
+  assert.match(d, /function drawWordAnimation/);
+  assert.match(d, /wordAnimations\(scene, s\.words\)/);
+  assert.match(d, /Graph portion: bar bare/);
+  assert.match(d, /Before-after change portion/);
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /sfxSchedule\(st\.scenes, st\.words\)/, 'SFX exact timing words shoho');
+});

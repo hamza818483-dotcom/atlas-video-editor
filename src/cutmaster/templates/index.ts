@@ -39,7 +39,7 @@ export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
       correct: '#4ADE80', wrong: '#F87171' },
     gradient: { from: '#12325E', via: '#0A1B38', to: '#050B18', angle: 170 },
     font: { display: '"Hind Siliguri",sans-serif', subtitle: '"Hind Siliguri",sans-serif', weight: 700, heroScale: 1.1 },
-    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 20 },
+    layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 20 },
     animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
     // Locked daily subtitle: white, current word purple #793CD5 box,
     // niche low-opacity black gradient scrim + black-glass box.
@@ -73,7 +73,7 @@ export const TEMPLATE_SKILLS: TemplateSkill[] = [
   { id: 'motion', name: 'Motion design', use: 'scene morph, easing, word stagger, tick draw', appliesTo: 'sob scene change' },
   { id: 'typography', name: 'Video typography', use: 'hero word gradient, font weight, line fit', appliesTo: 'lines/subtitle' },
   { id: 'sfx', name: 'Sound design', use: 'type onujayi alada SFX + word relevant SFX', appliesTo: 'scene + keyword' },
-  { id: 'word-icon', name: 'Word icon', use: 'platform/unnati/poriborton icon shoho lekha', appliesTo: 'lines' },
+  { id: 'word-icon', name: 'Word animation', use: 'relevant word-e alada animation portion: graph/change/badge/tick/counter, inline icon na', appliesTo: 'lines' },
   { id: 'framing', name: 'Face framing', use: 'circular/rectangular marking onujayi crop', appliesTo: 'video box' },
   { id: 'overlay', name: 'Premium overlay', use: 'content onujayi choto glass box, mukh khola', appliesTo: 'full scene' },
   { id: 'mobile-frame', name: 'Mobile frame', use: 'majhe majhe phone frame-e choto video', appliesTo: 'full scene majhe' },

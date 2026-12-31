@@ -1,10 +1,11 @@
 /** Scene-type SFX: prottek type-er alada sound (CutMaster moto),
  *  sob scene-e eki whoosh na. Pitch sequence-e bare, tai porpor
  *  tick/pop-o eki lagbe na. */
-import type { ResolvedScene } from './cutJson';
+import type { ResolvedScene, TimedCutWord } from './cutJson';
+import { wordAnimations } from './sceneDraw.ts';
 export type SfxKind = 'whoosh'|'pop'|'ding'|'tick'|'click'|'send'|'riser'|'chime'|'cheer'|'thump'|'sweep'|'bubble'|'type';
 export interface SfxEvent { at: number; kind: SfxKind; gain: number; pitch?: number }
-export function sfxForScene(scene: ResolvedScene, isFirst: boolean): SfxEvent[] {
+export function sfxForScene(scene: ResolvedScene, isFirst: boolean, words: TimedCutWord[] = []): SfxEvent[] {
   const ev: SfxEvent[] = [];
   const span = Math.max(0.3, scene.end - scene.start);
   const p = scene.payload || {};
@@ -55,22 +56,22 @@ export function sfxForScene(scene: ResolvedScene, isFirst: boolean): SfxEvent[] 
     default:
       ev.push({ at: scene.start + 0.03, kind: 'pop', gain: 0.55 });
   }
-  // Word relevant SFX: unnati riser, poriborton whoosh+click,
-  // free/sothik ding, bhul sweep, platform pop. Max 2/scene.
-  const words = (scene.lines || []).flatMap((l: any) => l.words.map((w: any) => String(w.t).toLowerCase()));
-  const total = Math.max(1, words.length);
-  let added = 0;
-  words.forEach((w: string, i: number) => {
-    if (added >= 2) return;
-    const when = scene.start + span * (0.15 + 0.7 * (i / total));
-    if (['উন্নতি','উন্নত','বৃদ্ধি','বাড়বে','growth'].includes(w)) { ev.push({ at: when, kind: 'riser', gain: 0.5, pitch: 1.2 }); added++; }
-    else if (['পরিবর্তন','বদল','change'].includes(w)) { ev.push({ at: when, kind: 'whoosh', gain: 0.5 }); ev.push({ at: when + 0.18, kind: 'click', gain: 0.7 }); added++; }
-    else if (['ফ্রি','free','সঠিক'].includes(w)) { ev.push({ at: when, kind: 'ding', gain: 0.6, pitch: 1.15 }); added++; }
-    else if (w === 'ভুল') { ev.push({ at: when, kind: 'sweep', gain: 0.5 }); added++; }
-    else if (['facebook','youtube','whatsapp','instagram','tiktok','telegram','ফেসবুক','ইউটিউব'].includes(w)) { ev.push({ at: when, kind: 'pop', gain: 0.55, pitch: 1.2 }); added++; }
-  });
+  // Word animation SFX: portion jekhane shuru, sound-o thik shei
+  // moment-e (spoken word timing thakle exact, na thakle reveal time).
+  // Animated scene-e scene-er nijer SFX-i ache, double na.
+  if (scene.type === 'full') {
+    for (const a of wordAnimations(scene, words)) {
+      const when = scene.start + a.start;
+      if (a.kind === 'up') ev.push({ at: when, kind: 'riser', gain: 0.5, pitch: 1.2 });
+      else if (a.kind === 'swap') { ev.push({ at: when, kind: 'whoosh', gain: 0.5 }); ev.push({ at: when + 0.18, kind: 'click', gain: 0.7 }); }
+      else if (a.kind === 'check' || a.kind === 'gift') ev.push({ at: when, kind: 'ding', gain: 0.6, pitch: 1.15 });
+      else if (a.kind === 'cross') ev.push({ at: when, kind: 'sweep', gain: 0.5 });
+      else if (a.kind === 'counter') ev.push({ at: when, kind: 'tick', gain: 0.55, pitch: 1.1 });
+      else ev.push({ at: when, kind: 'pop', gain: 0.55, pitch: 1.2 });
+    }
+  }
   return ev.sort((a, b) => a.at - b.at);
 }
-export function sfxSchedule(scenes: ResolvedScene[]): SfxEvent[] {
-  return scenes.flatMap((s, i) => sfxForScene(s, i === 0)).sort((a, b) => a.at - b.at);
+export function sfxSchedule(scenes: ResolvedScene[], words: TimedCutWord[] = []): SfxEvent[] {
+  return scenes.flatMap((s, i) => sfxForScene(s, i === 0, words)).sort((a, b) => a.at - b.at);
 }
