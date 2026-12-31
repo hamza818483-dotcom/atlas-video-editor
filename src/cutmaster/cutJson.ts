@@ -649,7 +649,7 @@ export function scenesFromSpeech(
 }
 
 /* ------------------------------------------------------------------ */
-/* 23 scene layouts (Animation tab, per-scene filtered 11-15)          */
+/* 24 scene layouts (Animation tab, per-scene filtered 11-15)          */
 /* ------------------------------------------------------------------ */
 
 export interface SceneLayoutDef {
@@ -661,7 +661,7 @@ export interface SceneLayoutDef {
   patch?: Partial<CutScene>;
 }
 
-/** CutMaster Animation union (23) — order hubuhu picker-er moto. */
+/** CutMaster Animation union (23) + Side text (user 2026-12-31: screen pashe, lekha dane). */
 export const SCENE_LAYOUTS: SceneLayoutDef[] = [
   { id: 'full-screen', label: 'Full screen', type: 'full', layout: 'full' },
   { id: 'message', label: 'Message', type: 'chat', layout: 'ring' },
@@ -681,6 +681,7 @@ export const SCENE_LAYOUTS: SceneLayoutDef[] = [
   { id: 'going-up', label: 'Going up', type: 'chart', layout: 'ring', patch: { direction: 'up', lineChart: true } },
   { id: 'going-down', label: 'Going down', type: 'chart', layout: 'ring', patch: { direction: 'down', lineChart: true } },
   { id: 'reels-screen', label: 'Reels screen', type: 'full', layout: 'mobile' },
+  { id: 'side-text', label: 'Side text', type: 'full', layout: 'square-left' },
   { id: 'number', label: 'Number', type: 'counter', layout: 'ring' },
   { id: 'steps', label: 'Steps', type: 'steps', layout: 'ring' },
   { id: 'chart', label: 'Chart', type: 'chart', layout: 'ring' },
@@ -694,15 +695,15 @@ export const LAYOUT_VIDEO_MODE: Record<string, ResolvedScene['layout']> =
 /** Per-scene content onujayi filter (CutMaster moto 11-15, fixed 17 na,
  *  duplicate na). Current layout list-e thakbei (highlight-er jonno). */
 const LAYOUT_SETS: Record<CutSceneType, string[]> = {
-  full: ['full-screen', 'message', 'write-send', 'crowd', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'before-after', 'reels-screen'],
-  chat: ['full-screen', 'message', 'write-send', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'reels-screen'],
-  compose: ['full-screen', 'message', 'write-send', 'icon', 'text-top', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'steps', 'reels-screen'],
-  counter: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'going-up', 'going-down', 'chart', 'number', 'reels-screen'],
+  full: ['full-screen', 'message', 'write-send', 'side-text', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'before-after', 'reels-screen'],
+  chat: ['full-screen', 'message', 'write-send', 'side-text', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'reels-screen'],
+  compose: ['full-screen', 'message', 'write-send', 'side-text', 'icon', 'text-top', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'steps', 'reels-screen'],
+  counter: ['full-screen', 'message', 'side-text', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'steps', 'list', 'going-up', 'going-down', 'chart', 'number', 'reels-screen'],
   chart: ['full-screen', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'steps', 'list', 'going-up', 'going-down', 'chart', 'before-after', 'reels-screen'],
   toggle: ['full-screen', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'before-after', 'switch', 'right-wrong'],
-  steps: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'list', 'steps', 'number', 'chart', 'reels-screen'],
+  steps: ['full-screen', 'message', 'side-text', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'list', 'steps', 'number', 'chart', 'reels-screen'],
   network: ['full-screen', 'message', 'crowd', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'reels-screen'],
-  checks: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'before-after', 'right-wrong', 'reels-screen'],
+  checks: ['full-screen', 'message', 'side-text', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'before-after', 'right-wrong', 'reels-screen'],
   crowd: ['full-screen', 'message', 'crowd', 'crowd-thins', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'tick-list', 'steps', 'reels-screen'],
 };
 
@@ -741,6 +742,7 @@ export function currentLayoutId(scene: ResolvedScene): string {
     case 'toggle': return pay.beforeAfter ? 'before-after' : 'switch';
     default:
       if (scene.layout === 'mobile') return 'reels-screen';
+      if (scene.layout === 'square-left') return 'side-text';
       if (pay.position === 'top') return 'text-top';
       if (pay.position === 'middle') return 'text-middle';
       if (pay.zoom) return 'zoom-in';

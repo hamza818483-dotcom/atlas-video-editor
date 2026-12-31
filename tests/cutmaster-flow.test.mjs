@@ -126,8 +126,13 @@ test('style registry is pluggable: partial JSON config becomes a style', () => {
   assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
 });
 
-test('Animation 23 layout, per-scene filter 11-15, duplicate na', () => {
-  assert.equal(SCENE_LAYOUTS.length, 23);
+test('Animation 24 layout (23 + Side text), per-scene filter 11-15, duplicate na', async () => {
+  assert.equal(SCENE_LAYOUTS.length, 24);
+  const { sceneVideoMode, FACE_SAFE_DEFAULT } = await import('../src/cutmaster/sceneDraw.ts');
+  const reels = applySceneLayout({ id:'s', index:0, type:'full', start:0, end:3, transcript:'x', lines:[], wordStart:0, wordEnd:1, payload:{type:'full',at:0} }, SCENE_LAYOUTS.find((l) => l.id === 'reels-screen'));
+  assert.equal(sceneVideoMode(reels, FACE_SAFE_DEFAULT), 'mobile', 'Reels phone frame, full override na');
+  const side = applySceneLayout(reels, SCENE_LAYOUTS.find((l) => l.id === 'side-text'));
+  assert.equal(sceneVideoMode(side, FACE_SAFE_DEFAULT), 'square-left', 'Side text screen pashe lekha dane');
   const base = { id: 's1', index: 0, type: 'full', start: 0, end: 3, transcript: 'সবাই ভুল করে থাকে', lines: [], wordStart: 0, wordEnd: 3, payload: { type: 'full', at: 0 } };
   assert.equal(layoutsForScene(base).length, 15);
   const withNum = { ...base, transcript: '৯০ শতাংশ ভুল কমে যাবে' };
@@ -803,8 +808,8 @@ test('network mismatch: card choto, label star dhake na, tofu icon na, counter f
   const mk = (type, payload={}, lines=[{words:[{t:'x'}]}]) =>
     ({ id:type, index:0, type, start:0, end:3, transcript:'x', lines, payload });
   const net = overlayArea(mk('network', { nodes:[{icon:'book',label:'Physics'}] }));
-  assert.ok(net.h <= 380, 'network card content-fit choto, boro faka na: ' + net.h);
-  assert.ok(net.w <= 560 && net.y >= 1280 * 0.58, 'pashe choto, buker niche');
+  assert.ok(net.h <= 460, 'network card content-fit, label overlap na: ' + net.h);
+  assert.ok(net.w <= 600 && net.y >= 1280 * 0.5, 'pashe choto, buker niche');
   const counter = overlayArea(mk('counter', { to:100, suffix:'%' }));
   assert.ok(counter.h <= 360, 'counter card choto: ' + counter.h);
   // 3 node: Physics upore, label upore — centre star label dhakbe na
@@ -844,10 +849,10 @@ test('balance + font contrast: lekha/screen majhe, halka bg-te dark font', async
     await import('../src/cutmaster/sceneDraw.ts');
   const top = { type:'full', payload:{ position:'top' }, lines:[{words:[{t:'x'}]}] };
   const area = balancedContentArea(top);
-  assert.ok(area.y >= 200 && area.y + area.h <= 560, 'lekha ekdom upore na, screen-er kache balanced');
+  assert.ok(area.y <= 80 && area.y + area.h <= 340, 'text-top caption band upore, mukh dhake na');
   const fr = { mode:'ring', ringSize:59, zoom:1, offsetX:0, offsetY:0 };
   const r = videoRect('ring', top, fr);
-  assert.ok(r.y - (area.y + area.h) <= 60, 'majhe bishal faka na');
+  assert.ok(r.y + r.h > area.y + area.h, 'screen band-er nicheo ache');
   assert.ok(r.y + r.h <= 1280 - 180, 'screen ekdom niche na');
   // Studio halka bg: dark font; dark bg: light font
   assert.equal(contrastTextColor('#F4F4F5', '#FFFFFF'), '#17181C');
@@ -920,7 +925,7 @@ test('scene list one row compact + button text-fit size', () => {
   assert.match(css, /\.cm-btn-sm\{ min-height:30px; padding:2px 8px/, 'scene button aro choto');
 });
 
-test('Animation 23/23 layout apply + current highlight + render distinct', async () => {
+test('Animation 24/24 layout apply + current highlight + render distinct', async () => {
   const { currentLayoutId } = await import('../src/cutmaster/cutJson.ts');
   const { drawSceneFrame } = await import('../src/cutmaster/sceneDraw.ts');
   const base = {
@@ -955,7 +960,7 @@ test('Animation 23/23 layout apply + current highlight + render distinct', async
     assert.ok(ops > 25, def.id + ' render ops ' + ops);
     signatures.add(texts.join('|'));
   }
-  assert.ok(signatures.size >= 20, 'layout gula alada render: ' + signatures.size + '/23');
+  assert.ok(signatures.size >= 21, 'layout gula alada render: ' + signatures.size + '/24');
 });
 
 test('JSON type alias number/message/icon coerce na', () => {

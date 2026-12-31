@@ -124,8 +124,9 @@ export function readableAccent(accent: string, bg: string): string {
 /** Balance: lekha upore + screen niche hole majhe bishal faka na —
  *  content area ar video mile frame-er majhe balanced group. */
 export function balancedContentArea(scene: ResolvedScene) {
-  if (scene.payload?.position === 'top') return { x: 48, y: 248, w: STAGE_W - 96, h: 272 };
-  return { x: 48, y: 452, w: STAGE_W - 96, h: 360 };
+  if (scene.payload?.position === 'top') return { x: 48, y: 64, w: STAGE_W - 96, h: 252 };
+  // Middle band video box-er niche, chin/mukh dhake na
+  return { x: 48, y: 566, w: STAGE_W - 96, h: 330 };
 }
 
 /** Hex colour halka/garo (banner gradient-er ditiyo pranto). */
@@ -158,7 +159,7 @@ export function ringGeometry(ringSize: number, ringX = 0.5, ringY = 302 / STAGE_
 }
 export function boxGeometry(mode: VideoMode, ringSize: number) {
   const { d } = ringGeometry(ringSize);
-  if (mode === 'square-left') { const size = d * 0.75; return { x: 196 - size / 2, y: 310 - size / 2, w: size, h: size }; }
+  if (mode === 'square-left') { void d; const w = 296 + clampRingSize(ringSize) * 0.75; const h = w * 1.6875; return { x: 196 - w / 2, y: 570 - h / 2, w, h }; } // screen pashe (bame), lekha dane
   if (mode === 'mobile') { const w = Math.min(320, d * 0.58), h = w * 1.8; return { x: STAGE_W / 2 - w / 2, y: 84, w, h }; }
   const w = d * 0.9, h = w * (800 / 380);
   return { x: STAGE_W / 2 - w / 2, y: 456 - h / 2, w, h };
@@ -258,7 +259,7 @@ export function sceneArea(mode: VideoMode, ringSize: number, scene?: ResolvedSce
     const y = Math.min(760, videoBottom + 34);
     return { x: 40, y, w: STAGE_W - 80, h: STAGE_H - 70 - y };
   }
-  if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
+  if (mode === 'square-left') return { x: 388, y: 300, w: STAGE_W - 388 - 36, h: 540 };
   if (mode === 'mobile') {
     const b = boxGeometry('mobile', ringSize);
     const y = Math.min(820, b.y + b.h + 36);
@@ -282,8 +283,8 @@ export function overlayArea(scene: ResolvedScene) {
     case 'steps': { const n = Math.min(5, Math.max(2, pay.count || scene.lines.length || 3)); h = n * 104 + (n - 1) * 14 + 16; break; }
     case 'checks': { const n = Math.min(5, Math.max(1, pay.rows?.length || 1)); h = n * 104 + (n - 1) * 14 + 16; break; }
     // Card content-fit: boro faka glass card na (user 2026-12-31).
-    case 'network': h = linesH + 268; w = STAGE_W - 180; break;
-    case 'crowd': h = linesH + 272; w = STAGE_W - 160; break;
+    case 'network': h = linesH + 350; w = STAGE_W - 140; break;
+    case 'crowd': h = linesH + 330; w = STAGE_W - 140; break;
     case 'compose': h = linesH + 196; w = STAGE_W - 160; break;
   }
   h = Math.min(520, Math.max(205, h));
@@ -345,6 +346,9 @@ export function videoRect(mode: VideoMode, scene: ResolvedScene | null, framing:
  *  choto-boro hoy na. */
 export function sceneVideoMode(scene: ResolvedScene | null, framing: Framing): VideoMode {
   if (!scene) return framing.mode;
+  // Explicit Animation layout (reels mobile / side square-left) full
+  // type holeo jitbe — age full override kore phone frame asto na.
+  if (scene.layout && scene.layout !== 'full') return scene.layout;
   if (scene.type === 'full' && !scene.payload?.position) return 'full';
   return scene.layout || 'full';
 }
@@ -1012,7 +1016,12 @@ function drawLines(
     return null;
   };
   const revealStarts = monotonicReveal(
-    lines.flatMap((l) => l.words).map((w, i) => wordRevealStart(i, spokenAt(w.t), span)),
+    lines.flatMap((l) => l.words).map((w, i) => {
+      const st = wordRevealStart(i, spokenAt(w.t), span);
+      // Caption band (top/middle) khali solid box dekhabe na: lekha
+      // scene shurutei stagger-e ashe.
+      return scene.payload?.position ? Math.min(st, 0.1 + i * 0.1) : st;
+    }),
   );
   const lineHeights = lines.map((line) => Math.max(...line.words.map((w) => base * (w.x ? 1.5 : w.k ? 1.24 : 0.94)), base) * 1.18);
   const totalH = lineHeights.reduce((a, b) => a + b, 0);
@@ -1182,9 +1191,12 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: num
     case 'cross': ctx.beginPath(); ctx.moveTo(x - r * 0.5, y - r * 0.5); ctx.lineTo(x + r * 0.5, y + r * 0.5); ctx.moveTo(x + r * 0.5, y - r * 0.5); ctx.lineTo(x - r * 0.5, y + r * 0.5); ctx.stroke(); break;
     case 'clock': ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 0.5); ctx.moveTo(x, y); ctx.lineTo(x + r * 0.38, y + r * 0.2); ctx.stroke(); break;
-    case 'gift': rr(ctx, x - r * 0.65, y - r * 0.15, r * 1.3, r * 0.95, 6); ctx.fill();
-      rr(ctx, x - r * 0.75, y - r * 0.45, r * 1.5, r * 0.34, 6); ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; rr(ctx, x - r * 0.1, y - r * 0.45, r * 0.2, r * 1.25, 3); ctx.fill(); break;
+    case 'gift': // bow shoho gift box — pause icon-er moto lagbe na
+      ctx.beginPath(); ctx.ellipse(x - r * 0.34, y - r * 0.72, r * 0.34, r * 0.2, -0.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x + r * 0.34, y - r * 0.72, r * 0.34, r * 0.2, 0.6, 0, Math.PI * 2); ctx.stroke();
+      rr(ctx, x - r * 0.78, y - r * 0.48, r * 1.56, r * 0.36, 6); ctx.fill();
+      rr(ctx, x - r * 0.66, y - r * 0.08, r * 1.32, r * 0.92, 6); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; rr(ctx, x - r * 0.11, y - r * 0.48, r * 0.22, r * 1.32, 3); ctx.fill(); break;
     case 'medical': ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, Math.PI * 2); ctx.stroke();
       rr(ctx, x - r * 0.14, y - r * 0.5, r * 0.28, r, 4); ctx.fill();
       rr(ctx, x - r * 0.5, y - r * 0.14, r, r * 0.28, 4); ctx.fill(); break;
@@ -1447,7 +1459,7 @@ function drawWordAnimation(
     // Platform badge / onno trigger: boro logo icon + pulse ring,
     // platform hole nam shoho alada badge card.
     const rad = Math.min(46, inner.h / 2 - 6);
-    const badgeCx = anim.platform ? inner.x + rad + 18 : cx;
+    const badgeCx = inner.x + rad + 18; // icon bame, word dane — card faka na
     const pulse = (t % 1.4) / 1.4;
     ctx.save(); ctx.globalAlpha *= (1 - pulse) * 0.5;
     ctx.strokeStyle = acc; ctx.lineWidth = 3;
@@ -1459,7 +1471,7 @@ function drawWordAnimation(
     ctx.save(); ctx.translate(badgeCx, icy + bounce); ctx.scale(Math.max(0.25, spin), 1);
     drawNodeIcon(ctx, anim.kind, 0, 0, rad * 0.58, style.colors.onAccent, font);
     ctx.restore();
-    if (anim.platform) {
+    if (true) {
       let size = 44 * s.textScale;
       ctx.font = `${style.font.weight} ${size}px ${font}`;
       const maxW = inner.x + inner.w - (badgeCx + rad + 26);
@@ -1475,7 +1487,21 @@ function drawWordAnimation(
 function drawSceneContent(
   ctx: CanvasRenderingContext2D, s: DrawState, scene: ResolvedScene,
   area: { x: number; y: number; w: number; h: number }, p: number, local: number, font: string,
+  compact = false,
 ) {
+  // Class Shorts strip zone matro 150px: animated content virtual
+  // 360px area-te eke scale kore boshao — lines/graphic overlap na,
+  // subtitle zone-e dhukbe na.
+  if (s.style.classClip && scene.type !== 'full' && !compact) {
+    const k = CLASS_ANIM_H / 240;
+    ctx.save();
+    ctx.translate(area.x + area.w / 2, area.y + area.h / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(area.x + area.w / 2), -(area.y + 120));
+    drawSceneContent(ctx, s, scene, { x: area.x, y: area.y, w: area.w, h: 240 }, p, local, font, true);
+    ctx.restore();
+    return;
+  }
   const { style, accent } = s;
   const c = style.colors;
   const pay = scene.payload;
@@ -1908,13 +1934,13 @@ function drawSceneContent(
         }
         ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'left';
-        let checkSize = Math.min(36, cardH * 0.62) * s.textScale;
-        ctx.font = `600 ${checkSize}px ${font}`;
         const checkText = row.text.replace(/\n/g, ' ');
         const checkMaxW = area.w - 140;
-        const checkW = ctx.measureText(checkText).width;
-        if (checkW > checkMaxW) { checkSize = Math.max(19, checkSize * checkMaxW / checkW); ctx.font = `600 ${checkSize}px ${font}`; }
-        ctx.fillText(checkText, area.x + 112, ccy);
+        let checkSize = Math.min(36, cardH * 0.62) * s.textScale;
+        ctx.font = `600 ${checkSize}px ${font}`;
+        let checkLines = wrapLines(ctx, checkText, checkMaxW).slice(0, 2);
+        while (checkLines.length > 1 && checkSize > 27) { checkSize -= 2; ctx.font = `600 ${checkSize}px ${font}`; checkLines = wrapLines(ctx, checkText, checkMaxW).slice(0, 2); }
+        checkLines.forEach((l, li) => ctx.fillText(l, area.x + 112, ccy + (li - (checkLines.length - 1) / 2) * checkSize * 1.25));
         ctx.restore();
         y += cardH + gap;
       });
