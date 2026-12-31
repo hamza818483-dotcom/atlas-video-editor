@@ -1074,7 +1074,7 @@ test('APK native bridge: Send direct app-e audio+prompt', async () => {
   assert.match(manifest, /targetSdkVersion="34"/);
 });
 
-test('APK in-app update popup: version check + Pore chup', async () => {
+test('APK update smooth banner: version check + close chup', async () => {
   const { installedAppVersionCode, shouldShowAppUpdate } =
     await import('../src/cutmaster/cutJson.ts');
   // Browser-e bridge nai -> 0, popup kokhono na
@@ -1095,15 +1095,15 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 6);
+  assert.equal(v.latestVersionCode, 7);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="6"/);
-  assert.match(manifest, /android:versionName="1\.5"/);
+  assert.match(manifest, /android:versionCode="7"/);
+  assert.match(manifest, /android:versionName="1\.6"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
-  assert.match(java, /app-version\.json/);
-  assert.match(java, /New update ache/);
-  assert.match(java, /dismissedUpdateVersion/);
+  // Native blocking popup nai — smooth web banner-i ekmatro (2026-12-31)
+  assert.doesNotMatch(java, /checkForUpdate/);
+  assert.doesNotMatch(java, /New update ache/);
   assert.doesNotMatch(java, /lastPopupDay/); assert.match(java, /onResume/); assert.match(java, /downloadAndInstall/);
   // Send primary ACTION_SEND_MULTIPLE audio+prompt.txt (website share proof)
   assert.match(java, /Primary: ACTION_SEND_MULTIPLE audio \+ prompt\.txt/);
@@ -1112,5 +1112,5 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /app-version\.json/);
   assert.match(app, /shouldShowAppUpdate/);
-  assert.doesNotMatch(app, /atlas-app-update-dismissed/); assert.match(app, /visibilitychange/); assert.match(app, /atlas-check-update/);
+  assert.match(app, /atlas-update-dismissed-code/); assert.match(app, /cm-update-banner/); assert.doesNotMatch(app, /role="dialog" aria-label="App update"/); assert.match(app, /visibilitychange/); assert.match(app, /atlas-check-update/);
 });

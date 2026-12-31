@@ -222,3 +222,8 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
   .cm-scene-time{ font-size:11px; }
   .cm-scene-line{ gap:4px; }
 }
+
+/* Update banner (2026-12-31): app khulle blocking popup na, LMS-er
+   moto niche thin bar smooth slide-up, kaj block kore na. */
+.cm-update-banner{ animation:cm-banner-in .35s cubic-bezier(.22,.9,.28,1); }
+@keyframes cm-banner-in{ from{ opacity:0; transform:translateY(16px); } to{ opacity:1; transform:none; } }

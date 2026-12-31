@@ -65,8 +65,6 @@ public class MainActivity extends Activity {
     private LinearLayout errorView;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
-    private int dismissedUpdateVersion = 0;
-    private long lastUpdateCheck = 0;
     private String pendingUpdateUrl = null;
     private boolean awaitingInstallPermission = false;
 
@@ -105,15 +103,14 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         if (saved != null) web.restoreState(saved); else web.loadUrl(EDITOR_URL);
-        checkForUpdate();
     }
 
 
-    /* ---------------- In-app update popup ----------------
-     * Editor feature update live site thekei auto ashe (WebView).
-     * Native change hole /app-version.json-e latestVersionCode barbe,
-     * tokhon app khulle popup ashbe: Update = APK download, Pore =
-     * oi version-er jonno chup. Din-e ekbar-er beshi popup na. */
+    /* ---------------- In-app update (smooth banner) ----------------
+     * App khulle blocking popup na (user 2026-12-31, LMS-er moto):
+     * web banner niche thin bar-e dekhay, close chaple oi version-er
+     * jonno chup. Native dialog nai — banner Update chaple bridge
+     * updateApp() diye download+install flow chole. */
 
     private int installedVersionCode() {
         try {
@@ -121,43 +118,6 @@ public class MainActivity extends Activity {
             return (int) (Build.VERSION.SDK_INT >= 28
                     ? info.getLongVersionCode() : info.versionCode);
         } catch (Exception e) { return 0; }
-    }
-
-    private void checkForUpdate() {
-        long now = System.currentTimeMillis();
-        if (now - lastUpdateCheck < 30000) return;
-        lastUpdateCheck = now;
-        new Thread(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(
-                        EDITOR_URL + "app-version.json?t=" + System.currentTimeMillis())
-                        .openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                c.setRequestProperty("Cache-Control", "no-cache");
-                StringBuilder body = new StringBuilder();
-                try (BufferedReader r = new BufferedReader(
-                        new InputStreamReader(c.getInputStream(), "UTF-8"))) {
-                    String line;
-                    while ((line = r.readLine()) != null) body.append(line);
-                }
-                org.json.JSONObject v = new org.json.JSONObject(body.toString());
-                int latest = v.optInt("latestVersionCode", 0);
-                String name = v.optString("latestVersionName", String.valueOf(latest));
-                String apkUrl = v.optString("apkUrl", EDITOR_URL + "atlas-video-editor.apk");
-                String note = v.optString("note", "");
-                if (latest <= installedVersionCode()) return;
-                if (dismissedUpdateVersion >= latest) return; // shudhu ei session
-                runOnUiThread(() -> new AlertDialog.Builder(this)
-                        .setTitle("New update ache — v" + name)
-                        .setMessage(note.isEmpty()
-                                ? "Notun version ready. Update korle sob latest feature paben."
-                                : note)
-                        .setPositiveButton("Update", (d, w) -> downloadAndInstall(apkUrl))
-                        .setNegativeButton("Pore", (d, w) -> dismissedUpdateVersion = latest)
-                        .show());
-            } catch (Exception ignored) { /* offline hole chup */ }
-        }).start();
     }
 
     @Override protected void onResume() {
@@ -177,7 +137,6 @@ public class MainActivity extends Activity {
                 toast("Install permission na dile update install hobe na — Update abar chapben");
             }
         }
-        checkForUpdate();
     }
 
     /* LMS-er moto update system (user order 2026-12-31): Update chaple

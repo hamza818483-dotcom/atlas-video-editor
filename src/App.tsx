@@ -16,11 +16,15 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('atlas-editor-theme', theme); } catch { /* ignore */ }
   }, [theme]);
-  // APK update popup: shudhu app-er vitore (bridge thakle), browser-e na.
-  // Editor feature update live site thekei auto ashe; native update
-  // lagle ekhan theke popup diye notun APK neya jabe.
+  // APK update banner: shudhu app-er vitore, browser-e na. App khulle
+  // blocking popup na (user 2026-12-31) — LMS-er moto niche thin bar,
+  // kaj block kore na. Close chaple oi version-er jonno ar na,
+  // notun version ashle abar ekbar.
   const [appUpdate, setAppUpdate] = useState<{ code: number; name: string; url: string; note: string } | null>(null);
-  const dismissedRef = useRef(0); // shudhu ei session-e Pore, porer open-e abar
+  const dismissedRef = useRef(0);
+  if (dismissedRef.current === 0) {
+    try { dismissedRef.current = Number(localStorage.getItem('atlas-update-dismissed-code')) || 0; } catch { /* ignore */ }
+  }
   const [updateHint, setUpdateHint] = useState('');
   useEffect(() => {
     let alive = true;
@@ -98,34 +102,31 @@ export default function App() {
           <p className="mt-1 max-w-[420px]">Sob style FREE. Nijer video edit kore jekhane khushi use korun.</p></details>
       </footer>
       {appUpdate && (
-        <div role="dialog" aria-label="App update" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-[440px] rounded-2xl p-4 shadow-xl"
+        <div role="status" aria-label="App update" className="cm-update-banner fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[520px] items-center gap-2 rounded-full py-2 pl-4 pr-2 shadow-lg"
           style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
-          <p className="text-[15px] font-bold">New update ache — v{appUpdate.name}</p>
-          {appUpdate.note && <p className="mt-1 text-[13px]" style={{ color: 'var(--text-secondary)' }}>{appUpdate.note}</p>}
-          {updateHint && <p className="mt-2 text-[13px] font-semibold">{updateHint}</p>}
-          <div className="mt-3 flex gap-2">
-            <button className="btn2 font-semibold" onClick={() => {
-              const bridge = (window as unknown as {
-                AtlasNative?: { updateApp?: (u: string) => boolean };
-              }).AtlasNative;
-              if (bridge?.updateApp) {
-                // Native flow: download sesh hole install popup auto.
-                bridge.updateApp(appUpdate.url);
-                setUpdateHint('Download hocche — sesh holei install popup ashbe.');
-              } else {
-                // Purono APK (v1.3 porjonto) native install flow nai:
-                // download sesh hole Downloads theke install korte hobe.
-                const a = document.createElement('a');
-                a.href = appUpdate.url; a.download = '';
-                document.body.appendChild(a); a.click(); a.remove();
-                setUpdateHint('Download sesh hole Downloads theke atlas-video-editor.apk tap kore Install koro. Ei ekbar-i, erpor install popup auto ashbe.');
-              }
-            }}>Update</button>
-            <button className="btn2" onClick={() => {
+          <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+            {updateHint || `New update ache — v${appUpdate.name}`}
+          </p>
+          <button className="btn2 flex-none font-semibold" onClick={() => {
+            const bridge = (window as unknown as {
+              AtlasNative?: { updateApp?: (u: string) => boolean };
+            }).AtlasNative;
+            if (bridge?.updateApp) {
+              bridge.updateApp(appUpdate.url);
+              setUpdateHint('Download hocche — sesh holei install popup ashbe.');
+            } else {
+              const a = document.createElement('a');
+              a.href = appUpdate.url; a.download = '';
+              document.body.appendChild(a); a.click(); a.remove();
+              setUpdateHint('Download sesh hole Downloads theke tap kore Install koro.');
+            }
+          }}>Update</button>
+          <button aria-label="Update banner bondho" className="flex-none px-2 text-[16px] leading-none"
+            style={{ color: 'var(--text-secondary)' }} onClick={() => {
               dismissedRef.current = appUpdate.code;
+              try { localStorage.setItem('atlas-update-dismissed-code', String(appUpdate.code)); } catch { /* ignore */ }
               setAppUpdate(null);
-            }}>Pore</button>
-          </div>
+            }}>×</button>
         </div>
       )}
     </div>
