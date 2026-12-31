@@ -497,7 +497,7 @@ test('Screen change crossfade + icon glyph + lekha overlap na', () => {
 
 test('Premium polish skill: depth glow vignette card shadow stagger', () => {
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  for (const k of ['ambient accent glow','vignette','shadowBlur = 34','shadowBlur = 22','strokeText','1 - morphT2 / 0.7']) assert.ok(d.includes(k), k);
+  for (const k of ['ambient accent glow','vignette','shadowBlur = 18','shadowBlur = 22','strokeText','1 - morphT2 / 0.7']) assert.ok(d.includes(k), k);
 });
 
 test('Network label pill + face kata na + refresh time + text click edit', () => {
@@ -679,4 +679,22 @@ test('home template serial nam Normal, colour style vitore, frame list compact, 
   assert.match(flow, /THUMB_W = 56, THUMB_GAP = 6/);
   const app = readFileSync('src/App.tsx','utf8');
   assert.match(app, /Help/); assert.match(app, /Privacy/); assert.match(app, /Terms/);
+});
+
+test('frame box smooth: live ref drag, float pinch, smootherstep morph, thumb cache', async () => {
+  const { easeInOutSmoother, MORPH_SEC } = await import('../src/cutmaster/sceneDraw.ts');
+  assert.equal(easeInOutSmoother(0), 0); assert.equal(easeInOutSmoother(1), 1);
+  assert.equal(easeInOutSmoother(0.5), 0.5);
+  assert.ok(easeInOutSmoother(0.1) < 0.02, 'shurute velocity kom, jhatka na');
+  assert.ok(MORPH_SEC >= 0.5);
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /framingLiveRef/, 'drag live ref-e, state re-render na');
+  assert.match(flow, /grabDX/, 'grab offset, box laf dey na');
+  assert.match(flow, /getCoalescedEvents/, 'fresh pointer point, lag kom');
+  assert.doesNotMatch(flow, /Math\.round\(pinchRef/, 'pinch integer step na');
+  assert.match(flow, /data-thumb/, 'thumb effect-e redraw, proti render-e na');
+  assert.doesNotMatch(flow, /ref=\{\(cv\) => drawThumb/, 'inline thumb ref nai');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /backgroundCanvas/, 'bg cache, proti frame gradient na');
+  assert.match(d, /drawArea/, 'content area morph, lekha laf dey na');
 });

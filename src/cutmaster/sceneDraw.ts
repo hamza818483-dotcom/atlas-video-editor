@@ -61,6 +61,9 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
  *  inOut = box morph, soft back = gentle pop, jhatka na. */
 export const easeOutQuint = (v: number) => 1 - Math.pow(1 - clamp01(v), 5);
 export const easeInOutCubic = (v: number) => { const x = clamp01(v); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+/** Smootherstep: du-prantei velocity 0 — box morph jhatka chara shuru/shesh. */
+export const easeInOutSmoother = (v: number) => { const x = clamp01(v); return x * x * x * (x * (x * 6 - 15) + 10); };
+export const MORPH_SEC = 0.55;
 export const easeOutBackSoft = (v: number) => { const c = 1.2; const x = clamp01(v) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 const easeOut = easeOutQuint;
 const easeBack = easeOutBackSoft;
@@ -299,29 +302,42 @@ export function sceneVideoMode(scene: ResolvedScene | null, framing: Framing): V
 }
 const modeOf = sceneVideoMode;
 
+// Background gradient + ambient accent glow + vignette proti frame-e notun kore banale
+// phone-e canvas lag kore, box morph jhakuni dey. Ekbar offscreen-e
+// baniye cache: proti frame shudhu drawImage.
+let bgCache: { key: string; cv: HTMLCanvasElement } | null = null;
+function backgroundCanvas(s: DrawState): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const { style, accent } = s;
+  const key = [style.gradient.angle, style.gradient.from, style.gradient.via, style.gradient.to, s.bgOverride || '', accent].join('|');
+  if (bgCache?.key === key) return bgCache.cv;
+  const cv = document.createElement('canvas'); cv.width = STAGE_W; cv.height = STAGE_H;
+  const b = cv.getContext('2d'); if (!b) return null;
+  const angle = ((style.gradient.angle - 90) * Math.PI) / 180;
+  const gx = STAGE_W / 2 + Math.cos(angle) * STAGE_H / 2;
+  const gy = STAGE_H / 2 + Math.sin(angle) * STAGE_H / 2;
+  const grad = b.createLinearGradient(STAGE_W - gx, STAGE_H - gy, gx, gy);
+  grad.addColorStop(0, s.bgOverride || style.gradient.from);
+  if (style.gradient.via && !s.bgOverride) grad.addColorStop(0.55, style.gradient.via);
+  grad.addColorStop(1, s.bgOverride || style.gradient.to);
+  b.fillStyle = grad; b.fillRect(0, 0, STAGE_W, STAGE_H);
+  const glow = b.createRadialGradient(STAGE_W * 0.74, STAGE_H * 0.16, 40, STAGE_W * 0.78, STAGE_H * 0.16, STAGE_W * 0.95);
+  glow.addColorStop(0, accent + '2E'); glow.addColorStop(1, accent + '00');
+  b.fillStyle = glow; b.fillRect(0, 0, STAGE_W, STAGE_H);
+  const vig = b.createRadialGradient(STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.34, STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.78);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.20)');
+  b.fillStyle = vig; b.fillRect(0, 0, STAGE_W, STAGE_H);
+  bgCache = { key, cv };
+  return cv;
+}
+
 export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): void {
   const { style, accent } = s;
   const c = style.colors;
   const font = s.fontFamily || style.font.display;
-  // Background gradient from config.
-  const angle = ((style.gradient.angle - 90) * Math.PI) / 180;
-  const gx = STAGE_W / 2 + Math.cos(angle) * STAGE_H / 2;
-  const gy = STAGE_H / 2 + Math.sin(angle) * STAGE_H / 2;
-  const grad = ctx.createLinearGradient(STAGE_W - gx, STAGE_H - gy, gx, gy);
-  grad.addColorStop(0, s.bgOverride || style.gradient.from);
-  if (style.gradient.via && !s.bgOverride) grad.addColorStop(0.55, style.gradient.via);
-  grad.addColorStop(1, s.bgOverride || style.gradient.to);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-  // Premium depth (motion-design-craft): ambient accent glow slow
-  // drift + vignette — flat bg na, kintu CutMaster layout same.
-  const glowT = s.scene ? clamp01((s.time - s.scene.start) / Math.max(0.3, s.scene.end - s.scene.start)) : 0;
-  const glow = ctx.createRadialGradient(STAGE_W * (0.78 - 0.1 * glowT), STAGE_H * 0.16, 40, STAGE_W * 0.78, STAGE_H * 0.16, STAGE_W * 0.95);
-  glow.addColorStop(0, accent + '2E'); glow.addColorStop(1, accent + '00');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-  const vig = ctx.createRadialGradient(STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.34, STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.78);
-  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.20)');
-  ctx.fillStyle = vig; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+  const bg = backgroundCanvas(s);
+  if (bg) ctx.drawImage(bg, 0, 0);
+  else { ctx.fillStyle = s.bgOverride || style.gradient.from; ctx.fillRect(0, 0, STAGE_W, STAGE_H); }
 
   const mode = sceneVideoMode(s.scene, s.framing);
   // Framing guide (step 1): still frame completely fixed, tall yellow
@@ -351,18 +367,20 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const cur = videoRect(mode, s.scene, s.framing);
     const prevMode = s.prevScene ? modeOf(s.prevScene, s.framing) : mode;
     const prev = s.prevScene ? videoRect(prevMode, s.prevScene, s.framing) : cur;
-    const morphT = s.prevScene && s.prevScene.id !== s.scene?.id ? easeInOutCubic(local0 / 0.45) : 1;
+    const morphT = s.prevScene && s.prevScene.id !== s.scene?.id ? easeInOutSmoother(local0 / MORPH_SEC) : 1;
     const rect = {
       x: lerp(prev.x, cur.x, morphT), y: lerp(prev.y, cur.y, morphT),
       w: lerp(prev.w, cur.w, morphT), h: lerp(prev.h, cur.h, morphT),
       r: lerp(prev.r, cur.r, morphT),
     };
-    // Slow continuous zoom: screen kokhono static na.
-    const slowZoom = 1 + 0.04 * easeInOutCubic(sceneP) + (s.scene?.payload?.zoom ? 0.12 * sceneP : 0);
+    // Slow continuous zoom: global time dhore, scene change-e reset
+    // pop na. Payload zoom scene-er majhe uthe neme ashe (sin).
+    const slowZoom = 1.02 + 0.018 * Math.sin(s.time * 0.4)
+      + (s.scene?.payload?.zoom ? 0.1 * Math.sin(Math.PI * sceneP) : 0);
     if (mode === 'mobile' && morphT >= 1) {
       ctx.fillStyle = '#0A0A0C'; rr(ctx, rect.x - 10, rect.y - 10, rect.w + 20, rect.h + 20, 44); ctx.fill();
     }
-    if (mode !== 'full') { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 14;
+    if (mode !== 'full') { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 10;
       ctx.fillStyle = '#000'; rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.fill(); ctx.restore(); }
     ctx.save(); rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.clip();
     const drawCrop = (m: VideoMode) => {
@@ -413,7 +431,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const p = clamp01(local / span);
     // Content entrance: soft fade + rise, quint easing.
     const enter = easeOutQuint((local * 1000) / Math.max(1, style.animation.sceneMs));
-    const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutCubic(local / 0.45) : 1;
+    const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutSmoother(local / MORPH_SEC) : 1;
     if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
       const prevMode2 = modeOf(s.prevScene, s.framing);
       const prevArea = s.prevScene.payload?.position === 'top'
@@ -436,7 +454,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     if (overlay) {
       const gx = area.x - 10, gy = area.y - 12, gw = area.w + 20, gh = area.h + 22;
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 42; ctx.shadowOffsetY = 18;
+      ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 12;
       const glass = ctx.createLinearGradient(0, gy, 0, gy + gh);
       glass.addColorStop(0, 'rgba(18,20,38,0.50)');
       glass.addColorStop(0.45, 'rgba(10,12,28,0.42)');
@@ -450,11 +468,25 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.fillStyle = accent; rr(ctx, gx + 34, gy + 14, 72, 5, 3); ctx.fill();
       ctx.restore();
     }
+    // Content area-o video box-er sathe morph: lekhar box hothat
+    // ek jayga theke onno jaygay laf dibe na, slide kore jabe.
+    let drawArea = area;
+    if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
+      const pm = modeOf(s.prevScene, s.framing);
+      const pa = s.prevScene.payload?.position === 'top'
+        ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
+        : s.prevScene.payload?.position === 'middle'
+          ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+          : pm === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
+          : sceneArea(pm, ringSize, s.prevScene);
+      drawArea = { x: lerp(pa.x, area.x, morphT2), y: lerp(pa.y, area.y, morphT2),
+        w: lerp(pa.w, area.w, morphT2), h: lerp(pa.h, area.h, morphT2) };
+    }
     const contentState: DrawState = overlay ? {
       ...s,
       style: { ...style, colors: { ...style.colors, fg: '#FFFFFF', muted: 'rgba(255,255,255,0.68)', surface: 'rgba(255,255,255,0.10)', border: 'rgba(255,255,255,0.20)' } },
     } : s;
-    drawSceneContent(ctx, contentState, scene, area, p, local, font);
+    drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
     ctx.restore();
   }
 

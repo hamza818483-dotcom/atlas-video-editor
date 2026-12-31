@@ -186,8 +186,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const restoredRef = useRef(false);
   const restoreTimeRef = useRef(0);
   const framingLockedRef = useRef(false); // user marking / saved marking poster auto-detect diye paltabe na
-  const pinchRef = useRef<{ dist: number; ringSize: number } | null>(null);
+  const pinchRef = useRef<{ dist: number; ringSize: number; cx: number; cy: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const framingLiveRef = useRef<Framing>(FACE_SAFE_DEFAULT);
+  const framingDragRef = useRef(false);
+  const overlaysLiveRef = useRef<SceneOverlay[]>([]);
+  const sfxCacheRef = useRef<{ scenes: unknown; sched: ReturnType<typeof sfxSchedule> } | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const downPosRef = useRef<{x:number;y:number}|null>(null);
   const analyzedKeyRef = useRef('');
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -197,6 +202,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const firedSfxRef = useRef<Set<string>>(new Set()); const prevTimeRef = useRef(0);
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
+  if (!framingDragRef.current) framingLiveRef.current = framing;
   stateRef.current = { step, poster, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
@@ -662,7 +668,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       raf = requestAnimationFrame(draw);
       const canvas = canvasRef.current, v = videoRef.current;
       if (!canvas || !v) return;
-      const ctx = canvas.getContext('2d');
+      // alpha:false + desynchronized = phone-e kom latency, smooth frame
+      ctxRef.current ??= canvas.getContext('2d', { alpha: false, desynchronized: true } as CanvasRenderingContext2DSettings);
+      const ctx = ctxRef.current;
       if (!ctx) return;
       const st = stateRef.current;
       const t = v.currentTime || 0;
@@ -678,7 +686,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       const scene = st.scenes.find((s: ResolvedScene) => t >= s.start && t < s.end) || st.scenes[st.scenes.length - 1] || null;
       if (scene && scene.id !== lastSceneRef.current) lastSceneRef.current = scene.id;
       if (!v.paused && st.scenes?.length) {
-        const sched = sfxSchedule(st.scenes);
+        if (sfxCacheRef.current?.scenes !== st.scenes)
+          sfxCacheRef.current = { scenes: st.scenes, sched: sfxSchedule(st.scenes) };
+        const sched = sfxCacheRef.current!.sched;
         const prev = prevTimeRef.current;
         for (const e of sched) {
           const key = e.at.toFixed(2) + e.kind;
@@ -701,11 +711,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       drawSceneFrame(ctx, {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
-        accent: st.accent, framing: st.framing, words: st.words, // ek screen ek style
+        accent: st.accent, framing: framingLiveRef.current, words: st.words, // ek screen ek style
         showSubtitle: st.showSubtitle, topic: st.topic, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
-        overlays: st.overlays, poster: st.poster,
+        overlays: overlaysLiveRef.current.length ? overlaysLiveRef.current : st.overlays, poster: st.poster,
         subtitleOffset: (st.voiceSync || 0) / 100,
         framingGuide: st.step === 0 && !!st.poster,
       });
@@ -941,40 +951,79 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         style={{ touchAction: step === 0 ? 'none' : 'pan-y' }}
         onPointerDown={(e) => {
           downPosRef.current = { x: e.clientX, y: e.clientY };
-          // Frame hat diye: ek angul drag = place, dui angul pinch = choto/boro. Slider nai.
+          // Frame hat diye smooth: ek angul drag = place (grab offset
+          // thake, box angul-e laf dey na), dui angul pinch = choto/boro
+          // (float size, integer step na). Move-e React state na — live
+          // ref, canvas rAF sheta pore; chere dile ekbar commit.
           if (step === 0) {
             framingLockedRef.current = true;
-            const rect = e.currentTarget.getBoundingClientRect();
+            const canvasEl = e.currentTarget;
+            const rect = canvasEl.getBoundingClientRect();
+            try { canvasEl.setPointerCapture(e.pointerId); } catch { /* purano browser */ }
+            const first = pointersRef.current.size === 0;
             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            if (pointersRef.current.size === 2) {
+            if (!first) {
+              // ditiyo angul: pinch shuru, notun listener na
               const [a, b] = [...pointersRef.current.values()];
-              pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, ringSize: framing.ringSize };
+              pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+                ringSize: framingLiveRef.current.ringSize,
+                cx: framingLiveRef.current.ringX ?? 0.5, cy: framingLiveRef.current.ringY ?? 0.24 };
+              return;
             }
-            const place = (cx: number, cy: number) => setFraming((fr) => ({
-              ...fr,
-              ringX: Math.min(0.9, Math.max(0.1, (cx - rect.left) / rect.width)),
-              ringY: Math.min(0.85, Math.max(0.08, (cy - rect.top) / rect.height)),
-            }));
-            if (pointersRef.current.size === 1) place(e.clientX, e.clientY);
+            framingDragRef.current = true;
+            const startX = e.clientX, startY = e.clientY;
+            let grabDX = (framingLiveRef.current.ringX ?? 0.5) - (e.clientX - rect.left) / rect.width;
+            let grabDY = (framingLiveRef.current.ringY ?? 0.24) - (e.clientY - rect.top) / rect.height;
+            let moved = false;
+            const clampX = (v: number) => Math.min(0.9, Math.max(0.1, v));
+            const clampY = (v: number) => Math.min(0.85, Math.max(0.08, v));
             const move = (ev: PointerEvent) => {
               if (!pointersRef.current.has(ev.pointerId)) return;
-              pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-              const pts = [...pointersRef.current.values()];
-              if (pts.length >= 2 && pinchRef.current) {
-                const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-                const size = Math.min(60, Math.max(10, Math.round(pinchRef.current.ringSize * dist / pinchRef.current.dist)));
-                setFraming((fr) => ({ ...fr, ringSize: size }));
-                place((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
-              } else place(ev.clientX, ev.clientY);
+              // coalesced event-er shesh point = shobcheye fresh, lag kom
+              const pts = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [];
+              const last = pts.length ? pts[pts.length - 1] : ev;
+              pointersRef.current.set(ev.pointerId, { x: last.clientX, y: last.clientY });
+              if (Math.hypot(last.clientX - startX, last.clientY - startY) > 4) moved = true;
+              const all = [...pointersRef.current.values()];
+              if (all.length >= 2 && pinchRef.current) {
+                const dist = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) || 1;
+                const midX = (all[0].x + all[1].x) / 2, midY = (all[0].y + all[1].y) / 2;
+                framingLiveRef.current = { ...framingLiveRef.current,
+                  ringSize: Math.min(60, Math.max(10, pinchRef.current.ringSize * dist / pinchRef.current.dist)),
+                  ringX: clampX(pinchRef.current.cx + (midX - (pinchRef.current as any).midX0 || 0) / rect.width),
+                  ringY: clampY(pinchRef.current.cy + (midY - (pinchRef.current as any).midY0 || 0) / rect.height) };
+                if ((pinchRef.current as any).midX0 == null) {
+                  (pinchRef.current as any).midX0 = midX; (pinchRef.current as any).midY0 = midY;
+                }
+              } else if (all.length === 1) {
+                framingLiveRef.current = { ...framingLiveRef.current,
+                  ringX: clampX((last.clientX - rect.left) / rect.width + grabDX),
+                  ringY: clampY((last.clientY - rect.top) / rect.height + grabDY) };
+              }
             };
             const up = (ev: PointerEvent) => {
               pointersRef.current.delete(ev.pointerId);
-              if (pointersRef.current.size < 2) pinchRef.current = null;
+              if (pointersRef.current.size >= 1) {
+                // ek angul uthlo, arekta ache: pinch shesh, baki angul
+                // diye drag cholbe — grab offset notun kore, jump na.
+                pinchRef.current = null;
+                const rest = [...pointersRef.current.values()][0];
+                grabDX = (framingLiveRef.current.ringX ?? 0.5) - (rest.x - rect.left) / rect.width;
+                grabDY = (framingLiveRef.current.ringY ?? 0.24) - (rest.y - rect.top) / rect.height;
+                return;
+              }
+              pinchRef.current = null;
+              framingDragRef.current = false;
+              // tap (move hoyni) = oi jaygay box boshe, CutMaster moto
+              if (!moved) framingLiveRef.current = { ...framingLiveRef.current,
+                ringX: clampX((ev.clientX - rect.left) / rect.width),
+                ringY: clampY((ev.clientY - rect.top) / rect.height) };
+              setFraming({ ...framingLiveRef.current, ringSize: Math.round(framingLiveRef.current.ringSize * 10) / 10 });
               window.removeEventListener('pointermove', move);
               window.removeEventListener('pointerup', up);
               window.removeEventListener('pointercancel', up);
             };
-            window.addEventListener('pointermove', move);
+            window.addEventListener('pointermove', move, { passive: true });
             window.addEventListener('pointerup', up);
             window.addEventListener('pointercancel', up);
             return;
@@ -1035,12 +1084,24 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           style={{ left: `${el.x * 100}%`, top: `${el.y * 100}%`, width: `${Math.min(96, wPct)}%` }}
           onPointerDown={(e) => {
             e.preventDefault(); e.stopPropagation();
-            const wrap = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-            const move = (ev: PointerEvent) => setOverlays((list) => list.map((x) => x.id === el.id
-              ? { ...x, x: Math.min(0.97, Math.max(0.03, (ev.clientX - wrap.left) / wrap.width)),
-                  y: Math.min(0.97, Math.max(0.03, (ev.clientY - wrap.top) / wrap.height)) } : x));
-            const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-            window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+            const boxEl = e.currentTarget;
+            const wrap = (boxEl.parentElement as HTMLElement).getBoundingClientRect();
+            let grabDX = el.x - (e.clientX - wrap.left) / wrap.width;
+            let grabDY = el.y - (e.clientY - wrap.top) / wrap.height;
+            let nx = el.x, ny = el.y;
+            const move = (ev: PointerEvent) => {
+              nx = Math.min(0.97, Math.max(0.03, (ev.clientX - wrap.left) / wrap.width + grabDX));
+              ny = Math.min(0.97, Math.max(0.03, (ev.clientY - wrap.top) / wrap.height + grabDY));
+              // DOM box direct, canvas live ref — re-render chara smooth
+              boxEl.style.left = `${nx * 100}%`; boxEl.style.top = `${ny * 100}%`;
+              overlaysLiveRef.current = overlays.map((x) => x.id === el.id ? { ...x, x: nx, y: ny } : x);
+            };
+            const up = () => {
+              window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+              setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: nx, y: ny } : x));
+              overlaysLiveRef.current = [];
+            };
+            window.addEventListener('pointermove', move, { passive: true }); window.addEventListener('pointerup', up);
           }}>
           {el.kind === 'text' && (
             <input value={el.text || ''} aria-label="Edit text on screen" autoFocus
@@ -1082,18 +1143,24 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const frac = sc.end > sc.start ? Math.min(1, Math.max(0, (time - sc.start) / (sc.end - sc.start))) : 0;
     return activeIdx * (THUMB_W + THUMB_GAP) + frac * THUMB_W;
   })();
-  const drawThumb = (cv: HTMLCanvasElement | null, sc: ResolvedScene) => {
-    if (!cv) return;
-    const ctx = cv.getContext('2d'); if (!ctx) return;
-    ctx.save(); ctx.scale(cv.width / STAGE_W, cv.height / STAGE_H);
-    drawSceneFrame(ctx, {
-      video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
-      duration, scene: sc, style, accent: sc.accent || accent, framing,
-      words, showSubtitle: false, textScale, fontFamily,
-      bgOverride: bgOverride || undefined, progress: 0, overlays: [],
+  // Thumb shudhu scene/style/framing bodlale redraw. Age inline ref
+  // callback proti render-e (proti 80ms time update-e) sob thumb
+  // abar ankto — preview frame drop-er boro karon chilo.
+  useEffect(() => {
+    const box = stripRef.current; if (!box) return;
+    box.querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]').forEach((cv) => {
+      const sc = scenes[Number(cv.dataset.thumb)]; if (!sc) return;
+      const ctx = cv.getContext('2d'); if (!ctx) return;
+      ctx.save(); ctx.scale(cv.width / STAGE_W, cv.height / STAGE_H);
+      drawSceneFrame(ctx, {
+        video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
+        duration, scene: sc, style, accent: sc.accent || accent, framing,
+        words, showSubtitle: false, textScale, fontFamily,
+        bgOverride: bgOverride || undefined, progress: 0, overlays: [],
+      });
+      ctx.restore();
     });
-    ctx.restore();
-  };
+  }, [scenes, poster, style, accent, framing, words, textScale, fontFamily, bgOverride, duration, step]);
   const sceneStrip = scenes.length > 0 && (
     <div className="cm-strip-wrap cm-segment">
       <div className="cm-strip" ref={stripRef} aria-label="Scenes">
@@ -1110,7 +1177,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 aria-label={`Scene ${sc.index + 1} ${sceneStripLabel(sc)}`}
                 aria-current={sc.index === activeIdx || undefined}
                 onClick={() => { setSelectedId(sc.id); seek(sc.start + 0.01); }}>
-                <canvas width={144} height={256} ref={(cv) => drawThumb(cv, sc)} />
+                <canvas width={144} height={256} data-thumb={sc.index} />
                 <span className="cm-thumb-label"><b>{sc.index + 1}</b> {sceneStripLabel(sc)}</span>
               </button>
             ))}
