@@ -742,15 +742,17 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.fillStyle = 'rgba(10,10,18,0.6)';
       rr(ctx, barX, rect.y + rect.h - 96, barW, 56, 16); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(barX + 18, rect.y + rect.h - 96, barW - 36, 56); ctx.clip();
+      // Ellipsis/cut na — lekha jototuku-i hok, font choto hoye
+      // perfectly bar-er vitore fit kore jabe (shrink-to-fit).
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = `700 25px ${font}`;
-      let fitCap = cap || 'ATLAS';
-      while (fitCap.length > 3 && ctx.measureText(fitCap).width > barW - 36) fitCap = fitCap.slice(0, -1);
-      if (fitCap !== (cap || 'ATLAS') && fitCap.length > 1) fitCap = fitCap.slice(0, -1) + '…';
-      ctx.fillText(fitCap, barX + 18, rect.y + rect.h - 67);
-      ctx.restore();
+      const capFit = cap || 'ATLAS';
+      const capAvailW = barW - 36;
+      let capSize = 25;
+      ctx.font = `700 ${capSize}px ${font}`;
+      const capW0 = ctx.measureText(capFit).width;
+      if (capW0 > capAvailW) capSize = Math.max(13, Math.floor(capSize * capAvailW / capW0));
+      ctx.font = `700 ${capSize}px ${font}`;
+      ctx.fillText(capFit, barX + 18, rect.y + rect.h - 67);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       rr(ctx, rect.x + 16, rect.y + rect.h - 26, rect.w - 32, 6, 3); ctx.fill();
       ctx.fillStyle = '#FF2E4D';
