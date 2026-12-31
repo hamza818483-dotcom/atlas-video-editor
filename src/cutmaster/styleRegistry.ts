@@ -30,6 +30,13 @@ export interface StyleConfig {
   tier: 'free' | 'premium';
   /** Template card UI-te dekhabe (future template add). */
   template?: boolean;
+  /** Template behaviour: niche kotha onujayi subtitle box on. */
+  subtitleOn?: boolean;
+  /** Template behaviour: upore topic name box. */
+  topicBox?: boolean;
+  /** Prompt variant id (cutJson buildCutPrompt). */
+  promptVariant?: string;
+  skills?: string[];
   variant: StyleVariant;
   colors: {
     bg: string; surface: string; fg: string; muted: string;
@@ -169,6 +176,10 @@ export function validateStyleConfig(raw: unknown): StyleConfig {
     desc: str(r.desc, 'Custom style'),
     tier: r.tier === 'premium' ? 'premium' : 'free',
     template: r.template === true,
+    subtitleOn: r.subtitleOn === true,
+    topicBox: r.topicBox === true,
+    promptVariant: typeof r.promptVariant === 'string' ? r.promptVariant : undefined,
+    skills: Array.isArray(r.skills) ? r.skills.map(String) : undefined,
     variant,
     colors: {
       bg: color(c.bg, base.colors.bg), surface: color(c.surface, base.colors.surface),

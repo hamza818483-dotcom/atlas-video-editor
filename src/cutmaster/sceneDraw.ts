@@ -39,6 +39,8 @@ export interface DrawState {
   framing: Framing;
   words: TimedCutWord[];
   showSubtitle: boolean;
+  /** Class Shorts: uporer box-e topic name. */
+  topic?: string;
   textScale: number;
   fontFamily?: string;
   bgOverride?: string;
@@ -456,17 +458,48 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     ctx.restore();
   }
 
-  // Subtitle: full-width lower gradient scrim (never a tight box).
+  // Class Shorts uporer box: topic name, black-glass gold pill,
+  // safe zone-e, face dhake na, lomba hole shrink kore 1 line.
+  if (style.topicBox && s.topic && s.topic.trim()) {
+    const topic = s.topic.trim();
+    let tSize = 40 * s.textScale;
+    ctx.font = `${style.font.weight} ${tSize}px ${style.font.display}`;
+    const maxTopicW = STAGE_W - 160;
+    const tw = ctx.measureText(topic).width;
+    if (tw > maxTopicW) {
+      tSize = Math.max(22, tSize * (maxTopicW / tw));
+      ctx.font = `${style.font.weight} ${tSize}px ${style.font.display}`;
+    }
+    const boxW = Math.min(STAGE_W - 72, ctx.measureText(topic).width + 64);
+    const boxH = tSize + 34;
+    const boxX = (STAGE_W - boxW) / 2;
+    const boxY = 44;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(5,8,18,0.72)';
+    rr(ctx, boxX, boxY, boxW, boxH, boxH / 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = style.colors.border; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = style.colors.hero;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(topic, STAGE_W / 2, boxY + boxH / 2 + 1);
+    ctx.restore();
+  }
+
+  // Subtitle: full-width lower gradient scrim. Class Shorts-e niche
+  // black-glass box-e kotha onujayi lekha, current word purple box.
   if (s.showSubtitle && s.words.length) {
     const subT = s.time + (s.subtitleOffset || 0);
     let idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
     if (idx < 0) { for (let i = s.words.length - 1; i >= 0; i--) { if (s.words[i].start <= subT + 0.3) { idx = i; break; } } if (idx < 0 && s.words.length) idx = 0; }
     // Double kotha na: scene lines-e thaka word subtitle-e abar na
     const lineWords = new Set((s.scene?.lines || []).flatMap((l) => l.words.map((w) => w.t)));
-    if (idx >= 0 && lineWords.has(s.words[idx].word)) idx = -1;
+    if (!style.subtitleOn && idx >= 0 && lineWords.has(s.words[idx].word)) idx = -1;
     if (idx >= 0) {
       const from = Math.max(0, idx - 3);
-      const slice = s.words.slice(from, Math.min(s.words.length, idx + 4)).filter((w) => !lineWords.has(w.word));
+      const slice = style.subtitleOn
+        ? s.words.slice(from, Math.min(s.words.length, idx + 4))
+        : s.words.slice(from, Math.min(s.words.length, idx + 4)).filter((w) => !lineWords.has(w.word));
       const scrimH = 300;
       const scrim = ctx.createLinearGradient(0, STAGE_H - scrimH, 0, STAGE_H);
       scrim.addColorStop(0, 'rgba(0,0,0,0)');
@@ -484,12 +517,34 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         widths = slice.map((w) => ctx.measureText(w.word).width + 16 * k);
         total = widths.reduce((a, b) => a + b, 0);
       }
+      const subY = STAGE_H - 92;
+      if (style.subtitleOn) {
+        // Nicher box: black-glass, content onujayi choto, 1 line.
+        const bw = Math.min(STAGE_W - 48, total + 44);
+        const bh = size + 36;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(5,8,18,0.72)';
+        rr(ctx, (STAGE_W - bw) / 2, subY - bh / 2, bw, bh, 22); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+      }
       let x = STAGE_W / 2 - total / 2;
       slice.forEach((w, i) => {
         const current = from + i === idx;
-        ctx.fillStyle = current ? style.subtitle.currentColor : (subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
-        ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 10;
-        ctx.fillText(w.word, x + widths[i] / 2, STAGE_H - 92);
+        if (current && style.subtitleOn) {
+          // Locked: current word purple #793CD5 box-e, lekha white.
+          ctx.save();
+          ctx.fillStyle = style.subtitle.currentColor;
+          rr(ctx, x + 2, subY - size * 0.72, widths[i] - 4, size * 1.44, 12); ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = current
+          ? (style.subtitleOn ? '#FFFFFF' : style.subtitle.currentColor)
+          : (subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
+        ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = current && style.subtitleOn ? 0 : 10;
+        ctx.fillText(w.word, x + widths[i] / 2, subY);
         x += widths[i];
       });
       ctx.shadowBlur = 0;

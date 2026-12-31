@@ -54,6 +54,8 @@ export interface CutScript {
   style: string;
   lang: string;
   title: string;
+  /** Class topic name — uporer topic box-e jabe. */
+  topic?: string;
   words: CutWord[];
   remove: [string, string][];
   scenes: CutScene[];
@@ -179,9 +181,25 @@ export function buildBeepWav(
 /* Auto prompt (exact CutMaster structure)                             */
 /* ------------------------------------------------------------------ */
 
-export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: string }): string {
+export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: string; templateId?: string; promptVariant?: string }): string {
   const n = Math.max(1, Math.round(opts.parts));
   const lang = opts.lang || 'bn';
+  const isClass = opts.promptVariant === 'class' || opts.templateId === 'class-shorts' || opts.styleId === 'class-shorts';
+  const classRules = isClass ? [
+    '',
+    'CLASS SHORTS template (Facebook + YouTube class video):',
+    '- This is a teaching/class clip. "topic" = the class topic name in',
+    '  2-5 words, from the speaker\'s own words (shown in the top box).',
+    '- Prefer teaching visuals: steps for a process/list, checks for',
+    '  right/wrong or true/false, counter for a spoken number/marks,',
+    '  chart for increase/decrease, network for related terms.',
+    '- lines = the KEY point only (1-3 short lines), never the full',
+    '  sentence — the bottom box already shows the spoken words.',
+    '- When a platform is named (Facebook, YouTube, Telegram, WhatsApp),',
+    '  keep that exact word in lines so its logo icon shows with it.',
+    '- Improvement/progress words suit chart/counter; before/after or',
+    '  change words suit toggle/chart. Match the visual to the word.',
+  ] : [];
   return [
     'You are the editor of a short vertical reel. The attached audio is ONE person talking,',
     `split into ${n} parts separated by beeps. Listen to the whole audio first.`,
@@ -228,9 +246,12 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '- Lines are KEY words, not subtitles. Use the speaker\'s own words,',
     '  correct spelling, no added claim, number, name or brand.',
     '- Every scene except chat/compose/checks also has lines.',
+    ...classRules,
     '',
     'Output ONLY valid JSON, no markdown, no explanation:',
-    `{"style":"reel","lang":"${lang}","title":"...","words":[[0,"...",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"...","k":"x"}]}]}`,
+    isClass
+      ? `{"style":"reel","lang":"${lang}","title":"...","topic":"...","words":[[0,"...",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"...","k":"x"}]}]}`
+      : `{"style":"reel","lang":"${lang}","title":"...","words":[[0,"...",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"...","k":"x"}]}]}`,
   ].join('\n');
 }
 
@@ -338,6 +359,7 @@ export function parseCutJson(raw: string): CutParseResult {
       style: String(data.style || 'reel'),
       lang: String(data.lang || 'bn'),
       title: String(data.title || ''),
+      topic: typeof data.topic === 'string' ? data.topic.trim() : undefined,
       words, remove, scenes,
     },
   };

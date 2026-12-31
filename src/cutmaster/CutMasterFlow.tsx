@@ -102,6 +102,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [styleId, setStyleId] = useState('reel-edit');
   const [templateId, setTemplateId] = useState('normal'); // Template 1 · Normal
   const style = getStyle(styleId);
+  // Class Shorts: colour style vitore change holeo topic box +
+  // niche kotha box + purple current word locked thakbe.
+  const drawStyle: StyleConfig = templateId === 'class-shorts'
+    ? { ...style, subtitleOn: true, topicBox: true,
+        font: { ...style.font, subtitle: '"Hind Siliguri",sans-serif' },
+        subtitle: { ...style.subtitle, currentColor: '#793CD5', scrimOpacity: Math.min(style.subtitle.scrimOpacity, 0.45) } }
+    : style;
   const [accent, setAccent] = useState(style.colors.accent);
   const [framing, setFraming] = useState<Framing>(FACE_SAFE_DEFAULT);
   const [playing, setPlaying] = useState(false);
@@ -132,7 +139,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [wordPop, setWordPop] = useState(style.animation.wordPop);
   const [fontFamily, setFontFamily] = useState(FONTS[0][1]);
   const [textScale, setTextScale] = useState(1);
-  const [showSubtitle] = useState(false); // oder system: lines ekbar, niche subtitle double na
+  // Normal-e subtitle off (lines ekbar); Class Shorts template-e
+  // niche box-e kotha onujayi lekha on.
+  const [topic, setTopic] = useState(''); // Class Shorts uporer box
+  const isClassShorts = templateId === 'class-shorts';
+  const showSubtitle = isClassShorts;
   const [bgOverride, setBgOverride] = useState('');
   const [sfxVol, setSfxVol] = useState(style.sound.sfxVol);
   const [musicVol, setMusicVol] = useState(style.sound.musicVol);
@@ -186,7 +197,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const firedSfxRef = useRef<Set<string>>(new Set()); const prevTimeRef = useRef(0);
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
-  stateRef.current = { step, poster, scenes, style, accent, framing, words, showSubtitle, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { step, poster, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -247,6 +258,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setWords(Array.isArray(saved?.words) ? saved.words : []);
     setJsonText(saved?.jsonText || '');
     setProjectTitle(saved?.projectTitle || '');
+    if (saved?.templateId) setTemplateId(saved.templateId);
+    setTopic(saved?.topic || '');
     setRemoveCut(Array.isArray(saved?.removeCut) ? saved.removeCut : []);
     if (saved?.tab) setTab(saved.tab);
     setKeepWhole(!!saved?.keepWhole);
@@ -301,7 +314,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     } else {
       framingLockedRef.current = false;
       setProjectId('project-' + Date.now().toString(36));
-      setScenes([]); setWords([]); setJsonText(''); setProjectTitle(''); setRemoveCut([]);
+      setScenes([]); setWords([]); setJsonText(''); setProjectTitle(''); setTopic(''); setRemoveCut([]);
       setTime(0); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
       setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
       setStep(0);
@@ -333,6 +346,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         if (Array.isArray(saved.words)) setWords(saved.words);
         if (saved.jsonText) setJsonText(saved.jsonText);
         if (saved.projectTitle) setProjectTitle(saved.projectTitle);
+        if (saved.templateId) setTemplateId(saved.templateId);
+        if (saved.topic) setTopic(saved.topic);
         const restoredId = saved.projectId || 'project-' + Date.now().toString(36);
         setProjectId(restoredId);
         // Purono current project Saved list-e migrate (JSON shoho)
@@ -352,7 +367,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (!restoredRef.current || !file) return;
     const state = {
       step, tab, styleId, accent, framing, scenes, words, jsonText,
-      projectTitle, keepWhole, pauseMode, removeCut, projectId,
+      projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic,
       fileName: file.name, time: videoRef.current?.currentTime || time,
     };
     const t = setTimeout(() => {
@@ -360,7 +375,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       if (projectId) void saveSavedProject(projectId, file, state).then(setSavedProjects);
     }, 500);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId]);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic]);
   // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e time save
   useEffect(() => {
     const saveTime = () => {
@@ -474,8 +489,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   }, [samples, pauseMode]);
 
   const prompt = useMemo(
-    () => buildCutPrompt({ parts: Math.max(1, parts.length), styleId }),
-    [parts.length, styleId]);
+    () => buildCutPrompt({ parts: Math.max(1, parts.length), styleId, templateId,
+      promptVariant: templateId === 'class-shorts' ? 'class' : undefined }),
+    [parts.length, styleId, templateId]);
 
   const finishScenes = useCallback((rawNext: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
     // Majhari change: beshir bhag full, majhe ring, majhe majhe
@@ -504,6 +520,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const resolved = resolveScenes(parsed.script, useParts, duration || 1, speech);
     setRemoveCut(removeRanges(parsed.script, resolved.timedWords, duration || 1));
     setProjectTitle(parsed.script.title || file?.name.replace(/\.[^.]+$/, '') || 'Untitled reel');
+    if (parsed.script.topic) setTopic(parsed.script.topic);
+    else if (parsed.script.title) setTopic(parsed.script.title);
     finishScenes(resolved.scenes, resolved.timedWords, [],
       `Editor khullo: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
   }, [parts, duration, speech, finishScenes, file]);
@@ -684,7 +702,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
         accent: st.accent, framing: st.framing, words: st.words, // ek screen ek style
-        showSubtitle: st.showSubtitle, textScale: st.textScale, fontFamily: st.fontFamily,
+        showSubtitle: st.showSubtitle, topic: st.topic, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
         overlays: st.overlays, poster: st.poster,
@@ -1374,7 +1392,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <section id="cm-template" className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Template">
             <h3 className="section-title">Template</h3>
             <div className="cm-style-grid">
-              {EDIT_TEMPLATES.map((t) => (
+              {EDIT_TEMPLATES.map((t) => {
+                const ts = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id)) || style;
+                return (
                 <button key={t.id} type="button" className="cm-style-card"
                   aria-pressed={templateId === t.id}
                   onClick={() => {
@@ -1383,10 +1403,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     if (s) applyStyle(s);
                     document.getElementById('cm-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}>
-                  <span className="cm-style-preview" style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, fontFamily: style.font.display }}>
-                    <span className="block text-[11px] font-semibold" style={{ color: style.colors.muted }}>Template {t.serial}</span>
-                    <span className="block text-[22px] font-extrabold leading-tight" style={{ color: style.colors.hero }}>{t.name}</span>
-                    <span className="mt-1 inline-block h-2 w-10 rounded-full" style={{ background: style.colors.accent }} />
+                  <span className="cm-style-preview" style={{ background: `linear-gradient(${ts.gradient.angle}deg, ${ts.gradient.from}, ${ts.gradient.to})`, fontFamily: ts.font.display }}>
+                    <span className="block text-[11px] font-semibold" style={{ color: ts.colors.muted }}>Template {t.serial}</span>
+                    <span className="block truncate text-[22px] font-extrabold leading-tight" style={{ color: ts.colors.hero }}>{t.name}</span>
+                    <span className="mt-1 inline-block h-2 w-10 rounded-full" style={{ background: ts.colors.accent }} />
                   </span>
                   {templateId === t.id && <span className="cm-style-check" aria-hidden>✓</span>}
                   <span className="cm-style-name">
@@ -1394,7 +1414,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <span className="cm-badge cm-badge-free">FREE</span>
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </section>
 
@@ -1558,6 +1579,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </button>
             </div>
             <p className="muted truncate text-[13px]">{file?.name || projectTitle} · Scene {(activeScene?.index ?? 0) + 1}/{scenes.length} · {style.name}</p>
+            {isClassShorts && (
+              <label className="flex items-center gap-2 text-sm font-bold">
+                <span className="shrink-0">Topic</span>
+                <input className="field min-w-0 flex-1" value={topic} maxLength={60}
+                  placeholder="Uporer box-e topic name"
+                  aria-label="Topic name for the top box"
+                  onChange={(e) => setTopic(e.target.value)} />
+              </label>
+            )}
             {preview}
             <div className="flex items-center gap-3">
               <button type="button" className="cm-play" onClick={togglePlay} disabled={!url}

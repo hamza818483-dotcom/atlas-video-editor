@@ -417,10 +417,38 @@ test('prompt 100% CutMaster structure + double kotha na', async () => {
   assert.ok(draw.includes('lineWords.has(s.words[idx].word)'));
 });
 
-test('double lekha na: subtitle off, lines ekbar', async () => {
+test('double lekha na: Normal-e subtitle off, Class Shorts-e niche box on', async () => {
   const fs = await import('node:fs');
   const flow = fs.readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
-  assert.ok(flow.includes('useState(false); // oder system'));
+  assert.ok(flow.includes("const showSubtitle = isClassShorts;"));
+});
+
+test('Template 2 Class Shorts: topic box upore, kotha box niche, class prompt', async () => {
+  const { EDIT_TEMPLATES, TEMPLATE_CONFIGS } = await import('../src/cutmaster/templates/index.ts');
+  assert.deepEqual(EDIT_TEMPLATES[1], { serial: 2, id: 'class-shorts', name: 'Class Shorts' });
+  const cfg = TEMPLATE_CONFIGS.find((c) => c.id === 'class-shorts');
+  assert.equal(cfg.subtitleOn, true); assert.equal(cfg.topicBox, true);
+  assert.equal(cfg.promptVariant, 'class');
+  assert.equal(cfg.subtitle.currentColor, '#793CD5');
+  assert.match(cfg.font.subtitle, /Hind Siliguri/);
+  assert.equal(cfg.sound.musicVol, 50);
+  const st = registerTemplates([cfg])[0];
+  assert.equal(st.subtitleOn, true); assert.equal(st.topicBox, true);
+  const { buildCutPrompt, parseCutJson } = await import('../src/cutmaster/cutJson.ts');
+  const cp = buildCutPrompt({ parts: 10, templateId: 'class-shorts' });
+  assert.match(cp, /CLASS SHORTS/); assert.match(cp, /"topic"/);
+  assert.doesNotMatch(buildCutPrompt({ parts: 10 }), /CLASS SHORTS/);
+  const parsed = parseCutJson(JSON.stringify({ style:'reel', lang:'bn', title:'T', topic:'কোষ বিভাজন',
+    words:[[0,'কোষ',1],[1,'বিভাজন',1]], remove:[],
+    scenes:[{type:'full',at:0,lines:[{t:'কোষ বিভাজন',k:'x'}]}] }));
+  assert.equal(parsed.ok, true); assert.equal(parsed.script.topic, 'কোষ বিভাজন');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /style\.topicBox && s\.topic/);
+  assert.match(d, /Nicher box: black-glass/);
+  assert.match(d, /purple #793CD5 box/);
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /Topic name for the top box/);
+  assert.match(flow, /promptVariant: templateId === 'class-shorts'/);
 });
 
 test('video screen-e angul rekhe scroll: pan-y, drag scroll block na', () => {

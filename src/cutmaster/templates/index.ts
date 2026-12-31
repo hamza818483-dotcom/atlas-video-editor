@@ -24,7 +24,29 @@
  * }
  */
 export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
-  // Pore notun template ekhane add hobe.
+  {
+    // Template 2 · Class Shorts — FB+YT daily class Shorts style
+    // (user 2026-12-31): upore topic box, niche kotha onujayi
+    // subtitle box, speaker centred, navy/gold premium.
+    id: 'class-shorts', name: 'Class Shorts', template: true,
+    desc: 'FB + YouTube class Shorts — topic box upore, kotha niche',
+    tier: 'free', variant: 'premium',
+    subtitleOn: true, topicBox: true, promptVariant: 'class',
+    skills: ['motion', 'typography', 'sfx', 'word-icon', 'framing', 'overlay', 'mobile-frame', 'silence'],
+    colors: { bg: '#0A1428', surface: '#12233F', fg: '#FFFFFF',
+      muted: '#A9BCD4', accent: '#F9C846', onAccent: '#201806',
+      hero: '#FFDC7A', border: 'rgba(249,200,70,0.40)',
+      correct: '#4ADE80', wrong: '#F87171' },
+    gradient: { from: '#12325E', via: '#0A1B38', to: '#050B18', angle: 170 },
+    font: { display: '"Hind Siliguri",sans-serif', subtitle: '"Hind Siliguri",sans-serif', weight: 700, heroScale: 1.1 },
+    layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 20 },
+    animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
+    // Locked daily subtitle: white, current word purple #793CD5 box,
+    // niche low-opacity black gradient scrim + black-glass box.
+    subtitle: { scrimOpacity: 0.42, currentColor: '#793CD5', size: 1.05 },
+    sound: { sfxVol: 100, musicVol: 50, duck: true },
+    sample: { small: 'মাত্র ২ মার্ক', hero: 'নিশ্চিত' },
+  },
 ];
 
 /** Home Edit-e template serial + nam (user 2026-12-31).
