@@ -1314,6 +1314,41 @@ test('home fresh: edit -> home -> ager video nai, Saved niche, Edit a video fres
   assert.match(f, /aria-label="Fresh edit steps"/, 'fresh step bar');
 });
 
+test('auto: TinyASR word clean + bn number word + scene rule + JSON roundtrip', async () => {
+  const { cleanAsrWords } = await import('../src/cutmaster/autoAsr.ts');
+  const { autoScriptJson, bnNumber } = await import('../src/cutmaster/cutJson.ts');
+  const timed = cleanAsrWords([
+    { text: ' তোমার', start: 0, end: 0.04 },
+    { text: '।', start: 0.1, end: 0.1 },
+    { text: 'দুই', start: 1, end: 1.2 },
+    { text: 'লাখ', start: 1.2, end: 1.5 },
+  ], 60);
+  assert.equal(timed.length, 3);
+  assert.equal(timed[0].n, 0);
+  assert.ok(timed[0].end > timed[0].start);
+  assert.equal(bnNumber('দুই লাখ'), 200000);
+  assert.equal(bnNumber('২৫টা'), 25);
+  // Scene rule: number -> counter, barha -> chart, porpor eki na
+  const mk = (ws) => ws.map((word, i) => ({ n: i, word, start: i * 0.4, end: i * 0.4 + 0.3 }));
+  const words = mk(('আজকে কথা বলব ঠিক আছে মন দিয়ে শোনো সবাই এখন আমরা দুই লাখ সদস্য হয়েছি আলহামদুলিল্লাহ ' +
+    'তারপর আস্তে আস্তে আগায় যেতে হবে নিজের গতিতে প্রতিদিন একটু একটু করে সামনে এগিয়ে যাও ঠিক আছে').split(' '));
+  const scenes = autoScenesFromWords(words, 30);
+  assert.ok(scenes.length >= 3);
+  assert.equal(scenes[0].type, 'full');
+  for (let i = 1; i < scenes.length; i++) {
+    if (scenes[i].type !== 'full') assert.notEqual(scenes[i].type, scenes[i - 1].type);
+  }
+  const json = autoScriptJson(words, scenes, splitParts(30, []), 'Auto test');
+  const parsed = parseCutJson(json);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.script.words.length, words.length);
+  assert.equal(parsed.script.scenes.length, scenes.length);
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  assert.match(f, /Auto edit korun/);
+  assert.match(f, /transcribeBangla/);
+  assert.match(f, /Gemini lagbe na/);
+});
+
 test('rapid-fire reference: split tone, question pill detect, hero chip', async () => {
   const { splitTone, isRapidQuestion, rapidQuestionText, heroChip, toBnDigits } = await import('../src/cutmaster/sceneDraw.ts');
   assert.notDeepEqual(splitTone(0), splitTone(1));

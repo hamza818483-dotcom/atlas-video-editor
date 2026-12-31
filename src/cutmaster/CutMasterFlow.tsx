@@ -16,7 +16,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode, type SilenceAnalysis } from '../auto/silence';
 import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
-  CUT_SCENE_LABEL, PROVIDER_PACKAGES, androidSendIntent, applySceneLayout, buildBeepWav,
+  CUT_SCENE_LABEL, PROVIDER_PACKAGES, androidSendIntent, applySceneLayout, autoScenesFromWords,
+  autoScriptJson, buildBeepWav,
   bytesToBase64, nativeBridge, FRESH_EDIT_STEPS, freshEditStepIndex,
   buildCutPrompt, currentLayoutId, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
   splitParts,
@@ -29,6 +30,7 @@ import {
 import { EDIT_TEMPLATES, SAVED_MUSIC, TEMPLATE_CONFIGS } from './templates';
 import { SAMPLE_DURATION, SAMPLE_PARTS, SAMPLE_TITLE, SAMPLE_TOPIC, sampleJsonText } from './sample';
 import { sfxSchedule, type SfxKind } from './sfx';
+import { transcribeBangla, type AutoProgress } from './autoAsr';
 import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, assignModerateLayouts, drawSceneFrame, faceSafeFraming, ringGeometry, type Framing, type SceneOverlay } from './sceneDraw';
 
@@ -172,6 +174,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [jsonText, setJsonText] = useState('');
   const [promptFallback, setPromptFallback] = useState(false);
   const [sendPreparing, setSendPreparing] = useState(false);
+  const [autoProgress, setAutoProgress] = useState<AutoProgress | null>(null);
+  const [autoError, setAutoError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
   // scenes
   const [scenes, setScenes] = useState<ResolvedScene[]>([]);
@@ -281,7 +285,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
   if (!framingDragRef.current) framingLiveRef.current = framing;
-  stateRef.current = { step, poster, logoImg, logoIconImg, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, classTheme, textScale, fontFamily, headlineFont, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { step, poster, logoImg, logoIconImg, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, classTheme, textScale, fontFamily, headlineFont, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut, autoBusy: !!autoProgress };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -717,6 +721,33 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       `Editor khullo: ${resolved.scenes.length} scene${parsed.script.title ? ' · ' + parsed.script.title : ''}`);
   }, [parts, duration, speech, finishScenes, file]);
 
+  /** Auto (user 2026-12-31): TinyASR Bangla phone-ei word+timing
+   *  ber kore, rule diye scene/animation, JSON auto, editor khulbe.
+   *  Gemini chat-e jawa lage na; Gemini route option hishebe thaklo. */
+  const runAuto = useCallback(async () => {
+    if (!samples || autoProgress) return;
+    setWarnings([]); setAutoError('');
+    videoRef.current?.pause();
+    setAutoProgress({ phase: 'download', pct: 0, label: 'Auto shuru hocche...' });
+    try {
+      const timed = await transcribeBangla(samples, duration || 1, setAutoProgress);
+      const autoScenes = autoScenesFromWords(timed, duration || 1);
+      if (!autoScenes.length) throw new Error('Scene banano jayni');
+      const title = timed.slice(0, 6).map((w) => w.word).join(' ')
+        || file?.name.replace(/\.[^.]+$/, '') || 'Auto reel';
+      const useParts = parts.length ? parts : splitParts(duration || 1, speech);
+      setJsonText(autoScriptJson(timed, autoScenes, useParts, title));
+      setProjectTitle(title);
+      setTopic(title);
+      setRemoveCut([]);
+      setSentToAi(true);
+      finishScenes(autoScenes, timed, [],
+        `Auto editor khullo: ${timed.length} word, ${autoScenes.length} scene — vul word text-e click kore thik korun`);
+    } catch (e: any) {
+      setAutoError('Auto hoyni: ' + (e?.message || e) + ' — niche Gemini route diye korun');
+    } finally { setAutoProgress(null); }
+  }, [samples, autoProgress, duration, parts, speech, file, finishScenes]);
+
   const downloadAudio = useCallback(() => {
     if (!samples || !parts.length) return;
     const bytes = buildBeepWav(samples, parts);
@@ -893,6 +924,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   useEffect(() => {
     let raf = 0;
     const draw = () => {
+      // Auto transcription chola-kalin preview draw bondho — CPU
+      // worker-ke dao, na hole phone-e Auto onek slow hoye jay.
+      if (stateRef.current.autoBusy) {
+        raf = window.setTimeout(draw, 500) as unknown as number;
+        return;
+      }
       raf = requestAnimationFrame(draw);
       const canvas = canvasRef.current, v = videoRef.current;
       if (!canvas || !v) return;
@@ -976,7 +1013,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       }
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); clearTimeout(raf); };
   }, [playSfx, rendering]);
 
   const togglePlay = useCallback(() => {
@@ -2081,6 +2118,26 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 1 && (
         <section className="card cm-segment space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
+          <div className="card cm-segment space-y-3 p-4" aria-label="Auto edit">
+            <p className="label">Auto — Gemini lagbe na</p>
+            <button className="btn min-h-[60px] w-full text-lg"
+              disabled={!samples || !!autoProgress}
+              onClick={() => void runAuto()}>
+              {autoProgress ? 'Auto hocche...' : 'Auto edit korun'}
+            </button>
+            {autoProgress ? (
+              <div>
+                <div className="h-3 overflow-hidden rounded bg-black/20" role="progressbar"
+                  aria-valuenow={Math.round(autoProgress.pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full" style={{ width: `${Math.round(autoProgress.pct * 100)}%`, background: accent }} />
+                </div>
+                <p className="muted mt-1 text-sm">{autoProgress.label}</p>
+              </div>
+            ) : (
+              <p className="muted text-sm">Phone-ei Bangla word + timing ber kore scene sajiye editor khulbe. Prothombar 36 MB model download hobe, pore cache theke cholbe.</p>
+            )}
+            {autoError && <p className="text-sm font-semibold" role="alert">{autoError}</p>}
+          </div>
           <div className="card cm-segment space-y-3 p-4" aria-label="Choose AI model">
             <p className="label">1. Choose model</p>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose AI model">

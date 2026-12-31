@@ -553,10 +553,34 @@ export function resolveScenes(
 /* ------------------------------------------------------------------ */
 
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+const BN_NUM_WORDS: Record<string, number> = {
+  'শূন্য': 0, 'এক': 1, 'দুই': 2, 'তিন': 3, 'চার': 4, 'পাঁচ': 5,
+  'ছয়': 6, 'সাত': 7, 'আট': 8, 'নয়': 9, 'দশ': 10, 'বিশ': 20,
+  'ত্রিশ': 30, 'চল্লিশ': 40, 'পঞ্চাশ': 50, 'ষাট': 60, 'সত্তর': 70,
+  'আশি': 80, 'নব্বই': 90, 'শত': 100, 'হাজার': 1000,
+  'লাখ': 100000, 'লক্ষ': 100000, 'কোটি': 10000000,
+};
 export function bnNumber(text: string): number | null {
   const ascii = text.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
   const m = ascii.match(/(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) : null;
+  if (m) {
+    let v = Number(m[1]);
+    if (/লাখ|লক্ষ/.test(text)) v *= 100000;
+    else if (/হাজার/.test(text)) v *= 1000;
+    else if (/কোটি/.test(text)) v *= 10000000;
+    return v;
+  }
+  // Kothay bola number: "দুই লাখ" -> 200000, "পাঁচ হাজার" -> 5000
+  const words = text.split(/\s+/).map((w) => w.replace(/[।.,!?]/g, ''));
+  let best: number | null = null;
+  for (let i = 0; i < words.length; i++) {
+    const v = BN_NUM_WORDS[words[i]];
+    if (v === undefined) continue;
+    const next = BN_NUM_WORDS[words[i + 1] || ''];
+    const val = next !== undefined && next >= 100 ? v * next : v;
+    if (best === null || val > best) best = val;
+  }
+  return best;
 }
 
 function classify(text: string, prev: CutSceneType | null, index: number): CutSceneType {
@@ -565,12 +589,12 @@ function classify(text: string, prev: CutSceneType | null, index: number): CutSc
   if (/(প্রথমে|তারপর|শেষে|ধাপ|step|first|then|finally)/.test(t)) type = 'steps';
   else if (/(চ্যাট|মেসেজ|message|chat|ইনবক্স)/.test(t)) type = 'chat';
   else if (/(লিখে|পাঠাও|send|টাইপ|কমেন্টে লেখো)/.test(t)) type = 'compose';
-  else if (/(বাড়|কমে|বৃদ্ধি|হ্রাস|up|down|গ্রাফ|চার্ট)/.test(t) && bnNumber(t) !== null) type = 'chart';
+  else if (/(বাড়|কমে|বৃদ্ধি|হ্রাস|up|down|গ্রাফ|চার্ট|আগায়|এগিয়ে|উপরে উঠ)/.test(t)) type = 'chart';
   else if (/(চালু|বন্ধ|অন|অফ|on|off|সুইচ)/.test(t)) type = 'toggle';
-  else if (/(সঠিক|ভুল|right|wrong|✓|✗)/.test(t)) type = 'checks';
-  else if (/(সবাই|শিক্ষার্থী|মানুষ| crowd|হাজার)/.test(t)) type = 'crowd';
-  else if (/(যুক্ত|সংযোগ|নেটওয়ার্ক|connect|সব বিষয়)/.test(t)) type = 'network';
-  else if (bnNumber(t) !== null) type = 'counter';
+  else if (/(সঠিক|ভুল|right|wrong|✓|✗|তুলনা|বাধা)/.test(t)) type = 'checks';
+  else if (/(সবাই|শিক্ষার্থী|মানুষ|crowd|লোক)/.test(t)) type = 'crowd';
+  else if (/(যুক্ত|সংযোগ|নেটওয়ার্ক|connect|সব বিষয়|প্ল্যাটফর্ম|ফেসবুক|ইউটিউব|টেলিগ্রাম)/.test(t)) type = 'network';
+  else if ((bnNumber(t) ?? 0) >= 2 || /%|শতাংশ|মার্ক/.test(t)) type = 'counter';
   if (index === 0) return 'full';
   // Full beshi: graphic scene shudhu majhe majhe (proti 4 scene-e 1ta),
   // screen ghono ghono choto-boro hobe na.
@@ -624,6 +648,38 @@ export function autoScenesFromWords(timed: TimedCutWord[], duration: number): Re
     });
   });
   return scenes;
+}
+
+/**
+ * Auto button-er JSON: TinyASR word + rule scene diye CutScript JSON
+ * banay, jate Saved/paste flow-teo eki JSON thake. Word-er part
+ * timestamp theke part number-e map kora.
+ */
+export function autoScriptJson(
+  timed: TimedCutWord[],
+  scenes: ResolvedScene[],
+  parts: AudioPart[],
+  title: string,
+): string {
+  const partOf = (t: number) => {
+    const p = parts.find((x) => t >= x.start && t < x.end);
+    return p ? p.index : Math.max(1, parts.length);
+  };
+  return JSON.stringify({
+    style: 'reel', lang: 'bn', title,
+    words: timed.map((w) => [w.n, w.word, partOf(w.start)]),
+    remove: [],
+    scenes: scenes.map((s, i) => ({
+      ...s.payload,
+      type: s.type,
+      at: i === 0 ? 0 : 'w' + s.wordStart,
+      lines: s.lines.map((l) => ({
+        t: l.words.map((w) => w.t).join(' '),
+        ...(l.words.some((w) => w.x) ? { k: 'x' }
+          : l.words.some((w) => w.k) ? { k: 'b' } : {}),
+      })),
+    })),
+  }, null, 1);
 }
 
 /** VAD-only scenes when no words are known yet (editable placeholders). */
