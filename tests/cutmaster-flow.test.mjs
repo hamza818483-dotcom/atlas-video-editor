@@ -198,7 +198,7 @@ test('ring/box resize: centre fixed, diameter changes, image fixed window', asyn
   assert.ok(small.d < mid.d && mid.d < big.d);
   assert.ok(Math.abs(ringGeometry(59).d - 552.4) < 1, '59 proportional'); assert.ok(big.ry > big.rx, 'tall oval'); assert.equal(ringGeometry(5).d, ringGeometry(10).d); assert.equal(ringGeometry(99).d, ringGeometry(60).d);
   const b1 = boxGeometry('square-left', 20), b2 = boxGeometry('square-left', 60);
-  assert.equal(b1.x + b1.w / 2, b2.x + b2.w / 2);
+  assert.equal(b1.x, b2.x, 'side screen bam edge fixed, boro hoy dane');
   assert.equal(b1.y + b1.h / 2, b2.y + b2.h / 2);
   assert.ok(b2.w > b1.w);
   const { readFileSync } = await import('node:fs');
@@ -492,7 +492,7 @@ test('Tab feature audit: music 50 default + element panel Let go/Take whole box'
 
 test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.equal((f.match(/scrollIntoView/g) || []).length, 3, 'Edit/template/My videos click-e, playback auto na');
+  assert.equal((f.match(/scrollIntoView/g) || []).length, 4, 'Edit/template/My videos/Try sample click-e, playback auto na');
   assert.match(f, /box\.scrollTo\(\{ left:/);
 });
 
@@ -578,7 +578,7 @@ test('full beshi box kom: auto scene overlay, manual ring thake', async () => {
   const o = fullCoverOffset(fr, 720, 1280);
   assert.ok(o.dx <= 0 && o.dy <= 0);
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.match(flow, /i % 5 === 4/); assert.match(flow, /reels-screen/);
+  assert.match(flow, /assignModerateLayouts/); assert.doesNotMatch(flow, /i % 5 === 4/);
 });
 
 test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {
@@ -632,7 +632,7 @@ test('kalo box choto content onujayi + frame onujayi choto-boro + platform icon'
   assert.ok(chat1.y + chat1.h <= 1280*0.95);
   const fr = (ringSize, frameShape) => ({ mode:'ring', ringSize, zoom:1, offsetX:0, offsetY:0, frameShape });
   assert.equal(videoRect('ring', mk('checks'), fr(59)).w, 400);
-  assert.ok(videoRect('ring', mk('checks'), fr(30)).w < 260, 'frame choto hole video choto');
+  assert.ok(videoRect('ring', mk('checks'), fr(30)).w >= 372, 'main screen floor, beshi choto na');
   assert.ok(videoRect('ring', mk('checks'), fr(60)).w > videoRect('ring', mk('checks'), fr(30)).w);
   assert.ok(videoRect('ring', mk('network'), fr(30)).w < videoRect('ring', mk('network'), fr(59)).w, 'circular-o choto-boro');
   assert.equal(platformIcon('Facebook'), 'facebook');
@@ -654,11 +654,11 @@ test('word icon/SFX unnati graph poriborton + mobile majhe + kotha upore', async
   assert.ok(pori.some(e=>e.kind==='whoosh') && pori.some(e=>e.kind==='click'));
   const fr = { mode:'ring', ringSize:59, zoom:1, offsetX:0, offsetY:0 };
   const mob = boxGeometry('mobile', 59);
-  assert.ok(mob.w <= 320 && mob.h < 600, 'mobile frame choto');
+  assert.ok(mob.w >= 392 && mob.h >= 690, 'Reels phone frame boro');
   const topScene = { type:'steps', payload:{ position:'top' } };
   const rTop = videoRect('ring', topScene, fr);
   const rNorm = videoRect('ring', { type:'steps', payload:{} }, fr);
-  assert.ok(rTop.y > 400 && rTop.w < rNorm.w, 'screen choto niche, kotha upore');
+  assert.ok(rTop.y > 300 && rTop.w < rNorm.w, 'screen kothar niche, balanced');
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(flow, /ek screen ek style/);
   assert.doesNotMatch(flow, /scene\?\.accent/);
@@ -675,7 +675,7 @@ test('screen choto hole khali jaygay lekha boro font', () => {
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
   assert.match(d, /khali jaygay lekha/);
   assert.match(d, /sceneArea\(mode, ringSize, scene\)/);
-  assert.match(d, /videoBottom \+ 34/);
+  assert.match(d, /videoBottom \+ 28/);
   assert.match(d, /1\.65\)/);
 });
 
@@ -1164,5 +1164,101 @@ test('Fresh video: notun upload-e ager JSON/scene carry na, Saved-e purono', () 
   assert.match(flow, /openSavedProject/);
   // Sample readymade alada: sample JSON boshe editor khule
   assert.match(flow, /loadSample/);
-  assert.match(flow, /setJsonText\(sampleJson\)/);
+  assert.match(flow, /setJsonText\(sampleJsonText\(templateId\)\)/);
+});
+
+test('Overlap na + main screen beshi choto na: sob layout bounding box', async () => {
+  const { boxGeometry, videoRect, sceneArea, rectsOverlap, NORMAL_SUBTITLE_Y } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const fr = (ringSize) => ({ mode: 'ring', ringSize, zoom: 1, offsetX: 0, offsetY: 0 });
+  const subtitle = { x: 24, y: NORMAL_SUBTITLE_Y - 36, w: 720 - 48, h: 72 };
+  for (const rs of [10, 33, 59, 60]) {
+    // Reels screen: phone frame boro, centre, content/subtitle overlap na
+    const mob = boxGeometry('mobile', rs);
+    assert.ok(mob.w >= 392 && mob.h >= 690, 'mobile boro rs=' + rs);
+    assert.ok(Math.abs(mob.x + mob.w / 2 - 360) < 1, 'mobile centre');
+    const mobArea = sceneArea('mobile', rs);
+    assert.equal(rectsOverlap(mob, mobArea), false, 'mobile video/content overlap na');
+    assert.equal(rectsOverlap(mobArea, subtitle), false, 'mobile content/subtitle overlap na');
+    // Ring main screen floor
+    const ring = videoRect('ring', { type: 'checks', payload: {} }, fr(rs));
+    assert.ok(ring.w >= 372 && ring.h >= 430, 'ring boro rs=' + rs);
+    const ringArea = sceneArea('ring', rs, { type: 'checks' });
+    assert.equal(rectsOverlap(ring, ringArea), false, 'ring video/content overlap na');
+    assert.equal(rectsOverlap(ringArea, subtitle), false, 'ring content/subtitle overlap na');
+    // Crowd/network circular-o choto na
+    const circ = videoRect('ring', { type: 'network', payload: {} }, fr(rs));
+    assert.ok(circ.w >= 308, 'circular boro rs=' + rs);
+    // Side text: screen bame boro, lekha dane, overlap na
+    const side = boxGeometry('square-left', rs);
+    assert.ok(side.w >= 340 && side.h >= 540, 'side screen boro rs=' + rs);
+    const sideArea = sceneArea('square-left', rs);
+    assert.equal(rectsOverlap(side, sideArea), false, 'side video/text overlap na');
+    assert.equal(rectsOverlap(sideArea, subtitle), false, 'side text/subtitle overlap na');
+  }
+});
+
+test('Screen always choto na: relevant animation-ei choto, moderate', async () => {
+  const { assignModerateLayouts, sceneVideoMode, sceneNeedsSmallScreen } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const mk = (type, i, extra = {}) => ({ id: 's' + i, index: i, type, start: i * 3, end: i * 3 + 3,
+    transcript: 'x', lines: [{ words: [{ t: 'x' }] }], payload: {}, layout: 'full', ...extra });
+  // Full scene kokhono auto choto na
+  const fulls = assignModerateLayouts(Array.from({ length: 15 }, (_, i) => mk('full', i)));
+  assert.ok(fulls.every((s) => s.layout === 'full'), 'full scene-e screen boro');
+  // Relevant animation scene majhe majhe choto, porpor na, beshir bhag full
+  const mixed = assignModerateLayouts(Array.from({ length: 15 }, (_, i) =>
+    mk(i % 2 ? 'steps' : 'full', i)));
+  const smallIdx = mixed.map((s, i) => s.layout === 'ring' ? i : -1).filter((i) => i >= 0);
+  assert.ok(smallIdx.length >= 1 && smallIdx.length <= 5, 'moderate frequency: ' + smallIdx);
+  assert.ok(smallIdx.every((i) => mixed[i].type !== 'full'), 'shudhu relevant animation-e choto');
+  for (let k = 1; k < smallIdx.length; k++) assert.ok(smallIdx[k] - smallIdx[k - 1] >= 3, 'porpor choto na');
+  // Explicit user layout hubuhu thakbe
+  const explicit = assignModerateLayouts([mk('full', 0), mk('full', 1, { layout: 'mobile', layoutName: 'reels-screen' })]);
+  assert.equal(explicit[1].layout, 'mobile');
+  // Legacy auto ring full scene-e render-e full hobe
+  const fr = { mode: 'ring', ringSize: 33, zoom: 1, offsetX: 0, offsetY: 0 };
+  assert.equal(sceneVideoMode(mk('full', 0, { layout: 'ring' }), fr), 'full');
+  assert.equal(sceneVideoMode(mk('steps', 0, { layout: 'ring' }), fr), 'ring');
+  assert.equal(sceneNeedsSmallScreen(mk('full', 0)), false);
+  assert.equal(sceneNeedsSmallScreen(mk('chart', 0)), true);
+});
+
+test('Sample readymade: prompt+JSON, template choose korlei editor', async () => {
+  const { SAMPLE_WORDS, SAMPLE_PARTS, SAMPLE_DURATION, sampleJsonText } =
+    await import('../src/cutmaster/sample.ts');
+  const { parseCutJson, resolveScenes, splitParts, buildCutPrompt } =
+    await import('../src/cutmaster/cutJson.ts');
+  // Asol kotha: fake repeat na, bipod/motivation kotha ache
+  const text = SAMPLE_WORDS.map((w) => w.word).join(' ');
+  assert.match(text, /বিপদের সময় খুব কম মানুষই/);
+  assert.match(text, /নিজের গতিতে আগায় যেতে হবে/);
+  assert.match(text, /তুলনা করা যাবে না/);
+  assert.ok(SAMPLE_WORDS.length > 120, '60s-e proper word count');
+  assert.equal(SAMPLE_PARTS, splitParts(SAMPLE_DURATION, []).length);
+  assert.ok(SAMPLE_WORDS.every((w, i) => w.n === i && w.part >= 1 && w.part <= SAMPLE_PARTS));
+  // Proper prompt readymade
+  const prompt = buildCutPrompt({ parts: SAMPLE_PARTS, templateId: 'normal' });
+  assert.match(prompt, new RegExp(`split into ${SAMPLE_PARTS} parts`));
+  // Prottek template-e JSON parse + resolve, editor scene ready
+  for (const tid of ['normal', 'class-shorts', 'guidelines']) {
+    const parsed = parseCutJson(sampleJsonText(tid));
+    assert.equal(parsed.ok, true, tid + ' JSON parse');
+    assert.equal(parsed.script.topic, 'নিজের গতিতে আগাও');
+    const r = resolveScenes(parsed.script, splitParts(SAMPLE_DURATION, []), SAMPLE_DURATION, []);
+    assert.ok(r.scenes.length >= 14, tid + ' scene count');
+    assert.equal(r.scenes[0].start, 0);
+    assert.ok(r.scenes[r.scenes.length - 1].end <= SAMPLE_DURATION + 0.01);
+    assert.ok(r.timedWords.length === SAMPLE_WORDS.length);
+  }
+  // Flow: Try sample -> template choose -> editor, majhe step nai
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  assert.match(f, /Copy sample prompt/);
+  assert.match(f, /Copy sample JSON/);
+  assert.match(f, /Sample ready — video, prompt ar JSON readymade\. Template choose korlei editor khulbe/);
+  assert.match(f, /if \(sampleMode\) \{ openSampleEditor\(t\.id\); return; \}/);
+  const load = f.slice(f.indexOf('const loadSample'), f.indexOf('const applyAiJson'));
+  assert.ok(!load.includes('finishScenes'), 'Try sample-e direct editor na, age template choose');
+  assert.match(load, /cm-template/);
+  assert.match(f, /aria-label="Sample template"/, 'editor-e template bodlano jay, editor-ei thake');
 });

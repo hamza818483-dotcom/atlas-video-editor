@@ -27,9 +27,10 @@ import {
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
 import { EDIT_TEMPLATES, SAVED_MUSIC, TEMPLATE_CONFIGS } from './templates';
+import { SAMPLE_DURATION, SAMPLE_PARTS, SAMPLE_TITLE, SAMPLE_TOPIC, sampleJsonText } from './sample';
 import { sfxSchedule, type SfxKind } from './sfx';
 import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
-import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, ringGeometry, type Framing, type SceneOverlay } from './sceneDraw';
+import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, assignModerateLayouts, drawSceneFrame, faceSafeFraming, ringGeometry, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
 const PROVIDERS = [
@@ -107,6 +108,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [styles] = useState<StyleConfig[]>(() => { loadCustomStyles(); registerTemplates(TEMPLATE_CONFIGS); return listUiStyles(); }); // 5 card + future template auto
   const [styleId, setStyleId] = useState('reel-edit');
   const [templateId, setTemplateId] = useState('normal'); // Template 1 · Normal
+  const [sampleMode, setSampleMode] = useState(false); // Try sample: prompt+JSON readymade
   const style = getStyle(styleId);
   // Class Shorts: colour style vitore change holeo topic box +
   // niche kotha box + purple current word locked thakbe.
@@ -317,6 +319,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setJsonText(saved?.jsonText || '');
     setProjectTitle(saved?.projectTitle || '');
     if (saved?.templateId) setTemplateId(saved.templateId);
+    setSampleMode(!!saved?.sampleMode);
     setTopic(saved?.topic || '');
     setClassTheme(saved?.classTheme && typeof saved.classTheme === 'object' ? saved.classTheme : {});
     setRemoveCut(Array.isArray(saved?.removeCut) ? saved.removeCut : []);
@@ -369,7 +372,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   }, []);
 
   /* ---------- upload (browser-ei, duplicate nai) ---------- */
-  const acceptFile = useCallback((f: File | null | undefined, fromHome = false, forceNew = false) => {
+  const acceptFile = useCallback((f: File | null | undefined, fromHome = false, forceNew = false, isSample = false) => {
     if (!f) return;
     if (!f.type.startsWith('video/') && !f.type.startsWith('audio/')) { setNote('শুধু ভিডিও ফাইল দিন'); return; }
     const key = `${f.name}:${f.size}:${f.lastModified}`;
@@ -379,6 +382,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     // theke Edit (pending) hole purono kaj khulbe.
     void forceNew;
     fileKeyRef.current = key;
+    setSampleMode(isSample);
     analyzedKeyRef.current = '';
     void clearLegacyProjectFile(); // duplicate copy na — cache cap
     setFile(f); setOverlays([]); setSelectedId(null); setDuration(0); setSamples(null); setParts([]); setSilence(null);
@@ -459,7 +463,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const state = {
       step, tab, styleId, accent, framing, scenes, words, jsonText,
       projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme,
-      providerId: provider.id,
+      providerId: provider.id, sampleMode,
       overlays: overlays.filter((o) => o.kind === 'text').map(({ img, ...rest }) => rest),
       textScale, fontFamily, headlineFont, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId,
       atHome: false,
@@ -473,7 +477,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       if (projectId) void saveSavedProject(projectId, file, latestStateRef.current || state).then(setSavedProjects);
     }, 800);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme, provider, overlays, textScale, fontFamily, headlineFont, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId]);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme, provider, overlays, textScale, fontFamily, headlineFont, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId, sampleMode]);
   // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e pura state save
   useEffect(() => {
     const saveNow = () => {
@@ -591,18 +595,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       promptVariant: templateId === 'class-shorts' ? 'class' : undefined }),
     [parts.length, styleId, templateId]);
 
-  const finishScenes = useCallback((rawNext: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
-    // Majhari change: beshir bhag full, majhe ring, majhe majhe
-    // mobile frame-e choto (5 scene-e 1 bar, full type-ei).
-    const next = rawNext.map((sc, i) => sc.layoutName ? sc // JSON layout hubuhu thakbe
-      : i === 0 ? sc
-      : i % 5 === 4 && sc.type === 'full' ? { ...sc, layout: 'mobile' as const, layoutName: 'reels-screen' }
-      : i % 5 === 2 ? { ...sc, layout: 'ring' as const, layoutName: undefined,
-          payload: i % 10 === 7 ? { ...sc.payload, position: 'top' as const } : sc.payload }
-      : { ...sc, layout: 'full' as const, layoutName: undefined });
+  const finishScenes = useCallback((rawNext: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string, keepTime = 0) => {
+    // User rule: screen default boro/full, shudhu relevant
+    // animation-er jayga lagle specially choto, frequency moderate.
+    const next = assignModerateLayouts(rawNext);
     setScenes(next); setWords(timed); setWarnings(warns);
-    setSelectedId(next[0]?.id || null); setStep(2); setTime(0);
-    if (videoRef.current) videoRef.current.currentTime = 0;
+    setSelectedId(next[0]?.id || null); setStep(2); setTime(keepTime);
+    if (videoRef.current) videoRef.current.currentTime = keepTime;
     props.onCues?.(next.map((s, i) => ({
       id: i + 1, start: s.start, end: s.end, text: s.transcript,
       words: timed.filter((w) => w.start >= s.start && w.start < s.end)
@@ -612,45 +611,42 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Sample readymade: video + proper prompt + JSON sob ready.
+  // Try sample chaple template choose korte hobe, choose korlei
+  // sathe sathe editor khulbe (upload/frame/Send step nai).
+  const samplePrompt = useMemo(
+    () => buildCutPrompt({ parts: SAMPLE_PARTS, styleId, templateId,
+      promptVariant: templateId === 'class-shorts' ? 'class' : undefined }),
+    [styleId, templateId]);
+
+  const openSampleEditor = useCallback((tid: string, keepTime = 0) => {
+    const json = sampleJsonText(tid);
+    setJsonText(json);
+    const parsed = parseCutJson(json);
+    if (!parsed.ok) { setNote('Sample JSON apply hoyni'); return; }
+    const resolved = resolveScenes(parsed.script, splitParts(SAMPLE_DURATION, []), SAMPLE_DURATION, []);
+    setProjectTitle(SAMPLE_TITLE); setTopic(SAMPLE_TOPIC);
+    finishScenes(resolved.scenes, resolved.timedWords, [],
+      `Sample editor khullo: ${resolved.scenes.length} scene`, keepTime);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [finishScenes]);
+
   const loadSample = useCallback(async () => {
     try {
       setBusy('Sample load hocche...');
-      // 1 minute sample (user 2026-12-31: always thakbe, druto test)
       const res = await fetch('/sample-1min.mp4');
+      if (!res.ok) throw new Error('sample fetch fail');
       const blob = await res.blob();
       const f = new File([blob], 'sample-1min.mp4', { type: 'video/mp4' });
-      acceptFile(f, false, true);
-      const base36 = 'এটলাসে পঁচিশটা ফ্রি মডেল টেস্ট আছে কেমিস্ট্রি বায়োলজি ফিজিক্স মিক্সড থাকবে প্রথমে পড়ো তারপর পরীক্ষা দাও ফলাফল বাড়বে প্রতিদিন অনুশীলন করো সঠিক উত্তর শিখো ভুল কমবে সবার জন্য ফ্রি'.split(' ');
-      const words180 = Array.from({ length: 5 }, () => base36).flat();
-      const sampleJson = JSON.stringify({
-        style: 'reel', lang: 'bn', title: 'Sample reel', topic: 'ফ্রি মডেল টেস্ট',
-        words: words180.map((w, i) => [i, w, Math.floor(i / 6) + 1]),
-        remove: [],
-        scenes: [
-          { type: 'full', at: 0, lines: [{ t: 'ফ্রি মডেল টেস্ট', k: 'x' }] },
-          { type: 'number', at: 'w15', from: 0, to: 25, lines: [{ t: '২৫টা টেস্ট', k: 'x' }] },
-          { type: 'steps', at: 'w30', count: 3, lines: [{ t: 'প্রথমে পড়ো' }, { t: 'পরীক্ষা দাও' }, { t: 'ফলাফল দেখো' }] },
-          { type: 'chart', at: 'w45', dir: 'up', lines: [{ t: 'ফলাফল বাড়বে', k: 'x' }] },
-          { type: 'message', at: 'w60', messages: [{ t: 'সঠিক উত্তর শিখো' }], lines: [{ t: 'সঠিক উত্তর', k: 'x' }] },
-          { type: 'checks', at: 'w75', lines: [{ t: 'সঠিক উত্তর' }, { t: 'ভুল কমবে' }] },
-          { type: 'crowd', at: 'w90', lines: [{ t: 'সবার জন্য', k: 'x' }] },
-          { type: 'toggle', at: 'w105', lines: [{ t: 'আগে' }, { t: 'পরে' }] },
-          { type: 'network', at: 'w120', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'এটলাস', k: 'x' }] },
-          { type: 'compose', at: 'w135', lines: [{ t: 'প্রতিদিন অনুশীলন', k: 'x' }] },
-          { type: 'full', at: 'w150', lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
-          { type: 'icon', at: 'w165', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
-        ],
-      });
-      setJsonText(sampleJson);
-      const parsed = parseCutJson(sampleJson);
-      if (parsed.ok) {
-        const resolved = resolveScenes(parsed.script, splitParts(60, []), 60, []);
-        setProjectTitle('Sample reel'); setTopic('ফ্রি মডেল টেস্ট');
-        finishScenes(resolved.scenes, resolved.timedWords, [], 'Sample editor khullo');
-      }
+      acceptFile(f, false, true, true);
+      setJsonText(sampleJsonText(templateId));
+      setProjectTitle(SAMPLE_TITLE); setTopic(SAMPLE_TOPIC);
+      setStep(0);
+      setNote('Sample ready: video + prompt + JSON readymade — ekhon template choose korun, editor sathe sathe khulbe');
+      setTimeout(() => document.getElementById('cm-template')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     } catch { setNote('Sample load hoyni — nijer video din'); }
     finally { setBusy(''); }
-  }, [acceptFile, finishScenes]);
+  }, [acceptFile, templateId]);
 
   const applyAiJson = useCallback((raw: string) => {
     const parsed = parseCutJson(raw);
@@ -1556,13 +1552,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         // CutMaster: scene layout reshuffle (style same thake)
         pushHistory();
         setReshuffle((n) => n + 1);
-        setScenes((prev) => prev.map((sc, i) => (
-          i % 5 === 4 && sc.type === 'full'
-            ? { ...sc, layout: 'mobile' as const, layoutName: 'reels-screen' }
-            : i % 5 === 2
-              ? { ...sc, layout: 'ring' as const, layoutName: undefined }
-              : { ...sc, layout: 'full' as const, layoutName: 'full-screen' }
-        )));
+        setScenes((prev) => assignModerateLayouts(
+          prev.map((sc) => ({ ...sc, layoutName: undefined })), reshuffle + 1));
         setNote('Laying out the scenes… Same style, arranged differently');
       }}>Same style, arranged differently</button>)}
     </div>
@@ -1903,6 +1894,30 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               (Reel Edit/Gold/Lime/Neon) editor-er vitore Style tab-e. */}
           <section id="cm-template" className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Template">
             <h3 className="section-title">Template</h3>
+            {sampleMode && (
+              <div className="card cm-segment space-y-2 p-3" aria-label="Sample ready">
+                <p className="text-sm font-bold">Sample ready — video, prompt ar JSON readymade. Template choose korlei editor khulbe.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn2" onClick={async () => {
+                    try { await navigator.clipboard.writeText(samplePrompt); setNote('Sample prompt copy holo'); }
+                    catch { setPromptFallback(true); }
+                  }}>Copy sample prompt</button>
+                  <button type="button" className="btn2" onClick={async () => {
+                    try { await navigator.clipboard.writeText(sampleJsonText(templateId)); setNote('Sample JSON copy holo'); } catch { /* details-e ache */ }
+                  }}>Copy sample JSON</button>
+                </div>
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold">Sample prompt</summary>
+                  <textarea className="field mt-1 w-full font-mono text-[11px]" rows={8} readOnly value={samplePrompt}
+                    aria-label="Sample prompt" onFocus={(e) => e.target.select()} />
+                </details>
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold">Sample JSON (readymade)</summary>
+                  <textarea className="field mt-1 w-full font-mono text-[11px]" rows={8} readOnly value={jsonText || sampleJsonText(templateId)}
+                    aria-label="Sample JSON" onFocus={(e) => e.target.select()} />
+                </details>
+              </div>
+            )}
             <div className="cm-style-grid">
               {EDIT_TEMPLATES.map((t) => {
                 const ts = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id)) || style;
@@ -1914,6 +1929,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     const s = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id));
                     if (s) applyStyle(s);
                     if (t.id === 'guidelines') { setMusicMode('saved'); setMusicTrack(SAVED_MUSIC[0].id); setMusicVol(50); }
+                    if (sampleMode) { openSampleEditor(t.id); return; }
                     document.getElementById('cm-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}>
                   <span className="cm-style-preview" style={{ background: `linear-gradient(${ts.gradient.angle}deg, ${ts.gradient.from}, ${ts.gradient.to})`, fontFamily: ts.font.display }}>
@@ -1939,11 +1955,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <input type="file" accept="video/*" className="hidden"
                 onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
-            {!file && (
-              <button type="button" className="btn2 min-h-[52px] w-full text-base" onClick={() => void loadSample()}>
-                Try a sample video (1 min)
-              </button>
-            )}
+            <button type="button" className="btn2 min-h-[52px] w-full text-base" onClick={() => void loadSample()}>
+              Try a sample video (1 min)
+            </button>
             {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
             {file && (
               <>
@@ -2102,7 +2116,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
          <div className="cm-edit-grid">
           <div className="card cm-segment space-y-3 p-4 cm-preview-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button className="btn2" onClick={() => setStep(1)}>Back</button>
+              <button className="btn2" onClick={() => setStep(sampleMode ? 0 : 1)}>Back</button>
               <h3 className="min-w-0 flex-1 truncate text-xl font-extrabold">{projectTitle || 'Make it yours'}</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
               {(scenes.some((s) => s.hidden) || overlays.some((o) => o.hidden)) && (
@@ -2116,6 +2130,24 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </button>
             </div>
             <p className="muted truncate text-[13px]">{file?.name || projectTitle} · Scene {(activeScene?.index ?? 0) + 1}/{scenes.length} · {style.name}</p>
+            {sampleMode && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sample template">
+                <span className="text-sm font-bold">Template</span>
+                {EDIT_TEMPLATES.map((t) => (
+                  <button key={t.id} type="button" aria-pressed={templateId === t.id}
+                    className={templateId === t.id ? 'btn' : 'btn2'}
+                    onClick={() => {
+                      setTemplateId(t.id);
+                      const st = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id));
+                      if (st) applyStyle(st);
+                      if (t.id === 'guidelines') { setMusicMode('saved'); setMusicTrack(SAVED_MUSIC[0].id); setMusicVol(50); }
+                      openSampleEditor(t.id, videoRef.current?.currentTime || time);
+                    }}>
+                    {t.serial}. {t.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {isClassShorts && (
               <label className="flex items-center gap-2 text-sm font-bold">
                 <span className="shrink-0">Topic</span>
