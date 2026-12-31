@@ -23,9 +23,9 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-ui); f
 button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .45; }
 .card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: none; }
 .btn, .btn2, .atlas-ghost {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
-  padding: 8px 16px; border: 1px solid transparent; border-radius: 999px;
-  font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px;
+  width: fit-content; max-width: 100%; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px;
+  font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; white-space: nowrap;
   transition: background-color var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast);
 }
 .btn { background: var(--accent); color: var(--text-on-accent); font-weight: 700; }
@@ -35,7 +35,7 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
 .btn2:hover:not(:disabled), .atlas-ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
 .btn2:active:not(:disabled), .atlas-ghost:active:not(:disabled) { background: var(--surface-active); }
 .atlas-ghost { color: var(--text-secondary); background: transparent; }
-.atlas-icon { width: 36px; min-width: 36px; height: 36px; padding: 0; }
+.atlas-icon { width: 34px; min-width: 34px; height: 34px; padding: 0; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--surface-raised); color: var(--text-primary); font-size: 11px; font-weight: 600; }
 .field { width: 100%; border: 1px solid var(--border-default); border-radius: 12px; background: var(--surface-raised); color: var(--text-primary); padding: 10px 12px; font-size: 13px; line-height: 18px; }
 input.field, select.field { min-height: 40px; }
@@ -208,4 +208,20 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
   .cm-preview-col{ padding:10px 4px; border-radius:16px; }
   section[aria-label="Video and frame"]{ padding:12px 4px; }
   .cm-edit-grid{ gap:8px; }
+}
+
+/* Button text jototuk, button totutuk (user 2026-12-31): boro faka
+   padding na, height chikon, tap-er minimum 34px thakbe. w-full/
+   flex-1 class thakle sei layout-i manbe. */
+.cm-btn-sm{ min-height:30px; padding:2px 8px; font-size:12px; line-height:16px; flex:0 0 auto; }
+/* Scene list: chikon ek row compact card (user 2026-12-31 screenshot) */
+.cm-scene-row{ padding:5px 7px; border-radius:14px; }
+.cm-scene-line{ display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; font-size:12px; }
+.cm-scene-no{ display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; flex:0 0 auto; border-radius:7px; font-size:11px; font-weight:800; }
+.cm-scene-type{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cm-scene-time{ flex:0 0 auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.cm-scene-preview{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:480px){
+  .cm-scene-time{ font-size:11px; }
+  .cm-scene-line{ gap:4px; }
 }

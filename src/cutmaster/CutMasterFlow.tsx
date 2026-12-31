@@ -1907,7 +1907,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </aside>
 
          </div>
-          <div className="space-y-2" aria-label="Scene list">
+          <div className="space-y-1" aria-label="Scene list">
             {scenes.map((s) => (
               <article key={s.id} draggable
                 onDragStart={() => setDragId(s.id)}
@@ -1915,37 +1915,27 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 onDrop={() => { if (dragId) reorderScene(dragId, s.id); setDragId(null); }}
                 onClick={() => { setSelectedId(s.id); seek(s.start + 0.01); }}
                 onDoubleClick={() => setEditingId(s.id)}
-                className="card cm-segment cursor-pointer space-y-1 p-2"
+                className="card cm-segment cm-scene-row cursor-pointer"
                 style={selectedId === s.id ? { outline: `2px solid ${accent}` } : undefined}>
-                <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span aria-hidden className="flex h-10 w-7 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold"
-                    style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, color: style.colors.fg, outline: `2px solid ${s.accent || accent}` }}>
-                    {s.index + 1}<span className="font-normal">{CUT_SCENE_LABEL[s.type]}</span>
+                <div className="cm-scene-line">
+                  <span aria-hidden className="cm-scene-no"
+                    style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, color: style.colors.fg, outline: `1.5px solid ${s.accent || accent}` }}>
+                    {s.index + 1}
                   </span>
-                  <b>{s.index + 1}. {CUT_SCENE_LABEL[s.type]}</b>
-                  <span className="muted">{fmt(s.start)}–{fmt(s.end)}</span>
-                  <span className="flex-1" />
-                  <button className="btn2" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
-                  <button className="btn2" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>
-                    {s.hidden ? 'Bring back' : 'Hide'}
+                  <b className="cm-scene-type">{CUT_SCENE_LABEL[s.type]}</b>
+                  <span className="muted cm-scene-time">{fmt(s.start)}–{fmt(s.end)}</span>
+                  <span className="cm-scene-preview" style={{ fontFamily }} title={s.transcript || ''}>
+                    {s.transcript || s.lines.map((l) => l.words.map((w) => w.t).join(' ')).join(' ')}
+                  </span>
+                  <button className="btn2 cm-btn-sm" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
+                  <button className="btn2 cm-btn-sm" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>
+                    {s.hidden ? 'Show' : 'Hide'}
                   </button>
-                  <button className="btn2" aria-label={'Remove scene ' + (s.index + 1)}
-                    onClick={(e) => { e.stopPropagation(); removeScene(s.id); }}>Remove scene</button>
+                  <button className="btn2 cm-btn-sm" aria-label={'Remove scene ' + (s.index + 1)}
+                    onClick={(e) => { e.stopPropagation(); removeScene(s.id); }}>Remove</button>
                 </div>
-                <p className="text-sm" style={{ fontFamily }}>{s.transcript || ''}</p>
-                {s.lines.length > 0 && (
-                  <p className="text-[15px] font-bold" style={{ fontFamily }}>
-                    {s.lines.map((l, li) => (
-                      <span key={li} className="block">
-                        {l.words.map((w, wi) => (
-                          <span key={wi} style={w.x ? { color: s.accent || accent } : undefined}>{w.t} </span>
-                        ))}
-                      </span>
-                    ))}
-                  </p>
-                )}
                 {editingId === s.id && (
-                  <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="space-y-2 pt-2" onClick={(e) => e.stopPropagation()}>
                     <label className="block text-xs">What is being said
                       <textarea className="field w-full" rows={2} value={s.transcript}
                         onChange={(e) => patchScene(s.id, { transcript: e.target.value })} />

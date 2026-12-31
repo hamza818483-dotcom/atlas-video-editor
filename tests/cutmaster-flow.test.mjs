@@ -869,3 +869,18 @@ test('word animation portion: inline icon na, real segment exact word time-e', a
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(flow, /sfxSchedule\(st\.scenes, st\.words\)/, 'SFX exact timing words shoho');
 });
+
+test('scene list one row compact + button text-fit size', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(flow, /cm-scene-row/, 'scene card compact row');
+  assert.match(flow, /cm-scene-line/, 'sob ek row-te');
+  assert.match(flow, /cm-scene-preview/, 'transcript 1 line preview truncate');
+  assert.doesNotMatch(flow, />Remove scene<\/button>/, 'boro Remove scene button na');
+  assert.match(flow, /aria-label=\{'Remove scene ' \+ \(s\.index \+ 1\)\}/, 'Remove aria thakbe');
+  assert.match(css, /\.cm-scene-preview\{[^}]*text-overflow:ellipsis/, 'preview truncate');
+  assert.match(css, /\.cm-scene-line\{[^}]*flex-wrap:nowrap/, 'row wrap hobe na');
+  assert.match(css, /width: fit-content/, 'button text jototuk totutuk');
+  assert.match(css, /min-height: 34px/, 'button height chikon, tap minimum');
+  assert.match(css, /\.cm-btn-sm\{ min-height:30px; padding:2px 8px/, 'scene button aro choto');
+});
