@@ -27,6 +27,21 @@ export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
   // Pore notun template ekhane add hobe.
 ];
 
+/** Home Edit-e template serial + nam (user 2026-12-31).
+ *  Bortoman system = Template 1 · Normal. Colour style
+ *  (Reel Edit/Gold/Lime/Neon/Studio) home-e na, editor-er
+ *  vitore Style tab-e change kora jay. Notun template config
+ *  add hole ekhane serial 2, 3... auto asbe. */
+export interface EditTemplate { serial: number; id: string; name: string }
+export const EDIT_TEMPLATES: EditTemplate[] = [
+  { serial: 1, id: 'normal', name: 'Normal' },
+  ...TEMPLATE_CONFIGS.map((c, i) => ({
+    serial: i + 2,
+    id: String(c.id || `template-${i + 2}`),
+    name: String(c.name || `Template ${i + 2}`),
+  })),
+];
+
 /** Skill system — template-er jonno READY.
  *  Notun template config-e `skills: ['motion', 'sfx', ...]` dile
  *  bujha jabe kon skill kon jaygay kaj korbe. Skill mane editor-er

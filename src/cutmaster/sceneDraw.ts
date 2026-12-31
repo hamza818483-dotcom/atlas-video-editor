@@ -729,8 +729,8 @@ function drawSceneContent(
         drawLines(ctx, s, scene, area, local, font, 0);
       } else if (scene.layout === 'mobile' || scene.layout === 'ring' || scene.layout === 'square-left') {
         // Screen choto, khali jaygay lekha: boro font, area-r majhe.
-        const estH = Math.max(1, scene.lines.length) * 150;
-        drawLines(ctx, s, scene, area, local, font, Math.max(10, (area.h - estH) / 2), 1.38);
+        const estH = Math.max(1, scene.lines.length) * 185;
+        drawLines(ctx, s, scene, area, local, font, Math.max(10, (area.h - estH) / 2), 1.65);
       } else {
         drawLines(ctx, s, scene, { x: 48, y: STAGE_H - 430, w: STAGE_W - 96, h: 260 }, local, font, 0);
       }

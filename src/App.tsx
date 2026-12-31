@@ -8,8 +8,6 @@ import CutMasterFlow from './cutmaster/CutMasterFlow';
  * Gold/Lime/Neon/Studio Premium. Extra style/card/UI nai.
  */
 export default function App() {
-  const [styleName, setStyleName] = useState('Reel Edit');
-  const [styleAccent, setStyleAccent] = useState('#E11D48');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem('atlas-editor-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   });
@@ -32,7 +30,7 @@ export default function App() {
           <img src="/logo-icon.webp" width={28} height={28} alt="" className="rounded-lg" />
           <h1 className="whitespace-nowrap text-[14px] font-bold leading-none">ATLAS Video Editor</h1>
         </button>
-        <span className="chip" style={{ marginLeft: 'auto', borderColor: styleAccent, color: styleAccent }}>{styleName} · FREE</span>
+        <span style={{ marginLeft: 'auto' }} />
         <button className="btn2" aria-label="Day night toggle" aria-pressed={theme === 'light'}
           onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
           {theme === 'dark' ? 'Day' : 'Night'}
@@ -42,9 +40,16 @@ export default function App() {
         <CutMasterFlow
           onAdd={() => {}}
           onVideo={() => {}}
-          onStyleChange={(name, accent) => { setStyleName(name); setStyleAccent(accent); }}
         />
       </main>
+      <footer className="mx-auto flex w-full max-w-[1600px] flex-wrap gap-4 px-4 pb-6 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+        <details><summary className="cursor-pointer font-semibold">Help</summary>
+          <p className="mt-1 max-w-[420px]">Edit a video → Template choose → video upload → frame thik → model choose kore Send → AI answer paste → Open in editor → Make MP4.</p></details>
+        <details><summary className="cursor-pointer font-semibold">Privacy</summary>
+          <p className="mt-1 max-w-[420px]">Video upload hoy na, browser-ei thake. Saved kaj ei device-ei thake.</p></details>
+        <details><summary className="cursor-pointer font-semibold">Terms</summary>
+          <p className="mt-1 max-w-[420px]">Sob style FREE. Nijer video edit kore jekhane khushi use korun.</p></details>
+      </footer>
     </div>
   );
 }

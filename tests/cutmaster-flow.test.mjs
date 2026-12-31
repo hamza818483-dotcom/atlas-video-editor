@@ -453,7 +453,7 @@ test('Tab feature audit: music 50 default + element panel Let go/Take whole box'
 
 test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.equal((f.match(/scrollIntoView/g) || []).length, 1, 'shudhu Edit click scroll, auto na');
+  assert.equal((f.match(/scrollIntoView/g) || []).length, 2, 'Edit click template-e + template choose upload-e, auto na');
   assert.match(f, /box\.scrollTo\(\{ left:/);
 });
 
@@ -637,5 +637,18 @@ test('screen choto hole khali jaygay lekha boro font', () => {
   assert.match(d, /khali jaygay lekha/);
   assert.match(d, /sceneArea\(mode, ringSize, scene\)/);
   assert.match(d, /videoBottom \+ 34/);
-  assert.match(d, /1\.38\)/);
+  assert.match(d, /1\.65\)/);
+});
+
+test('home template serial nam Normal, colour style vitore, frame list compact, niche help', async () => {
+  const { EDIT_TEMPLATES } = await import('../src/cutmaster/templates/index.ts');
+  assert.deepEqual(EDIT_TEMPLATES[0], { serial: 1, id: 'normal', name: 'Normal' });
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /id="cm-template"/);
+  assert.match(flow, /Template \{t\.serial\}/);
+  assert.doesNotMatch(flow, /id="cm-style"/);
+  assert.match(flow, /tab === 'Style'.*stylePicker\(true\)/s, 'colour style editor vitore');
+  assert.match(flow, /THUMB_W = 56, THUMB_GAP = 6/);
+  const app = readFileSync('src/App.tsx','utf8');
+  assert.match(app, /Help/); assert.match(app, /Privacy/); assert.match(app, /Terms/);
 });

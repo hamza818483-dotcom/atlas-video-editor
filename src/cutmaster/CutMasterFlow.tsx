@@ -25,7 +25,7 @@ import {
   getStyle, listUiStyles, loadCustomStyles, registerTemplates,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
-import { TEMPLATE_CONFIGS } from './templates';
+import { EDIT_TEMPLATES, TEMPLATE_CONFIGS } from './templates';
 import { sfxSchedule, type SfxKind } from './sfx';
 import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
@@ -100,6 +100,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [note, setNote] = useState('');
   const [styles] = useState<StyleConfig[]>(() => { loadCustomStyles(); registerTemplates(TEMPLATE_CONFIGS); return listUiStyles(); }); // 5 card + future template auto
   const [styleId, setStyleId] = useState('reel-edit');
+  const [templateId, setTemplateId] = useState('normal'); // Template 1 · Normal
   const style = getStyle(styleId);
   const [accent, setAccent] = useState(style.colors.accent);
   const [framing, setFraming] = useState<Framing>(FACE_SAFE_DEFAULT);
@@ -1056,7 +1057,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const left = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
     box.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
   }, [activeIdx, step]);
-  const THUMB_W = 76, THUMB_GAP = 8;
+  const THUMB_W = 56, THUMB_GAP = 6; // frame list compact
   const playheadX = (() => {
     if (!scenes.length) return 0;
     const sc = scenes[Math.min(activeIdx, scenes.length - 1)];
@@ -1144,7 +1145,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <button key={sh} type="button" aria-pressed={framing.frameShape === sh || (!framing.frameShape && sh === 'circular')} className="cm-shape-btn"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, frameShape: sh })); }}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
-      <p className="muted text-[13px]">Drag kore boshan. Pinch kore choto-boro.</p>
       <div className="flex items-center gap-2">
         <button type="button" className="btn2 min-h-[48px] flex-1 text-lg" aria-label="Frame choto"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Math.max(10, f.ringSize - 4) })); }}>− Choto</button>
@@ -1234,7 +1234,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'logo'); e.target.value = ''; }} />
                   </label>
                 </div>
-                <p className="muted text-[11px]">Or drop a picture file straight onto the video.</p>
                 {overlays.filter((o) => o.kind !== 'text').map((o) => (
                   <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
                     <b>{o.kind === 'logo' ? 'Logo' : 'Picture'}</b>
@@ -1365,14 +1364,38 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="New video">
             <h3 className="section-title">Edit a video</h3>
             <button type="button" className="btn min-h-[56px] w-full text-base"
-              onClick={() => document.getElementById('cm-style')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              onClick={() => document.getElementById('cm-template')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               Edit a video
             </button>
           </section>
 
-          <section id="cm-style" className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Style">
-            <h3 className="section-title">Edit Video</h3>
-            {stylePicker()}
+          {/* Home-e shudhu template serial + nam. Colour style
+              (Reel Edit/Gold/Lime/Neon) editor-er vitore Style tab-e. */}
+          <section id="cm-template" className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Template">
+            <h3 className="section-title">Template</h3>
+            <div className="cm-style-grid">
+              {EDIT_TEMPLATES.map((t) => (
+                <button key={t.id} type="button" className="cm-style-card"
+                  aria-pressed={templateId === t.id}
+                  onClick={() => {
+                    setTemplateId(t.id);
+                    const s = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id));
+                    if (s) applyStyle(s);
+                    document.getElementById('cm-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}>
+                  <span className="cm-style-preview" style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, fontFamily: style.font.display }}>
+                    <span className="block text-[11px] font-semibold" style={{ color: style.colors.muted }}>Template {t.serial}</span>
+                    <span className="block text-[22px] font-extrabold leading-tight" style={{ color: style.colors.hero }}>{t.name}</span>
+                    <span className="mt-1 inline-block h-2 w-10 rounded-full" style={{ background: style.colors.accent }} />
+                  </span>
+                  {templateId === t.id && <span className="cm-style-check" aria-hidden>✓</span>}
+                  <span className="cm-style-name">
+                    {t.serial}. {t.name}
+                    <span className="cm-badge cm-badge-free">FREE</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </section>
 
           <section id="cm-upload" className="card cm-segment space-y-4 p-4 sm:p-6" aria-label="Video and frame">
@@ -1386,7 +1409,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {file && (
               <>
                 <h4 className="font-bold">Put the ring around the head</h4>
-                <p className="muted text-[12px]">Hair theke chin porjonto vitore rakhun.</p>
                 <div className="cm-frame-grid">
                   <div>{preview}</div>
                   <div className="space-y-3">{framingControls}</div>
@@ -1607,16 +1629,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 onDrop={() => { if (dragId) reorderScene(dragId, s.id); setDragId(null); }}
                 onClick={() => { setSelectedId(s.id); seek(s.start + 0.01); }}
                 onDoubleClick={() => setEditingId(s.id)}
-                className="card cm-segment cursor-pointer space-y-2 p-3"
+                className="card cm-segment cursor-pointer space-y-1 p-2"
                 style={selectedId === s.id ? { outline: `2px solid ${accent}` } : undefined}>
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span aria-hidden className="flex h-14 w-9 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold"
+                  <span aria-hidden className="flex h-10 w-7 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold"
                     style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, color: style.colors.fg, outline: `2px solid ${s.accent || accent}` }}>
                     {s.index + 1}<span className="font-normal">{CUT_SCENE_LABEL[s.type]}</span>
                   </span>
                   <b>{s.index + 1}. {CUT_SCENE_LABEL[s.type]}</b>
                   <span className="muted">{fmt(s.start)}–{fmt(s.end)}</span>
-                  <span className="muted">Click any text, icon or card in the video, then drag it. Double-click to change the words.</span>
                   <span className="flex-1" />
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
                   <button className="btn2" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>
