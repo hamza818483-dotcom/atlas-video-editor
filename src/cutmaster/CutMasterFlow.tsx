@@ -135,6 +135,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [overlays, setOverlays] = useState<SceneOverlay[]>([]);
   const [overlayText, setOverlayText] = useState('');
   const [overlayScope, setOverlayScope] = useState<'scene' | 'whole'>('scene');
+  const [elementId, setElementId] = useState<string | null>(null); // double-click element panel
+  const [textEditId, setTextEditId] = useState<string | null>(null); // video text click edit
   const [voiceSync, setVoiceSync] = useState(0); // -50..50
   const [musicMode, setMusicMode] = useState<'none' | 'soft' | 'own'>('none');
   const [cleanedVoice, setCleanedVoice] = useState(false);
@@ -157,6 +159,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileKeyRef = useRef('');
   const restoredRef = useRef(false);
+  const restoreTimeRef = useRef(0);
+  const downPosRef = useRef<{x:number;y:number}|null>(null);
   const analyzedKeyRef = useRef('');
   const audioCtxRef = useRef<AudioContext | null>(null);
   const mediaSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
@@ -253,6 +257,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         if (saved.tab) setTab(saved.tab);
         setKeepWhole(!!saved.keepWhole);
         if (typeof saved.step === 'number') setStep(Math.min(3, Math.max(0, saved.step)));
+        if (typeof saved.time === 'number' && saved.time > 0) { restoreTimeRef.current = saved.time; setTime(saved.time); }
         setNote('আগের edit ফিরে এলো — যেখানে ছিলে সেখান থেকেই');
       }
       restoredRef.current = true;
@@ -263,10 +268,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (!restoredRef.current || !file) return;
     const t = setTimeout(() => saveProjectState({
       step, tab, styleId, accent, framing, scenes, words, jsonText,
-      projectTitle, keepWhole, fileName: file.name,
+      projectTitle, keepWhole, fileName: file.name, time: videoRef.current?.currentTime || time,
     }), 400);
     return () => clearTimeout(t);
   }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole]);
+  // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e time save
+  useEffect(() => {
+    const saveTime = () => {
+      if (!restoredRef.current || !file) return;
+      const cur = loadProjectState() || {};
+      saveProjectState({ ...cur, time: videoRef.current?.currentTime || 0 });
+    };
+    const iv = setInterval(saveTime, 1000);
+    window.addEventListener('pagehide', saveTime);
+    document.addEventListener('visibilitychange', saveTime);
+    return () => { clearInterval(iv); window.removeEventListener('pagehide', saveTime); document.removeEventListener('visibilitychange', saveTime); };
+  }, [file]);
   useEffect(() => {
     // Theme accent = selected style/accent (CutMaster moto UI accent mile)
     const root = document.documentElement;
@@ -714,8 +731,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (!f) return;
     const img = new Image();
     img.onload = () => {
+      const id = 'ov-' + Date.now();
+      setElementId(id);
       setOverlays((o) => [...o, {
-        id: 'ov-' + Date.now(), kind, img,
+        id, kind, img,
         scope: kind === 'logo' ? 'whole' : 'scene',
         sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id,
         x: kind === 'logo' ? 0.86 : 0.5, y: kind === 'logo' ? 0.08 : 0.4, size: 1,
@@ -756,7 +775,30 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         className="cm-preview-canvas rounded-2xl bg-black shadow-lg" aria-label="Reel preview"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); addPicture(e.dataTransfer.files?.[0], 'picture'); }}
+        onDoubleClick={(e) => {
+          if (step === 0) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const px = (e.clientX - rect.left) / rect.width, py = (e.clientY - rect.top) / rect.height;
+          const hit = [...overlays].reverse().find((o) => !o.hidden &&
+            (o.scope === 'whole' || o.sceneId === activeScene?.id) &&
+            Math.abs(o.x - px) < 0.3 && Math.abs(o.y - py) < 0.15);
+          setElementId(hit ? hit.id : null);
+        }}
+        onClick={(e) => {
+          // Video screen-e text click kore edit (user 2026-12-31)
+          if (step !== 2) return;
+          const down = downPosRef.current;
+          if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return; // scroll/drag chilo
+          const rect = e.currentTarget.getBoundingClientRect();
+          const px = (e.clientX - rect.left) / rect.width, py = (e.clientY - rect.top) / rect.height;
+          const hit = [...overlays].reverse().find((o) => !o.hidden &&
+            (o.scope === 'whole' || o.sceneId === activeScene?.id) &&
+            Math.abs(o.x - px) < 0.32 * Math.max(1, o.size) && Math.abs(o.y - py) < 0.14 * Math.max(1, o.size));
+          if (hit) { setElementId(hit.id); setTextEditId(null); return; }
+          if (activeScene && py > 0.34) { setSelectedId(activeScene.id); setTextEditId(activeScene.id); setElementId(null); }
+        }}
         onPointerDown={(e) => {
+          downPosRef.current = { x: e.clientX, y: e.clientY };
           // Video screen-e angul rekhe upor-niche scroll hobe:
           // touch-action pan-y browser-ke scroll dey, drag handler
           // vertical intent dekhlei nijeke cancel kore.
@@ -808,8 +850,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const activeIdx = activeScene ? activeScene.index : 0;
   useEffect(() => {
-    const el = stripRef.current?.querySelector<HTMLElement>('[data-active="1"]');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    // Strip shudhu nijer bhitore scroll hobe, page auto-scroll hobe na
+    // (user order 2026-12-31: video cholar somoy page strip-e niye ashto).
+    const box = stripRef.current;
+    const el = box?.querySelector<HTMLElement>('[data-active="1"]');
+    if (!box || !el) return;
+    const left = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
+    box.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
   }, [activeIdx, step]);
   const THUMB_W = 76, THUMB_GAP = 8;
   const playheadX = (() => {
@@ -904,11 +951,196 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     </div>
   );
 
+  // Edit option button + panel: video-r niche agger moto, sidebar
+  // drawer-eo extra (user order 2026-12-31). Ek state, du jaygay.
+  const editControls = (where: 'below' | 'drawer') => (
+    <>
+            <nav className="cm-tabs" role="tablist" aria-label={where === 'drawer' ? 'Scene edit menu sidebar' : 'Scene edit menu'}>
+              {TABS.map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t}
+                  className="cm-tab" onClick={() => setTab(t)}>
+                  {t}
+                </button>
+              ))}
+            </nav>
+            <div className="cm-side-panel" key={tab} role="tabpanel" aria-label={tab}>
+            {tab === 'Style' && (<div className="space-y-2"><p className="label">One press changes the look of the whole video.</p>{stylePicker(true)}</div>)}
+            {tab === 'Animation' && (
+              <div className="space-y-3">
+                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `${layoutsForScene(t).length} fit this scene. Press one to change it.` : 'No scene'; })()}</p>
+                <div className="flex flex-wrap gap-1">
+                  {(() => {
+                    const target = scenes.find((s) => s.id === selectedId) || activeScene;
+                    if (!target) return <span className="muted text-sm">No scene</span>;
+                    return layoutsForScene(target).map((def) => (
+                      <button key={def.id}
+                        className={target.layoutName === def.id ? 'btn' : 'btn2'}
+                        onClick={() => { pushHistory(); patchScene(target.id, applySceneLayout(target, def)); }}>
+                        {def.label}
+                      </button>
+                    ));
+                  })()}
+                </div>
+
+              </div>
+            )}
+            {tab === 'Text' && (
+              <div className="space-y-3">
+                <label className="block text-xs">Voice sync · {voiceSync}
+                  <span className="muted block">If the captions run early or late against the voice, drag this.</span>
+                  <input className="w-full" type="range" min={-50} max={50} step={1} value={voiceSync}
+                    onChange={(e) => setVoiceSync(Number(e.target.value))} />
+                </label>
+                <div className="space-y-2 border-t pt-2">
+                  <p className="label">Add new text</p>
+                  <input className="field w-full" value={overlayText} onChange={(e) => setOverlayText(e.target.value)}
+                    placeholder="Your text" aria-label="New text" />
+                  <p className="label">How long it stays</p>
+                  <div className="flex flex-wrap gap-1">
+                    <button className={overlayScope === 'scene' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('scene')}>This scene</button>
+                    <button className={overlayScope === 'whole' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('whole')}>Whole video</button>
+                    <button className="btn" disabled={!overlayText.trim()} onClick={() => {
+                      setOverlays((o) => [...o, { id: 'ov-' + Date.now(), kind: 'text', text: overlayText.trim(), scope: overlayScope, sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id, x: 0.5, y: 0.42, size: 1, color: '#FFFFFF', back: 'rgba(0,0,0,0.55)' }]);
+                      setOverlayText('');
+                    }}>Add new text</button>
+                  </div>
+                  {overlays.filter((o) => o.kind === 'text').map((o) => (
+                    <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
+                      <b>{o.text}</b><span className="muted">{o.scope === 'whole' ? 'Whole video' : 'This scene'}</span>
+                      <input type="range" min={0.5} max={2} step={0.1} value={o.size} aria-label="Text size"
+                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) } : x))} />
+                      <input type="color" value={o.color || '#FFFFFF'} aria-label="Text colour"
+                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, color: e.target.value } : x))} />
+                      <input type="color" value="#000000" aria-label="Back colour"
+                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: e.target.value } : x))} />
+                      <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: null } : x))}>Remove back</button>
+                      <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {tab === 'Picture' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <label className="btn2 cursor-pointer">Add a picture
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'picture'); e.target.value = ''; }} />
+                  </label>
+                  <label className="btn2 cursor-pointer">Add a logo
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'logo'); e.target.value = ''; }} />
+                  </label>
+                </div>
+                <p className="muted text-[11px]">Or drop a picture file straight onto the video.</p>
+                {overlays.filter((o) => o.kind !== 'text').map((o) => (
+                  <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
+                    <b>{o.kind === 'logo' ? 'Logo' : 'Picture'}</b>
+                    <label>Size <input type="range" min={0.2} max={3} step={0.05} value={o.size} aria-label="Picture size"
+                      onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) } : x))} /></label>
+                    <label>Left–right <input type="range" min={0.03} max={0.97} step={0.01} value={o.x} aria-label="Picture left right position"
+                      onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, x: Number(e.target.value) } : x))} /></label>
+                    <label>Up–down <input type="range" min={0.03} max={0.97} step={0.01} value={o.y} aria-label="Picture up down position"
+                      onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, y: Number(e.target.value) } : x))} /></label>
+                    {([['Top left',0.14,0.08],['Top right',0.86,0.08],['Centre',0.5,0.5],['Bottom left',0.14,0.9],['Bottom right',0.86,0.9]] as const).map(([label,px,py]) => (
+                      <button key={label} className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, x: px, y: py } : x))}>{label}</button>
+                    ))}
+                    <button className="btn2" onClick={() => setElementId(o.id)}>Move</button>
+                    <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {tab === 'Colour' && (
+              <div className="space-y-3">
+                <p className="label">One colour for the whole video</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {ACCENTS.map((c) => (
+                    <button key={c} title={c} aria-label={'Accent ' + c} onClick={() => setAccent(c)}
+                      className="h-9 w-9 rounded-full border"
+                      style={{ background: c, outline: accent === c ? '3px solid var(--text-primary)' : 'none' }} />
+                  ))}
+                  <label className="text-xs">Or pick your own <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Custom accent" /></label>
+                  <span className="text-xs">{accent}</span>
+                  <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep the style's own colour</button>
+                </div>
+              </div>
+            )}
+            {tab === 'Sound' && (
+              <div className="space-y-3">
+                <label className="block text-xs">How loud the effects are · {sfxVol}%
+                  <input className="w-full" type="range" min={0} max={100} value={sfxVol}
+                    onChange={(e) => { setSfxVol(Number(e.target.value)); setSfxOn(Number(e.target.value) > 0); }} />
+                </label>
+                <p className="label">Music</p>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Music">
+                  {([['none', 'None'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
+                    <button key={m} className={musicMode === m ? 'btn' : 'btn2'} onClick={() => setMusicMode(m)}>{label}</button>
+                  ))}
+                </div>
+                {musicMode !== 'none' && (
+                  <label className="block text-xs">How loud the music is · {musicVol}%
+                    <input className="w-full" type="range" min={0} max={100} value={musicVol}
+                      onChange={(e) => setMusicVol(Number(e.target.value))} />
+                  </label>
+                )}
+                {musicMode === 'own' && (
+                  <label className="btn2 cursor-pointer">Choose your song
+                    <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        musicAudioRef.current ??= new Audio();
+                        musicAudioRef.current.src = URL.createObjectURL(f);
+                        musicAudioRef.current.loop = true;
+                        setNote('Song added: ' + f.name);
+                      }
+                      e.target.value = '';
+                    }} />
+                  </label>
+                )}
+                <p className="label">Voice</p>
+                <button className={cleanedVoice ? 'btn' : 'btn2'} aria-pressed={cleanedVoice}
+                  onClick={() => { setCleanedVoice((v) => !v); setNote(cleanedVoice ? 'Original voice' : 'Cleaned voice on'); }}>
+                  Use a cleaned voice
+                </button>
+              </div>
+            )}
+            {tab === 'Pauses' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-1">
+                  {([['short', 'Cut short pauses'], ['all', 'Cut all pauses'], ['none', 'Cut nothing']] as [PauseMode, string][]).map(([m, label]) => {
+                    const out = samples ? analyzeSamples(samples, 16000, { mode: m }).outputDuration : duration;
+                    return (
+                      <button key={m} className={pauseMode === m ? 'btn' : 'btn2'}
+                        onClick={() => { setPauseMode(m); setKeepWhole(false); }}>{label} · {fmt(out)}</button>
+                    );
+                  })}
+                </div>
+                {silence && <p className="text-sm">{keepWhole || pauseMode === 'none'
+                  ? `${fmt(silence.duration)} · no pauses cut — whole video kept`
+                  : formatDurationReadout(silence)}</p>}
+                {silence && silence.cuts.length === 0 && pauseMode !== 'none' && (
+                  <p className="muted text-[12px]">Add cut hobe na: ei video-te cut korar moto pause pawa jayni.</p>
+                )}
+                <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
+                  {keepWhole ? 'Cut the pauses again' : 'Keep the whole video'}
+                </button>
+              </div>
+            )}
+            </div>
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <video ref={videoRef} src={url || undefined} playsInline preload="auto" className="hidden"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        onLoadedMetadata={(e) => { if (!duration) setDuration(e.currentTarget.duration || 0); }} />
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration || 0;
+          if (!duration) setDuration(d);
+          if (restoreTimeRef.current > 0 && d > 0) {
+            e.currentTarget.currentTime = Math.min(restoreTimeRef.current, Math.max(0, d - 0.15));
+            setTime(e.currentTarget.currentTime); restoreTimeRef.current = 0;
+          }
+        }} />
       <ol className="cm-steps" aria-label="CutMaster steps">
         {STEPS.map((label, i) => (
           <li key={label}>
@@ -1072,8 +1304,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <button className="btn2" onClick={() => setStep(1)}>Back</button>
               <h3 className="min-w-0 flex-1 truncate text-xl font-extrabold">{projectTitle || 'Make it yours'}</h3>
               <button className="btn2" disabled={!history.length} onClick={undoScenes}>Undo</button>
-              {scenes.some((s) => s.hidden) && (
-                <button className="btn2" onClick={() => setScenes((prev) => prev.map((s) => ({ ...s, hidden: false })))}>
+              {(scenes.some((s) => s.hidden) || overlays.some((o) => o.hidden)) && (
+                <button className="btn2" onClick={() => { setScenes((prev) => prev.map((s) => ({ ...s, hidden: false }))); setOverlays((prev) => prev.map((o) => ({ ...o, hidden: false }))); }}>
                   Bring back hidden
                 </button>
               )}
@@ -1110,6 +1342,38 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </p>
             )}
             {sceneStrip}
+            {(() => { const el = overlays.find((o) => o.id === elementId); if (!el) return null; return (
+              <div className="flex flex-wrap items-center gap-2 border-t pt-3" aria-label="Element panel">
+                <b className="text-sm">{el.kind === 'text' ? (el.text || 'Text') : el.kind === 'logo' ? 'Logo' : 'Picture'}</b>
+                {el.kind === 'text' && (<input className="field" style={{ width: 180 }} value={el.text || ''} aria-label="Edit text"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, text: e.target.value } : x))} />)}
+                <button className="btn2" onClick={() => setElementId(null)}>Let go</button>
+                <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: 0.5, y: 0.5, size: x.kind === 'text' ? 2 : 2.4 } : x))}>Take whole box</button>
+                <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, hidden: !x.hidden } : x))}>{el.hidden ? 'Bring back' : 'Hide'}</button>
+                <label className="text-xs">Size <input type="range" min={0.2} max={3} step={0.05} value={el.size} aria-label="Element size"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, size: Number(e.target.value) } : x))} /></label>
+                <label className="text-xs">Left–right <input type="range" min={0.03} max={0.97} step={0.01} value={el.x} aria-label="Element left right position"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: Number(e.target.value) } : x))} /></label>
+                <label className="text-xs">Up–down <input type="range" min={0.03} max={0.97} step={0.01} value={el.y} aria-label="Element up down position"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, y: Number(e.target.value) } : x))} /></label>
+                {el.kind === 'text' && (<label className="text-xs">Colour <input type="color" value={el.color || '#FFFFFF'} aria-label="Element colour"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, color: e.target.value } : x))} /></label>)}
+              </div> ); })()}
+            {textEditId && (() => { const sc = scenes.find((x) => x.id === textEditId); if (!sc) return null; return (
+              <div className="space-y-2 border-t pt-3" aria-label="Edit scene text">
+                <label className="block text-xs font-semibold">Text on screen — click kore edit
+                  <textarea className="field w-full" rows={3} autoFocus value={linesToText(sc.lines)}
+                    onChange={(e) => { const hero = sc.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
+                      patchScene(sc.id, { lines: textToLines(e.target.value, hero) }); }} />
+                </label>
+                <button className="btn2" onClick={() => setTextEditId(null)}>Done</button>
+              </div> ); })()}
+          </div>
+
+          {/* Video/framing-er niche option button agger moto (user 2026-12-31);
+              sidebar drawer extra hishebe thakbe. */}
+          <div className="card space-y-3 p-4 cm-below-controls" aria-label="Edit options">
+            {editControls('below')}
           </div>
 
           {menuOpen && <div className="cm-drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />}
@@ -1118,169 +1382,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <b>Edit</b>
               <button type="button" className="btn2 cm-drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
             </div>
-            <nav className="cm-tabs" role="tablist" aria-label="Scene edit menu">
-              {TABS.map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t}
-                  className="cm-tab" onClick={() => setTab(t)}>
-                  {t}
-                </button>
-              ))}
-            </nav>
-            <div className="cm-side-panel" key={tab} role="tabpanel" aria-label={tab}>
-            {tab === 'Style' && (<div className="space-y-2"><p className="label">One press changes the look of the whole video.</p>{stylePicker(true)}</div>)}
-            {tab === 'Animation' && (
-              <div className="space-y-3">
-                <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `${layoutsForScene(t).length} fit this scene. Press one to change it.` : 'No scene'; })()}</p>
-                <div className="flex flex-wrap gap-1">
-                  {(() => {
-                    const target = scenes.find((s) => s.id === selectedId) || activeScene;
-                    if (!target) return <span className="muted text-sm">No scene</span>;
-                    return layoutsForScene(target).map((def) => (
-                      <button key={def.id}
-                        className={target.layoutName === def.id ? 'btn' : 'btn2'}
-                        onClick={() => { pushHistory(); patchScene(target.id, applySceneLayout(target, def)); }}>
-                        {def.label}
-                      </button>
-                    ));
-                  })()}
-                </div>
-
-              </div>
-            )}
-            {tab === 'Text' && (
-              <div className="space-y-3">
-                <label className="block text-xs">Voice sync · {voiceSync}
-                  <span className="muted block">If the captions run early or late against the voice, drag this.</span>
-                  <input className="w-full" type="range" min={-50} max={50} step={1} value={voiceSync}
-                    onChange={(e) => setVoiceSync(Number(e.target.value))} />
-                </label>
-                <div className="space-y-2 border-t pt-2">
-                  <p className="label">Add new text</p>
-                  <input className="field w-full" value={overlayText} onChange={(e) => setOverlayText(e.target.value)}
-                    placeholder="Your text" aria-label="New text" />
-                  <p className="label">How long it stays</p>
-                  <div className="flex flex-wrap gap-1">
-                    <button className={overlayScope === 'scene' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('scene')}>This scene</button>
-                    <button className={overlayScope === 'whole' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('whole')}>Whole video</button>
-                    <button className="btn" disabled={!overlayText.trim()} onClick={() => {
-                      setOverlays((o) => [...o, { id: 'ov-' + Date.now(), kind: 'text', text: overlayText.trim(), scope: overlayScope, sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id, x: 0.5, y: 0.42, size: 1, color: '#FFFFFF', back: 'rgba(0,0,0,0.55)' }]);
-                      setOverlayText('');
-                    }}>Add new text</button>
-                  </div>
-                  {overlays.filter((o) => o.kind === 'text').map((o) => (
-                    <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
-                      <b>{o.text}</b><span className="muted">{o.scope === 'whole' ? 'Whole video' : 'This scene'}</span>
-                      <input type="range" min={0.5} max={2} step={0.1} value={o.size} aria-label="Text size"
-                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) } : x))} />
-                      <input type="color" value={o.color || '#FFFFFF'} aria-label="Text colour"
-                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, color: e.target.value } : x))} />
-                      <input type="color" value="#000000" aria-label="Back colour"
-                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: e.target.value } : x))} />
-                      <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: null } : x))}>Remove back</button>
-                      <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {tab === 'Picture' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <label className="btn2 cursor-pointer">Add a picture
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'picture'); e.target.value = ''; }} />
-                  </label>
-                  <label className="btn2 cursor-pointer">Add a logo
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files?.[0], 'logo'); e.target.value = ''; }} />
-                  </label>
-                </div>
-                <p className="muted text-[11px]">Or drop a picture file straight onto the video.</p>
-                {overlays.filter((o) => o.kind !== 'text').map((o) => (
-                  <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
-                    <b>{o.kind === 'logo' ? 'Logo' : 'Picture'}</b>
-                    <input type="range" min={0.4} max={2.4} step={0.1} value={o.size} aria-label="Picture size"
-                      onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) } : x))} />
-                    <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {tab === 'Colour' && (
-              <div className="space-y-3">
-                <p className="label">One colour for the whole video</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {ACCENTS.map((c) => (
-                    <button key={c} title={c} aria-label={'Accent ' + c} onClick={() => setAccent(c)}
-                      className="h-9 w-9 rounded-full border"
-                      style={{ background: c, outline: accent === c ? '3px solid var(--text-primary)' : 'none' }} />
-                  ))}
-                  <label className="text-xs">Or pick your own <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Custom accent" /></label>
-                  <span className="text-xs">{accent}</span>
-                  <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep the style's own colour</button>
-                </div>
-              </div>
-            )}
-            {tab === 'Sound' && (
-              <div className="space-y-3">
-                <label className="block text-xs">How loud the effects are · {sfxVol}%
-                  <input className="w-full" type="range" min={0} max={100} value={sfxVol}
-                    onChange={(e) => { setSfxVol(Number(e.target.value)); setSfxOn(Number(e.target.value) > 0); }} />
-                </label>
-                <p className="label">Music</p>
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Music">
-                  {([['none', 'None'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
-                    <button key={m} className={musicMode === m ? 'btn' : 'btn2'} onClick={() => setMusicMode(m)}>{label}</button>
-                  ))}
-                </div>
-                {musicMode !== 'none' && (
-                  <label className="block text-xs">How loud the music is · {musicVol}%
-                    <input className="w-full" type="range" min={0} max={100} value={musicVol}
-                      onChange={(e) => setMusicVol(Number(e.target.value))} />
-                  </label>
-                )}
-                {musicMode === 'own' && (
-                  <label className="btn2 cursor-pointer">Choose your song
-                    <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        musicAudioRef.current ??= new Audio();
-                        musicAudioRef.current.src = URL.createObjectURL(f);
-                        musicAudioRef.current.loop = true;
-                        setNote('Song added: ' + f.name);
-                      }
-                      e.target.value = '';
-                    }} />
-                  </label>
-                )}
-                <p className="label">Voice</p>
-                <button className={cleanedVoice ? 'btn' : 'btn2'} aria-pressed={cleanedVoice}
-                  onClick={() => { setCleanedVoice((v) => !v); setNote(cleanedVoice ? 'Original voice' : 'Cleaned voice on'); }}>
-                  Use a cleaned voice
-                </button>
-              </div>
-            )}
-            {tab === 'Pauses' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-1">
-                  {([['short', 'Cut short pauses'], ['all', 'Cut all pauses'], ['none', 'Cut nothing']] as [PauseMode, string][]).map(([m, label]) => {
-                    const out = samples ? analyzeSamples(samples, 16000, { mode: m }).outputDuration : duration;
-                    return (
-                      <button key={m} className={pauseMode === m ? 'btn' : 'btn2'}
-                        onClick={() => { setPauseMode(m); setKeepWhole(false); }}>{label} · {fmt(out)}</button>
-                    );
-                  })}
-                </div>
-                {silence && <p className="text-sm">{keepWhole || pauseMode === 'none'
-                  ? `${fmt(silence.duration)} · no pauses cut — whole video kept`
-                  : formatDurationReadout(silence)}</p>}
-                {silence && silence.cuts.length === 0 && pauseMode !== 'none' && (
-                  <p className="muted text-[12px]">Add cut hobe na: ei video-te cut korar moto pause pawa jayni.</p>
-                )}
-                <button className="btn2" onClick={() => setKeepWhole((k) => !k)}>
-                  {keepWhole ? 'Cut the pauses again' : 'Keep the whole video'}
-                </button>
-              </div>
-            )}
-            </div>
+            {editControls('drawer')}
           </aside>
 
          </div>

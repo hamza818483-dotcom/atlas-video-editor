@@ -412,3 +412,57 @@ test('video screen-e angul rekhe scroll: pan-y, drag scroll block na', () => {
   assert.match(flow, /pointercancel/);
   assert.match(readFileSync('src/index.css','utf8'), /\.cm-preview-canvas \{[^}]*touch-action: pan-y/);
 });
+
+test('Video niche button panel agger moto + sidebar extra', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(f, /cm-below-controls/);
+  assert.match(f, /editControls\('below'\)/);
+  assert.match(f, /editControls\('drawer'\)/);
+  assert.match(f, /cm-drawer/);
+  // niche panel sceneStrip-er pore, drawer-er age
+  assert.ok(f.indexOf('cm-below-controls') > f.indexOf('{sceneStrip}'));
+  assert.ok(f.indexOf('cm-below-controls') < f.indexOf('cm-drawer-backdrop'));
+  assert.match(readFileSync('src/index.css','utf8'), /\.cm-below-controls/);
+});
+
+test('Tab feature audit: music 50 default + element panel Let go/Take whole box', () => {
+  const reg = readFileSync('src/cutmaster/styleRegistry.ts','utf8');
+  assert.ok(!reg.includes('musicVol: 20')); assert.match(reg, /musicVol: 50/);
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  for (const label of ['Let go','Take whole box','Element panel','onDoubleClick']) assert.ok(f.includes(label), label);
+  assert.match(readFileSync('src/cutmaster/sceneDraw.ts','utf8'), /if \(o\.hidden\) continue/);
+});
+
+test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.ok(!f.includes('scrollIntoView'));
+  assert.match(f, /box\.scrollTo\(\{ left:/);
+});
+
+test('Screen change crossfade + icon glyph + lekha overlap na', () => {
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /drawNodeIcon\(ctx, node\.icon/);
+  for (const icon of ['facebook','youtube','whatsapp','heart','search','gear','globe']) assert.ok(d.includes(`case '${icon}'`), icon);
+  assert.match(d, /ctx\.globalAlpha = 1 - morphT; drawCrop\(prevMode\)/);
+  assert.ok(d.includes('1 - morphT2 / 0.7'));
+  assert.match(d, /lineHeights/); assert.match(d, /Array\.from\(full\)/);
+  assert.ok(!d.includes('labelLines[0] || label'));
+});
+
+test('Premium polish skill: depth glow vignette card shadow stagger', () => {
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  for (const k of ['ambient accent glow','vignette','shadowBlur = 34','shadowBlur = 22','strokeText','1 - morphT2 / 0.7']) assert.ok(d.includes(k), k);
+});
+
+test('Network label pill + face kata na + refresh time + text click edit', () => {
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /nodes\.length === 2/); assert.match(d, /Label pill/);
+  assert.match(d, /crop expand \(marking pura vitore, face kata na/);
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  for (const k of ['restoreTimeRef','pagehide','setInterval(saveTime, 1000)','Text on screen — click kore edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
+});
+
+test('Picture/logo size position slider preset drag select', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  for (const k of ['Picture left right position','Picture up down position','Element left right position','Top right','Bottom left','setElementId(id)']) assert.ok(f.includes(k), k);
+});

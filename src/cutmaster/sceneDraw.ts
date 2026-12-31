@@ -22,6 +22,7 @@ export interface SceneOverlay {
   size: number;
   color?: string;
   back?: string | null;
+  hidden?: boolean;
 }
 export interface DrawState {
   video: HTMLVideoElement | null;
@@ -198,12 +199,15 @@ export function markingCrop(framing:Framing,vw:number,vh:number){
 function drawHeadCrop(ctx:CanvasRenderingContext2D,src:FrameSource,framing:Framing,x:number,y:number,w:number,h:number,zoom=1){
   const vw=srcW(src),vh=srcH(src);
   const c0=markingCrop(framing,vw,vh);
-  const c={...c0,cw:c0.cw/zoom,ch:c0.ch/zoom};
-  c.sx=Math.min(Math.max(0,c0.cx-c.cw/2),Math.max(0,vw-c.cw));
-  c.sy=Math.min(Math.max(0,c0.cy-c.ch/2),Math.max(0,vh-c.ch));
-  // destination aspect marking aspect-er sathe miliye centre-e boshao, stretch na
-  const scale=Math.max(w/c.cw,h/c.ch), dw=c.cw*scale, dh=c.ch*scale;
-  ctx.drawImage(src,c.sx,c.sy,c.cw,c.ch,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  let cw=c0.cw/zoom, ch=c0.ch/zoom;
+  // Dest aspect-e crop expand (marking pura vitore, face kata na,
+  // stretch na): circle/square dest-e pashe context ashe.
+  const target=w/h;
+  if(cw/ch<target) cw=ch*target; else ch=cw/target;
+  if(cw>vw){cw=vw;ch=cw/target;} if(ch>vh){ch=vh;cw=ch*target;}
+  const sx=Math.min(Math.max(0,c0.cx-cw/2),Math.max(0,vw-cw));
+  const sy=Math.min(Math.max(0,c0.cy-ch/2),Math.max(0,vh-ch));
+  ctx.drawImage(src,sx,sy,cw,ch,x,y,w,h);
 }
 
 /** Video box rect per mode/scene — morph transition ei rect dhore hoy. */
@@ -234,6 +238,15 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   grad.addColorStop(1, s.bgOverride || style.gradient.to);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+  // Premium depth (motion-design-craft): ambient accent glow slow
+  // drift + vignette — flat bg na, kintu CutMaster layout same.
+  const glowT = s.scene ? clamp01((s.time - s.scene.start) / Math.max(0.3, s.scene.end - s.scene.start)) : 0;
+  const glow = ctx.createRadialGradient(STAGE_W * (0.78 - 0.1 * glowT), STAGE_H * 0.16, 40, STAGE_W * 0.78, STAGE_H * 0.16, STAGE_W * 0.95);
+  glow.addColorStop(0, accent + '2E'); glow.addColorStop(1, accent + '00');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+  const vig = ctx.createRadialGradient(STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.34, STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.78);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.20)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
   const mode = (s.scene?.type === 'full' && !s.scene.payload?.position) ? 'full' : (s.scene?.layout || (s.scene?.type === 'full' ? 'full' : s.framing.mode));
   // Framing guide (step 1): still frame completely fixed, tall yellow
@@ -274,13 +287,22 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     if (mode === 'mobile' && morphT >= 1) {
       ctx.fillStyle = '#0A0A0C'; rr(ctx, rect.x - 10, rect.y - 10, rect.w + 20, rect.h + 20, 44); ctx.fill();
     }
+    if (mode !== 'full') { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 14;
+      ctx.fillStyle = '#000'; rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.fill(); ctx.restore(); }
     ctx.save(); rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.clip();
-    if (mode === 'full' || prevMode === 'full' || mode === 'square-left' || mode === 'mobile') {
-      drawVideoCover(ctx, frameSrc, rect.x, rect.y, rect.w, rect.h,
-        { ...s.framing, zoom: slowZoom, offsetX: 0, offsetY: 0 });
-    } else {
-      drawHeadCrop(ctx, frameSrc, s.framing, rect.x, rect.y, rect.w, rect.h, slowZoom);
-    }
+    const drawCrop = (m: VideoMode) => {
+      if (m === 'full' || m === 'square-left' || m === 'mobile') {
+        drawVideoCover(ctx, frameSrc, rect.x, rect.y, rect.w, rect.h,
+          { ...s.framing, zoom: slowZoom, offsetX: 0, offsetY: 0 });
+      } else {
+        drawHeadCrop(ctx, frameSrc, s.framing, rect.x, rect.y, rect.w, rect.h, slowZoom);
+      }
+    };
+    if (morphT < 1 && prevMode !== mode) {
+      // Screen change-e crop hothat switch na: ager crop fade out, notun fade in
+      ctx.save(); ctx.globalAlpha = 1 - morphT; drawCrop(prevMode); ctx.restore();
+      ctx.save(); ctx.globalAlpha = morphT; drawCrop(mode); ctx.restore();
+    } else drawCrop(mode);
     if (mode === 'full' || prevMode === 'full') {
       const shadeA = 0.66 * clamp01((rect.w * rect.h) / (STAGE_W * STAGE_H));
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
@@ -315,8 +337,20 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const p = clamp01(local / span);
     // Content entrance: soft fade + rise, quint easing.
     const enter = easeOutQuint((local * 1000) / Math.max(1, style.animation.sceneMs));
+    const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutCubic(local / 0.45) : 1;
+    if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
+      const prevMode2 = modeOf(s.prevScene, s.framing);
+      const prevArea = s.prevScene.payload?.position === 'top'
+        ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
+        : s.prevScene.payload?.position === 'middle'
+          ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+          : sceneArea(prevMode2, ringSize);
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
+      drawSceneContent(ctx, s, s.prevScene, prevArea, 1, Math.max(0, s.prevScene.end - s.prevScene.start - 0.01), font);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.globalAlpha = style.animation.entrance === 'none' ? 1 : 0.15 + 0.85 * enter;
+    ctx.globalAlpha = (style.animation.entrance === 'none' ? 1 : 0.15 + 0.85 * enter) * (morphT2 < 1 ? Math.max(0.25, morphT2) : 1);
     ctx.translate(0, (1 - enter) * 24);
     drawSceneContent(ctx, s, scene, area, p, local, font);
     ctx.restore();
@@ -364,6 +398,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
 
   // User overlays: text / picture / logo (scene or whole video).
   for (const o of s.overlays || []) {
+    if (o.hidden) continue;
     if (o.scope === 'scene' && o.sceneId !== s.scene?.id) continue;
     const ox = o.x * STAGE_W, oy = o.y * STAGE_H;
     if (o.kind === 'text' && o.text) {
@@ -411,11 +446,14 @@ function drawLines(
     }
     return null;
   };
-  let y = area.y + yOffset + base * 0.72;
+  const lineHeights = lines.map((line) => Math.max(...line.words.map((w) => base * (w.x ? 1.5 : w.k ? 1.24 : 0.94)), base) * 1.18);
+  const totalH = lineHeights.reduce((a, b) => a + b, 0);
+  const hFit = Math.min(1, Math.max(0.55, (area.h - yOffset) / Math.max(1, totalH)));
+  let y = area.y + yOffset + lineHeights[0] * hFit * 0.58;
   const align = scene.type === 'full' && !scene.payload?.position ? 'left' : style.layout.textAlign;
   let wordIdx = 0;
-  lines.forEach((line) => {
-    const sizes = line.words.map((w) => base * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
+  lines.forEach((line, lineIdx) => {
+    const sizes = line.words.map((w) => base * hFit * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
     const widths = line.words.map((w, i) => {
       ctx.font = `${style.font.weight} ${sizes[i]}px ${font}`;
       return ctx.measureText(w.t).width + 18;
@@ -436,21 +474,79 @@ function drawLines(
         ctx.font = `${style.font.weight} ${size}px ${font}`;
         ctx.textAlign = 'center';
         ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' ? '#FFFFFF' : style.colors.fg);
-        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 10;
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
+        if (scene.type === 'full' || scene.layout === 'full') { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16); }
         ctx.fillText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16);
         ctx.restore();
       }
       x += widths[i] * fit;
     });
-    y += base * 1.3;
+    y += lineHeights[lineIdx] * hFit;
   });
-  return lines.length * base * 1.3;
+  return totalH * hFit;
 }
 
 function card(ctx: CanvasRenderingContext2D, s: DrawState, x: number, y: number, w: number, h: number) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.30)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
   ctx.fillStyle = s.style.colors.surface;
-  rr(ctx, x, y, w, h, s.style.layout.radius); ctx.fill();
+  rr(ctx, x, y, w, h, s.style.layout.radius); ctx.fill(); ctx.restore();
   ctx.strokeStyle = s.style.colors.border; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+
+/** Network node icon: prompt-er icon name onujayi ashol glyph
+ *  (age khali circle chilo — icon bhul). Brand-e letter glyph. */
+export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, r: number, color: string, font: string) {
+  ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, r * 0.14);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const letter = (t: string, k = 1.15) => { ctx.font = `800 ${r * k}px ${font}`; ctx.fillText(t, x, y + 2); };
+  switch ((name || 'star').toLowerCase()) {
+    case 'facebook': letter('f', 1.3); break;
+    case 'linkedin': letter('in', 0.95); break;
+    case 'google': letter('G', 1.15); break;
+    case 'money': letter('$', 1.2); break;
+    case 'ai': letter('AI', 0.9); break;
+    case 'youtube': rr(ctx, x - r * 0.85, y - r * 0.6, r * 1.7, r * 1.2, r * 0.32); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(x - r * 0.22, y - r * 0.34); ctx.lineTo(x + r * 0.42, y); ctx.lineTo(x - r * 0.22, y + r * 0.34); ctx.closePath(); ctx.fill(); break;
+    case 'instagram': case 'camera':
+      rr(ctx, x - r * 0.75, y - r * 0.75, r * 1.5, r * 1.5, r * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, r * 0.36, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + r * 0.48, y - r * 0.48, r * 0.09, 0, Math.PI * 2); ctx.fill(); break;
+    case 'whatsapp': case 'chat':
+      rr(ctx, x - r * 0.8, y - r * 0.62, r * 1.6, r * 1.1, r * 0.4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - r * 0.35, y + r * 0.45); ctx.lineTo(x - r * 0.55, y + r * 0.85); ctx.lineTo(x + r * 0.05, y + r * 0.48); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; [-0.38, 0, 0.38].forEach((o) => { ctx.beginPath(); ctx.arc(x + o * r, y - r * 0.06, r * 0.11, 0, Math.PI * 2); ctx.fill(); }); break;
+    case 'tiktok': ctx.beginPath(); ctx.arc(x - r * 0.25, y + r * 0.42, r * 0.34, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.09, y + r * 0.42); ctx.lineTo(x + r * 0.09, y - r * 0.75); ctx.quadraticCurveTo(x + r * 0.75, y - r * 0.55, x + r * 0.72, y + r * 0.05); ctx.stroke(); break;
+    case 'pen': ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); rr(ctx, -r * 0.18, -r * 0.85, r * 0.36, r * 1.25, r * 0.12); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-r * 0.18, r * 0.4); ctx.lineTo(0, r * 0.9); ctx.lineTo(r * 0.18, r * 0.4); ctx.closePath(); ctx.fill(); ctx.restore(); break;
+    case 'code': ctx.font = `800 ${r * 0.95}px ${font}`; ctx.fillText('</>', x, y + 2); break;
+    case 'chart': [-0.55, 0, 0.55].forEach((o, i) => { const h = r * (0.55 + i * 0.42); rr(ctx, x + o * r - r * 0.17, y + r * 0.75 - h, r * 0.34, h, 4); ctx.fill(); }); break;
+    case 'book': rr(ctx, x - r * 0.62, y - r * 0.8, r * 1.24, r * 1.6, r * 0.16); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - r * 0.8); ctx.lineTo(x, y + r * 0.8); ctx.stroke(); break;
+    case 'bulb': ctx.beginPath(); ctx.arc(x, y - r * 0.18, r * 0.58, 0, Math.PI * 2); ctx.fill();
+      rr(ctx, x - r * 0.24, y + r * 0.42, r * 0.48, r * 0.36, 4); ctx.fill(); break;
+    case 'globe': ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y, r * 0.36, r * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - r * 0.78, y); ctx.lineTo(x + r * 0.78, y); ctx.stroke(); break;
+    case 'phone': rr(ctx, x - r * 0.42, y - r * 0.85, r * 0.84, r * 1.7, r * 0.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y + r * 0.62, r * 0.08, 0, Math.PI * 2); ctx.fill(); break;
+    case 'gear': for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.52, y + Math.sin(a) * r * 0.52); ctx.lineTo(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, r * 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.fill(); break;
+    case 'heart': ctx.beginPath(); ctx.moveTo(x, y + r * 0.78);
+      ctx.bezierCurveTo(x - r * 1.05, y + r * 0.05, x - r * 0.62, y - r * 0.85, x, y - r * 0.32);
+      ctx.bezierCurveTo(x + r * 0.62, y - r * 0.85, x + r * 1.05, y + r * 0.05, x, y + r * 0.78); ctx.fill(); break;
+    case 'search': ctx.beginPath(); ctx.arc(x - r * 0.18, y - r * 0.18, r * 0.55, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.22, y + r * 0.22); ctx.lineTo(x + r * 0.78, y + r * 0.78); ctx.stroke(); break;
+    case 'box': rr(ctx, x - r * 0.72, y - r * 0.55, r * 1.44, r * 1.25, r * 0.14); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - r * 0.72, y - r * 0.12); ctx.lineTo(x + r * 0.72, y - r * 0.12); ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x, y - r * 0.12); ctx.stroke(); break;
+    default: ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.42 : r * 0.85;
+        const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawSceneContent(
@@ -468,7 +564,7 @@ function drawSceneContent(
       if (scene.payload?.position === 'top' || scene.payload?.position === 'middle') {
         drawLines(ctx, s, scene, area, local, font, 0);
       } else {
-        drawLines(ctx, s, scene, { x: 40, y: STAGE_H - 430, w: STAGE_W - 80, h: 260 }, local, font, 0);
+        drawLines(ctx, s, scene, { x: 48, y: STAGE_H - 430, w: STAGE_W - 96, h: 260 }, local, font, 0);
       }
       break;
     }
@@ -496,12 +592,12 @@ function drawSceneContent(
         : [{ text: scene.transcript || '...', side: 'left' as const }]).slice(0, 4);
       let y = area.y + Math.max(10, (area.h - msgs.length * 150) / 2);
       msgs.forEach((m, i) => {
-        const appear = easeOutQuint((local - i * 0.28) / 0.4);
-        if (appear <= 0) return;
+        const appear = easeOutQuint((local - i * 0.18) / 0.4);
         ctx.font = `600 ${36 * s.textScale}px ${font}`;
         const lines = wrapLines(ctx, m.text, area.w * 0.68);
         const bw = Math.min(area.w * 0.78, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44);
         const bh = lines.length * 48 + 36;
+        if (appear <= 0) { y += bh + 24; return; }
         const right = m.side ? m.side === 'right' : i % 2 === 1; // reply right align
         const bx = right ? area.x + area.w - bw : area.x;
         ctx.save(); ctx.globalAlpha *= appear; ctx.translate((right ? 1 : -1) * (1 - appear) * 26, (1 - appear) * 14);
@@ -595,8 +691,8 @@ function drawSceneContent(
         ctx.fillText(String(i + 1), area.x + 56, y + cardH / 2 + 2);
         ctx.fillStyle = c.fg; ctx.textAlign = 'left';
         ctx.font = `600 ${34 * s.textScale}px ${font}`;
-        const labelLines = wrapLines(ctx, label, area.w - 140);
-        ctx.fillText(labelLines[0] || label, area.x + 110, y + cardH / 2 + 2);
+        const labelLines = wrapLines(ctx, label, area.w - 140).slice(0, 2);
+        labelLines.forEach((l, li) => ctx.fillText(l, area.x + 110, y + cardH / 2 + 2 + (li - (labelLines.length - 1) / 2) * 42));
         ctx.restore();
         y += cardH + gapS;
       }
@@ -604,28 +700,51 @@ function drawSceneContent(
     }
     case 'network': {
       const nodes = (pay.nodes && pay.nodes.length ? pay.nodes
-        : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 6);
-      drawLines(ctx, s, scene, area, local, font, 0);
-      const cy = area.y + 430, radius = Math.min(225, area.w / 2 - 72);
+        : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 5);
+      const headH = drawLines(ctx, s, scene, area, local, font, 0);
+      const cy = Math.min(area.y + area.h - 190, area.y + headH + 235);
+      const rx = Math.min(205, area.w / 2 - 86), ry = 148;
       const pts = nodes.map((_, i) => {
-        const a = (i / Math.max(1, nodes.length)) * Math.PI * 2 - Math.PI / 2;
-        return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius * 0.72 };
+        if (nodes.length === 1) return { x: cx, y: cy };
+        if (nodes.length === 2) return { x: cx + (i === 0 ? -rx : rx), y: cy };
+        const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+        return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
       });
-      ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.65;
-      pts.forEach((pt, i) => { const lp = easeOutQuint((local - i * 0.12) / 0.5); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(lerp(cx, pt.x, lp), lerp(cy, pt.y, lp)); ctx.stroke(); });
-      ctx.globalAlpha /= 0.65;
-      ctx.fillStyle = accent;
-      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+      const nodeR = 54;
+      // Line centre theke node edge porjonto — label-er upor diye na
+      pts.forEach((pt, i) => {
+        const lp = easeOutQuint((local - i * 0.12) / 0.5);
+        const dx = pt.x - cx, dy = pt.y - cy, dist = Math.hypot(dx, dy) || 1;
+        const ex = cx + dx * Math.max(0, (dist - nodeR - 8) / dist) * lp;
+        const ey = cy + dy * Math.max(0, (dist - nodeR - 8) / dist) * lp;
+        ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.7;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.restore();
+      });
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      drawNodeIcon(ctx, 'star', cx, cy, 17, style.colors.onAccent, font);
       nodes.forEach((node, i) => {
         const appear = easeOutBackSoft((local - 0.1 - i * 0.14) / 0.42);
         if (appear <= 0) return;
+        const r = nodeR * Math.min(1.06, Math.max(0.01, appear));
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
+        ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
         ctx.fillStyle = c.surface;
-        ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 58 * Math.min(1.08, Math.max(0.01, appear)), 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
+        drawNodeIcon(ctx, node.icon, pts[i].x, pts[i].y, 29, accent, font);
+        // Label pill: britto-r niche, screen-er vitore clamp, lekha kata na
+        ctx.font = `700 ${25 * s.textScale}px ${font}`;
+        const labelLines = wrapLines(ctx, node.label, 168).slice(0, 2);
+        const lw = Math.min(196, Math.max(...labelLines.map((l) => ctx.measureText(l).width)) + 30);
+        const lh = labelLines.length * 32 + 16;
+        const lx = Math.min(Math.max(12, pts[i].x - lw / 2), STAGE_W - lw - 12);
+        const ly = Math.min(pts[i].y + nodeR + 12, STAGE_H - lh - 26);
+        ctx.fillStyle = c.surface; rr(ctx, lx, ly, lw, lh, 16); ctx.fill();
+        ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'center';
-        ctx.font = `600 ${24 * s.textScale}px ${font}`;
-        wrapLines(ctx, node.label, 130).slice(0, 2).forEach((l, li) => ctx.fillText(l, pts[i].x, pts[i].y + 82 + li * 28));
+        labelLines.forEach((l, li) => ctx.fillText(l, lx + lw / 2, ly + lh / 2 + (li - (labelLines.length - 1) / 2) * 32));
         ctx.restore();
       });
       break;
@@ -637,12 +756,12 @@ function drawSceneContent(
       const cardH = Math.min(210, (area.h - gap * (rows.length - 1)) / rows.length);
       let y = area.y + Math.max(0, (area.h - (cardH * rows.length + gap * (rows.length - 1))) / 2);
       rows.forEach((row, i) => {
-        const appear = easeOutQuint((local - i * 0.22) / 0.45);
+        const appear = easeOutQuint((local - i * 0.16) / 0.45);
         if (appear <= 0) { y += cardH + gap; return; }
         ctx.save(); ctx.globalAlpha *= appear; ctx.translate((1 - appear) * -36, 0);
         card(ctx, s, area.x, y, area.w, cardH);
         const ccx = area.x + 58, ccy = y + cardH / 2, cr = 27;
-        const pop = 0.6 + 0.4 * easeOutBackSoft((local - i * 0.22) / 0.45);
+        const pop = 0.6 + 0.4 * easeOutBackSoft((local - i * 0.16) / 0.45);
         ctx.fillStyle = row.ok ? c.correct : c.wrong;
         ctx.beginPath(); ctx.arc(ccx, ccy, cr * pop, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -683,8 +802,8 @@ function drawSceneContent(
     case 'compose': {
       drawLines(ctx, s, scene, area, local, font, 0);
       const full = pay.text || scene.transcript || '';
-      const chars = Math.floor(full.length * clamp01(p * 1.6));
-      const typed = full.slice(0, chars);
+      const graphemes = Array.from(full); // Bangla conjunct bhangbe na
+      const typed = graphemes.slice(0, Math.floor(graphemes.length * clamp01(p * 1.6))).join('');
       const sent = p > 0.78;
       const by = area.y + area.h * 0.5;
       card(ctx, s, area.x, by, area.w, 170);

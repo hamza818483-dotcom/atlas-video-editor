@@ -165,3 +165,9 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-drawer-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; font-size:17px; }
 .cm-drawer-close{ min-height:38px; padding:6px 14px; }
 .cm-drawer .cm-side-panel{ padding:14px 2px; }
+
+/* Video/framing-er niche option button panel agger moto (2026-12-31);
+   sidebar drawer extra. Niche panel full width, button pill wrap. */
+.cm-below-controls{ width:min(100%,860px); }
+.cm-below-controls .cm-tabs{ width:100%; }
+.cm-below-controls .cm-side-panel{ padding:14px 2px 2px; }

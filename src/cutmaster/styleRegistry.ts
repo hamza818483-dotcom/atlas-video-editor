@@ -56,7 +56,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 18 },
     animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
-    sound: { sfxVol: 100, musicVol: 20, duck: true },
+    sound: { sfxVol: 100, musicVol: 50, duck: true },
     sample: SAMPLE,
   },
   // CutMaster Premium style — oder nam-ei, paywall nai, click-e apply hoy.
@@ -68,7 +68,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 24 },
     animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.55, currentColor: '#FFDC7A', size: 1 },
-    sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
+    sound: { sfxVol: 100, musicVol: 50, duck: true }, sample: SAMPLE,
   },
   {
     id: 'lime', name: 'Lime', desc: 'Deep green, lime accent bars', tier: 'premium', variant: 'classic',
@@ -78,7 +78,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 14 },
     animation: { entrance: 'word-stagger', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.55, currentColor: '#C6F01C', size: 1 },
-    sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
+    sound: { sfxVol: 100, musicVol: 50, duck: true }, sample: SAMPLE,
   },
   {
     id: 'neon', name: 'Neon', desc: 'Midnight blue, neon cyan glow', tier: 'premium', variant: 'premium',
@@ -88,7 +88,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     layout: { videoMode: 'full', ringSize: 59, textAlign: 'center', radius: 16 },
     animation: { entrance: 'fade-rise', sceneMs: 380, wordPop: true, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.6, currentColor: '#22D3EE', size: 1 },
-    sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
+    sound: { sfxVol: 100, musicVol: 50, duck: true }, sample: SAMPLE,
   },
   {
     id: 'studio', name: 'Studio', desc: 'Clean light card, orange accent', tier: 'premium', variant: 'minimal',
@@ -98,7 +98,7 @@ export const BUILTIN_STYLES: StyleConfig[] = [
     layout: { videoMode: 'square-left', ringSize: 59, textAlign: 'left', radius: 16 },
     animation: { entrance: 'fade-rise', sceneMs: 340, wordPop: false, beatHoldMs: 80 },
     subtitle: { scrimOpacity: 0.45, currentColor: '#F97316', size: 1 },
-    sound: { sfxVol: 100, musicVol: 20, duck: true }, sample: SAMPLE,
+    sound: { sfxVol: 100, musicVol: 50, duck: true }, sample: SAMPLE,
   },
 ];
 
@@ -173,7 +173,7 @@ export function validateStyleConfig(raw: unknown): StyleConfig {
     layout: { videoMode, ringSize: num(l.ringSize, 59, 10, 60), textAlign: l.textAlign === 'left' ? 'left' : 'center', radius: num(l.radius, 18, 0, 48) },
     animation: { entrance, sceneMs: num(a.sceneMs, 320, 0, 1200), wordPop: a.wordPop !== false, beatHoldMs: num(a.beatHoldMs, 80, 0, 200) },
     subtitle: { scrimOpacity: num(sub.scrimOpacity, 0.55, 0, 0.95), currentColor: color(sub.currentColor, base.subtitle.currentColor), size: num(sub.size, 1, 0.6, 1.6) },
-    sound: { sfxVol: num(snd.sfxVol, 45, 0, 100), musicVol: num(snd.musicVol, 20, 0, 100), duck: snd.duck !== false },
+    sound: { sfxVol: num(snd.sfxVol, 100, 0, 100), musicVol: num(snd.musicVol, 50, 0, 100), duck: snd.duck !== false },
     sample: { small: str(r.sample?.small, SAMPLE.small), hero: str(r.sample?.hero, SAMPLE.hero) },
   };
 }
@@ -222,5 +222,5 @@ export const STYLE_TEMPLATE = JSON.stringify({
   layout: { videoMode: 'ring', ringSize: 59, textAlign: 'center', radius: 20 },
   animation: { entrance: 'word-stagger', sceneMs: 360, wordPop: true, beatHoldMs: 80 },
   subtitle: { scrimOpacity: 0.5, currentColor: '#67E8F9', size: 1 },
-  sound: { sfxVol: 100, musicVol: 20, duck: true },
+  sound: { sfxVol: 100, musicVol: 50, duck: true },
 }, null, 2);
