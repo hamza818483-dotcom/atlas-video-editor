@@ -171,3 +171,11 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-below-controls{ width:min(100%,860px); }
 .cm-below-controls .cm-tabs{ width:100%; }
 .cm-below-controls .cm-side-panel{ padding:14px 2px 2px; }
+
+/* Inline edit screen-er uporei (box-e na) + picture drag/resize handle */
+.cm-preview-wrap{ position:relative; }
+.cm-inline-edit{ position:absolute; left:6%; right:6%; z-index:5; display:flex; flex-direction:column; gap:8px; align-items:center; }
+.cm-inline-edit textarea{ width:100%; background:rgba(0,0,0,.45); color:#fff; border:2px dashed var(--accent); border-radius:16px; padding:14px; font-size:22px; font-weight:700; text-align:center; line-height:1.35; resize:none; outline:none; backdrop-filter:blur(2px); }
+.cm-el-box{ position:absolute; z-index:6; transform:translate(-50%,-50%); min-height:56px; border:2px dashed var(--accent); border-radius:14px; background:rgba(0,0,0,.12); cursor:move; touch-action:none; display:flex; align-items:center; justify-content:center; }
+.cm-el-box input{ width:92%; background:transparent; border:0; outline:none; color:#fff; font-size:22px; font-weight:700; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.7); }
+.cm-el-handle{ position:absolute; right:-14px; bottom:-14px; width:30px; height:30px; border-radius:999px; background:var(--accent); border:3px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.35); cursor:nwse-resize; touch-action:none; }

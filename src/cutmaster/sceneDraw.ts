@@ -473,7 +473,13 @@ function drawLines(
         ctx.globalAlpha *= fade;
         ctx.font = `${style.font.weight} ${size}px ${font}`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' ? '#FFFFFF' : style.colors.fg);
+        // Premium font (GPT glossy idea, skill-e saved): hero word-e
+        // halka gradient + soft shadow, glow na, flat-o na.
+        if (w.x && accent.startsWith('#')) {
+          const fg2 = ctx.createLinearGradient(0, y - size * 0.55, 0, y + size * 0.55);
+          fg2.addColorStop(0, '#FFFFFF'); fg2.addColorStop(0.28, accent); fg2.addColorStop(1, accent);
+          ctx.fillStyle = fg2;
+        } else ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' ? '#FFFFFF' : style.colors.fg);
         ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
         if (scene.type === 'full' || scene.layout === 'full') { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16); }
         ctx.fillText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16);

@@ -765,9 +765,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     });
   };
   const linesToText = (lines: CutLine[]) => lines.map((l) => l.words.map((w) => w.t).join(' ')).join('\n');
-  const textToLines = (text: string, hero: string): CutLine[] =>
-    text.split('\n').map((row) => row.trim()).filter(Boolean).slice(0, 3).map((row) => ({
-      words: row.split(/\s+/).slice(0, 5).map((t) => ({ t, k: t.length > 6, x: !!hero && t === hero })),
+  // Text paltale font/animation/style paltabe na: ager line/word-er
+  // k (big) / x (hero colour) position onujayi hubhu thake.
+  const textToLines = (text: string, hero: string, oldLines: CutLine[] = []): CutLine[] =>
+    text.split('\n').map((row) => row.trim()).filter(Boolean).slice(0, 3).map((row, li) => ({
+      words: row.split(/\s+/).slice(0, 5).map((t, wi) => {
+        const old = oldLines[li]?.words[wi];
+        return old ? { t, k: old.k, x: old.x } : { t, k: t.length > 6, x: !!hero && t === hero };
+      }),
     }));
 
   const preview = (
@@ -842,6 +847,43 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           window.addEventListener('pointerup', up);
           window.addEventListener('pointercancel', cleanup);
         }} />
+      {step === 2 && textEditId && (() => { const sc = scenes.find((x) => x.id === textEditId); if (!sc) return null; return (
+        <div className="cm-inline-edit" style={{ top: sc.type === 'full' ? '58%' : '46%' }}>
+          <textarea autoFocus rows={3} value={linesToText(sc.lines)} aria-label="Edit text on screen"
+            onChange={(e) => { const hero = sc.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
+              patchScene(sc.id, { lines: textToLines(e.target.value, hero, sc.lines) }); }} />
+          <button type="button" className="btn" onClick={() => setTextEditId(null)}>Done</button>
+        </div> ); })()}
+      {step === 2 && elementId && (() => { const el = overlays.find((o) => o.id === elementId); if (!el || el.hidden) return null;
+        const wPct = (el.kind === 'logo' ? 17 : el.kind === 'picture' ? 42 : 46) * el.size;
+        return (
+        <div className="cm-el-box" aria-label="Move and resize"
+          style={{ left: `${el.x * 100}%`, top: `${el.y * 100}%`, width: `${Math.min(96, wPct)}%` }}
+          onPointerDown={(e) => {
+            e.preventDefault(); e.stopPropagation();
+            const wrap = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+            const move = (ev: PointerEvent) => setOverlays((list) => list.map((x) => x.id === el.id
+              ? { ...x, x: Math.min(0.97, Math.max(0.03, (ev.clientX - wrap.left) / wrap.width)),
+                  y: Math.min(0.97, Math.max(0.03, (ev.clientY - wrap.top) / wrap.height)) } : x));
+            const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+            window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+          }}>
+          {el.kind === 'text' && (
+            <input value={el.text || ''} aria-label="Edit text on screen" autoFocus
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, text: e.target.value } : x))} />
+          )}
+          <span className="cm-el-handle" aria-label="Resize"
+            onPointerDown={(e) => {
+              e.preventDefault(); e.stopPropagation();
+              const startX = e.clientX, startSize = el.size;
+              const wrapW = (e.currentTarget.parentElement?.parentElement as HTMLElement)?.getBoundingClientRect().width || 360;
+              const move = (ev: PointerEvent) => setOverlays((list) => list.map((x) => x.id === el.id
+                ? { ...x, size: Math.min(3, Math.max(0.2, startSize + (ev.clientX - startX) / wrapW * 2.4)) } : x));
+              const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+              window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+            }} />
+        </div> ); })()}
     </div>
   );
 
@@ -1360,15 +1402,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 {el.kind === 'text' && (<label className="text-xs">Colour <input type="color" value={el.color || '#FFFFFF'} aria-label="Element colour"
                   onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, color: e.target.value } : x))} /></label>)}
               </div> ); })()}
-            {textEditId && (() => { const sc = scenes.find((x) => x.id === textEditId); if (!sc) return null; return (
-              <div className="space-y-2 border-t pt-3" aria-label="Edit scene text">
-                <label className="block text-xs font-semibold">Text on screen — click kore edit
-                  <textarea className="field w-full" rows={3} autoFocus value={linesToText(sc.lines)}
-                    onChange={(e) => { const hero = sc.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
-                      patchScene(sc.id, { lines: textToLines(e.target.value, hero) }); }} />
-                </label>
-                <button className="btn2" onClick={() => setTextEditId(null)}>Done</button>
-              </div> ); })()}
           </div>
 
           {/* Video/framing-er niche option button agger moto (user 2026-12-31);
@@ -1435,7 +1468,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                       <textarea className="field w-full" rows={3} value={linesToText(s.lines)}
                         onChange={(e) => {
                           const hero = s.lines.flatMap((l) => l.words).find((w) => w.x)?.t || '';
-                          patchScene(s.id, { lines: textToLines(e.target.value, hero) });
+                          patchScene(s.id, { lines: textToLines(e.target.value, hero, s.lines) });
                         }} />
                     </label>
                   </div>

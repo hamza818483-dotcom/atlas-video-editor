@@ -459,7 +459,7 @@ test('Network label pill + face kata na + refresh time + text click edit', () =>
   assert.match(d, /nodes\.length === 2/); assert.match(d, /Label pill/);
   assert.match(d, /crop expand \(marking pura vitore, face kata na/);
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  for (const k of ['restoreTimeRef','pagehide','setInterval(saveTime, 1000)','Text on screen — click kore edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
+  for (const k of ['restoreTimeRef','pagehide','setInterval(saveTime, 1000)','cm-inline-edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
 });
 
 test('Picture/logo size position slider preset drag select', () => {
@@ -476,4 +476,26 @@ test('Template system ready: config add dile card auto, remove korle gayeb', asy
   assert.equal(getStyle('future-template').colors.accent, '#06B6D4');
   removeCustomStyle('future-template');
   assert.ok(!listUiStyles().some((x) => x.id === 'future-template'));
+});
+
+test('Premium font hero gradient glossy soft shadow', () => {
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /Premium font \(GPT glossy idea/);
+  assert.match(d, /createLinearGradient\(0, y - size/);
+});
+
+test('Inline typing screen-ei + picture drag resize handle', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  for (const k of ['cm-inline-edit','Edit text on screen','cm-el-box','cm-el-handle']) assert.ok(f.includes(k), k);
+  assert.ok(!f.includes('Text on screen — click kore edit'), 'niche box na');
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(css, /\.cm-inline-edit\{ position:absolute/);
+  assert.match(css, /\.cm-el-handle/);
+});
+
+
+test('Text paltale font animation style thake k x preserve', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(f, /old \? \{ t, k: old\.k, x: old\.x \}/);
+  assert.match(f, /textToLines\(e\.target\.value, hero, sc\.lines\)/);
 });
