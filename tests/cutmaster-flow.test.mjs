@@ -631,3 +631,11 @@ test('skill system template-er jonno ready', async () => {
   assert.equal(skillById('sfx').name, 'Sound design');
   assert.ok(skillById('word-icon'));
 });
+
+test('screen choto hole khali jaygay lekha boro font', () => {
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /khali jaygay lekha/);
+  assert.match(d, /sceneArea\(mode, ringSize, scene\)/);
+  assert.match(d, /videoBottom \+ 34/);
+  assert.match(d, /1\.38\)/);
+});

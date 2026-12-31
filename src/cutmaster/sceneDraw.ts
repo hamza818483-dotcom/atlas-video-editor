@@ -194,10 +194,24 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 }
 
 /** Area where scene graphics live, per framing mode. */
-export function sceneArea(mode: VideoMode, ringSize: number) {
-  if (mode === 'ring') return { x: 40, y: 544, w: STAGE_W - 80, h: 640 };
+export function sceneArea(mode: VideoMode, ringSize: number, scene?: ResolvedScene | null) {
+  // Screen choto hole khali jaygay lekha/font: video rect-er thik
+  // niche theke area shuru, niche porjonto — majhe faka gap na.
+  if (mode === 'ring') {
+    const { d } = ringGeometry(ringSize);
+    const circular = scene && (scene.type === 'crowd' || scene.type === 'network');
+    const videoBottom = circular
+      ? 54 + Math.round(Math.min(330, Math.max(190, d * 0.48)))
+      : 24 + Math.round(d * 0.7246 * 1.25);
+    const y = Math.min(760, videoBottom + 34);
+    return { x: 40, y, w: STAGE_W - 80, h: STAGE_H - 70 - y };
+  }
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
-  if (mode === 'mobile') return { x: 56, y: 700, w: STAGE_W - 112, h: 470 };
+  if (mode === 'mobile') {
+    const b = boxGeometry('mobile', ringSize);
+    const y = Math.min(820, b.y + b.h + 36);
+    return { x: 56, y, w: STAGE_W - 112, h: STAGE_H - 70 - y };
+  }
   // Kalo box choto: lomba kom, pasheo kom, mukher upore na.
   return { x: 56, y: Math.round(STAGE_H * 0.66), w: STAGE_W - 112, h: Math.round(STAGE_H * 0.28) };
 }
@@ -391,7 +405,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       : scene.payload?.position === 'middle'
         ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
         : mode === 'full' && scene.type !== 'full' ? overlayArea(scene)
-        : sceneArea(mode, ringSize);
+        : sceneArea(mode, ringSize, scene);
     const local = Math.max(0, s.time - scene.start);
     const span = Math.max(0.3, scene.end - scene.start);
     const p = clamp01(local / span);
@@ -405,7 +419,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         : s.prevScene.payload?.position === 'middle'
           ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
           : prevMode2 === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
-          : sceneArea(prevMode2, ringSize);
+          : sceneArea(prevMode2, ringSize, s.prevScene);
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
       drawSceneContent(ctx, s, s.prevScene, prevArea, 1, Math.max(0, s.prevScene.end - s.prevScene.start - 0.01), font);
       ctx.restore();
@@ -515,13 +529,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
 function drawLines(
   ctx: CanvasRenderingContext2D, s: DrawState, scene: ResolvedScene,
   area: { x: number; y: number; w: number; h: number }, local: number, font: string,
-  yOffset = 0,
+  yOffset = 0, scale = 1,
 ) {
   const { style, accent } = s;
   const lines: import('./cutJson').CutLine[] = scene.lines.length ? scene.lines
     : scene.transcript ? [{ words: scene.transcript.split(/\s+/).slice(0, 4).map((t) => ({ t })) }] : [];
   if (!lines.length) return 0;
-  const base = (scene.type === 'full' ? 56 : 64) * style.font.heroScale * s.textScale * (scene.textScale || 1);
+  const base = (scene.type === 'full' ? 56 : 64) * scale * style.font.heroScale * s.textScale * (scene.textScale || 1);
   const span = Math.max(0.3, scene.end - scene.start);
   // Spoken timing match: line word jekhane bola hoy shekhanei reveal.
   const sceneWords = s.words.filter((w) => w.start >= scene.start - 0.05 && w.start < scene.end);
@@ -540,7 +554,7 @@ function drawLines(
   const totalH = lineHeights.reduce((a, b) => a + b, 0);
   const hFit = Math.min(1, Math.max(0.55, (area.h - yOffset) / Math.max(1, totalH)));
   let y = area.y + yOffset + lineHeights[0] * hFit * 0.58;
-  const align = scene.type === 'full' && !scene.payload?.position ? 'left' : style.layout.textAlign;
+  const align = scene.type === 'full' && !scene.payload?.position && (!scene.layout || scene.layout === 'full') ? 'left' : style.layout.textAlign;
   let wordIdx = 0;
   lines.forEach((line, lineIdx) => {
     const sizes = line.words.map((w) => base * hFit * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
@@ -713,8 +727,10 @@ function drawSceneContent(
     case 'full': {
       if (scene.payload?.position === 'top' || scene.payload?.position === 'middle') {
         drawLines(ctx, s, scene, area, local, font, 0);
-      } else if (scene.layout === 'mobile') {
-        drawLines(ctx, s, scene, area, local, font, 30);
+      } else if (scene.layout === 'mobile' || scene.layout === 'ring' || scene.layout === 'square-left') {
+        // Screen choto, khali jaygay lekha: boro font, area-r majhe.
+        const estH = Math.max(1, scene.lines.length) * 150;
+        drawLines(ctx, s, scene, area, local, font, Math.max(10, (area.h - estH) / 2), 1.38);
       } else {
         drawLines(ctx, s, scene, { x: 48, y: STAGE_H - 430, w: STAGE_W - 96, h: 260 }, local, font, 0);
       }
