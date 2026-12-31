@@ -28,6 +28,8 @@ export interface StyleConfig {
   desc: string;
   /** CutMaster free tier vs ATLAS premium. Display only — all usable. */
   tier: 'free' | 'premium';
+  /** Template card UI-te dekhabe (future template add). */
+  template?: boolean;
   variant: StyleVariant;
   colors: {
     bg: string; surface: string; fg: string; muted: string;
@@ -112,7 +114,13 @@ export function listStyles(): StyleConfig[] { return [...registry.values()]; }
 /** UI picker-e shudhu ei 5 card, ei order-e — extra/custom card UI-te na. */
 export const UI_STYLE_IDS = ['reel-edit', 'gold', 'lime', 'neon', 'studio'] as const;
 export function listUiStyles(): StyleConfig[] {
-  return UI_STYLE_IDS.map((id) => registry.get(id)!).filter(Boolean);
+  const base = UI_STYLE_IDS.map((id) => registry.get(id)!).filter(Boolean);
+  const templates = listStyles().filter((s) => s.template && !(UI_STYLE_IDS as readonly string[]).includes(s.id));
+  return [...base, ...templates];
+}
+/** Template config gula register (templates/index.ts theke). */
+export function registerTemplates(configs: Record<string, unknown>[]): StyleConfig[] {
+  return configs.map((c) => registerStyle({ ...c, template: true } as StyleConfig));
 }
 export function getStyle(id: string | null | undefined): StyleConfig {
   return (id && registry.get(id)) || registry.get('reel-edit')!;
@@ -160,6 +168,7 @@ export function validateStyleConfig(raw: unknown): StyleConfig {
     name: str(r.name, id),
     desc: str(r.desc, 'Custom style'),
     tier: r.tier === 'premium' ? 'premium' : 'free',
+    template: r.template === true,
     variant,
     colors: {
       bg: color(c.bg, base.colors.bg), surface: color(c.surface, base.colors.surface),

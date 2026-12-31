@@ -22,9 +22,10 @@ import {
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
 } from './cutJson';
 import {
-  getStyle, listUiStyles,
+  getStyle, listUiStyles, loadCustomStyles, registerTemplates,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
+import { TEMPLATE_CONFIGS } from './templates';
 import { sfxSchedule, type SfxKind } from './sfx';
 import { loadProjectFile, loadProjectState, saveProjectFile, saveProjectState } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
@@ -90,7 +91,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [url, setUrl] = useState('');
   const [duration, setDuration] = useState(0);
   const [note, setNote] = useState('');
-  const [styles] = useState<StyleConfig[]>(() => listUiStyles()); // shudhu CutMaster 5 card
+  const [styles] = useState<StyleConfig[]>(() => { loadCustomStyles(); registerTemplates(TEMPLATE_CONFIGS); return listUiStyles(); }); // 5 card + future template auto
   const [styleId, setStyleId] = useState('reel-edit');
   const style = getStyle(styleId);
   const [accent, setAccent] = useState(style.colors.accent);

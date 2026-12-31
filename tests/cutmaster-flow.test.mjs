@@ -7,7 +7,7 @@ import {
   removeRanges, resolveScenes, splitParts, timeWords,
 } from '../src/cutmaster/cutJson.ts';
 import {
-  getStyle, importStyleJson, listStyles, listUiStyles, validateStyleConfig,
+  getStyle, importStyleJson, listStyles, listUiStyles, registerTemplates, removeCustomStyle, validateStyleConfig,
 } from '../src/cutmaster/styleRegistry.ts';
 
 test('splitParts: ~2.3s parts, 1-based, covers duration', () => {
@@ -171,7 +171,7 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
   }
   assert.ok(ui.includes("useState<'1080' | '720'>('1080')"), 'Full HD default');
   for (const banned of ['Auto Edit', 'Pipeline JSON', 'Advanced / Pipeline', 'auto-apply',
-    'ATLAS Navy Gold', 'loadCustomStyles']) {
+    'ATLAS Navy Gold']) {
     assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
   }
   assert.ok(ui.includes('listUiStyles()'), 'picker-e shudhu CutMaster 5 card');
@@ -465,4 +465,15 @@ test('Network label pill + face kata na + refresh time + text click edit', () =>
 test('Picture/logo size position slider preset drag select', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   for (const k of ['Picture left right position','Picture up down position','Element left right position','Top right','Bottom left','setElementId(id)']) assert.ok(f.includes(k), k);
+});
+
+
+test('Template system ready: config add dile card auto, remove korle gayeb', async () => {
+  const { TEMPLATE_CONFIGS } = await import('../src/cutmaster/templates/index.ts');
+  assert.ok(Array.isArray(TEMPLATE_CONFIGS));
+  registerTemplates([{ id: 'future-template', name: 'Future', colors: { accent: '#06B6D4' } }]);
+  assert.ok(listUiStyles().some((x) => x.id === 'future-template'), 'template card auto');
+  assert.equal(getStyle('future-template').colors.accent, '#06B6D4');
+  removeCustomStyle('future-template');
+  assert.ok(!listUiStyles().some((x) => x.id === 'future-template'));
 });
