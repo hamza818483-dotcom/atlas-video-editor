@@ -154,7 +154,13 @@ export const clampRingSize = (n: number) => Math.min(RING_MAX, Math.max(RING_MIN
 /** CutMaster ring: slider 10-60 proportional, tall oval (ry > rx).
  *  Centre movable (ringX/ringY 0..1); resizing keeps centre fixed. */
 export function ringGeometry(ringSize: number, ringX = 0.5, ringY = 302 / STAGE_H) {
-  const d = STAGE_W * 0.78 * (clampRingSize(ringSize) / RING_MAX);
+  // Age ringSize=10 (min slider) e d prothek proportional-e 0-er
+  // kache namto — video eto choto je dekhai jeto na. Ekhon minimum
+  // ek-ta usable floor (STAGE_W-er 32%) e clamp kora, "beshi choto"
+  // r hobe na.
+  const minD = STAGE_W * 0.32;
+  const scaledD = STAGE_W * 0.78 * (clampRingSize(ringSize) / RING_MAX);
+  const d = Math.max(minD, scaledD);
   return { d, rx: d / 2, ry: (d / 2) * 1.25, cx: ringX * STAGE_W, cy: ringY * STAGE_H };
 }
 export function boxGeometry(mode: VideoMode, ringSize: number) {
