@@ -1125,7 +1125,7 @@ test('APK update smooth banner: version check + close chup', async () => {
 });
 
 test('Template 1 Normal: Sabbir punch zoom + Mohai card wipe', async () => {
-  const { punchMoment, punchZoomFactor, cardWipeProgress, isNormalTemplate } =
+  const { punchMoment, punchZoomFactor, cardWipeProgress, isNormalTemplate, invertFlash } =
     await import('../src/cutmaster/sceneDraw.ts');
   const scene = { id: 's1', index: 0, type: 'full', start: 10, end: 14, transcript: 'x',
     wordStart: 0, wordEnd: 2, payload: {},
@@ -1148,6 +1148,13 @@ test('Template 1 Normal: Sabbir punch zoom + Mohai card wipe', async () => {
   assert.equal(isNormalTemplate({}), true);
   assert.equal(isNormalTemplate({ classClip: true }), false);
   assert.equal(isNormalTemplate({ guidelines: true }), false);
+  // Invert flash: shudhu playback-e sesh muhurte, pause/end-e normal
+  const endScene = { ...scene, start: 56, end: 60 };
+  assert.equal(invertFlash(endScene, 3.95, 60, true), true); // cholakalin flash
+  assert.equal(invertFlash(endScene, 3.95, 60, false), false); // pause-e normal
+  assert.equal(invertFlash(endScene, 4, 60, true), false); // sesh frame normal (export-o)
+  assert.equal(invertFlash(endScene, 3.5, 60, true), false); // age na
+  assert.equal(invertFlash(scene, 3.95, 60, true), false); // majher scene na
   const draw = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
   assert.match(draw, /Sabbir punch zoom/); assert.match(draw, /Mohai card wipe/);
   const sfx = readFileSync('src/cutmaster/sfx.ts', 'utf8');

@@ -63,6 +63,8 @@ export interface DrawState {
   subtitleOffset?: number;
   /** Step-1 framing guide: still frame + tall yellow oval, image fixed. */
   framingGuide?: boolean;
+  /** Playback cholche kina — pause/end/seek-e flash effect atke thakbe na. */
+  playing?: boolean;
 }
 
 export const STAGE_W = 720;
@@ -531,11 +533,16 @@ export function punchZoomFactor(scene: ResolvedScene | null, local: number, word
   const down = d < 0.57 ? 1 : 1 - easeInOutSmoother((d - 0.57) / 0.35); // hold 450ms, release 350ms
   return 1 + (peak - 1) * up * down;
 }
-/** Mohai invert flash: payoff/end scene-er sesh 90ms, 2-3 frame. */
-export function invertFlash(scene: ResolvedScene | null, local: number, duration: number): boolean {
-  if (!scene || duration <= 0) return false;
+/** Mohai invert flash: payoff/end scene-er sesh muhurte 2-3 frame,
+ *  shudhu playback cholakalin. Pause/end/seek hole normal colour —
+ *  sesh frame-e atke thakbe na (user screenshot 2026-12-31: puro
+ *  video neel inverted). Sesh 15ms baad, tai export-er last
+ *  frame-o normal. */
+export function invertFlash(scene: ResolvedScene | null, local: number, duration: number, playing = false): boolean {
+  if (!scene || duration <= 0 || !playing) return false;
   const nearEnd = scene.end >= duration - 0.2;
-  return nearEnd && local >= (scene.end - scene.start) - 0.09;
+  const len = scene.end - scene.start;
+  return nearEnd && local >= len - 0.09 && local < len - 0.015;
 }
 /** Card wipe progress 0..1 (scene change-er prothom 0.55s). */
 export const CARD_WIPE_SEC = 0.55;
@@ -954,7 +961,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.save(); ctx.strokeStyle = 'rgba(249,115,22,0.85)'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(STAGE_W / 2, STAGE_H * 0.42, 60 + rp * 520, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    if (invertFlash(scene, l0, s.duration)) {
+    if (invertFlash(scene, l0, s.duration, s.playing)) {
       ctx.save(); ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, STAGE_W, STAGE_H); ctx.restore();
     }
