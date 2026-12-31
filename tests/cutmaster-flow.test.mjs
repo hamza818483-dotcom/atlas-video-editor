@@ -323,7 +323,9 @@ test('AI age model choose, pore Send share-e audio+prompt, direct app fallback',
   assert.match(f, /onClick=\{\(\) => setProvider\(pr\)\}/);
   assert.match(f, /Send \$\{provider\.name\}/);
   assert.match(f, /nav\.share/);
-  assert.match(f, /files: \[audioFile\], text: prompt/);
+  assert.match(f, /nav\.share\(\{ files, text: prompt/);
+  assert.match(f, /new File\(\[prompt\], 'prompt\.txt'/);
+  assert.match(f, /\[audioFile, promptFile\]/);
   assert.match(f, /gemini\.google\.com\/app\?q=/);
   assert.match(f, /aistudio\.google\.com\/prompts\/new_chat\?prompt=/);
   assert.match(f, /intent:\/\//);

@@ -530,11 +530,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const bytes = buildBeepWav(samples, parts);
     const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
     setSendPreparing(false);
-    try { void navigator.clipboard.writeText(prompt); } catch { /* share text-e prompt jabe */ }
+    try { await navigator.clipboard.writeText(prompt); } catch { /* prompt file-eo jabe */ }
+    // Prompt text share-e hariye jay (Gemini app) — tai prompt.txt
+    // file hishebeo audio-r sathe jabe, text-o thakbe.
+    const promptFile = new File([prompt], 'prompt.txt', { type: 'text/plain' });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [audioFile] })) {
       try {
-        await nav.share({ files: [audioFile], text: prompt, title: 'ATLAS reel audio + prompt' });
+        const files = nav.canShare?.({ files: [audioFile, promptFile] }) ? [audioFile, promptFile] : [audioFile];
+        await nav.share({ files, text: prompt, title: 'ATLAS reel audio + prompt' });
         setNote(`${pr.name} select korun — audio + prompt ekshathe gelo, tarpor send chapben`);
         return;
       } catch (e) {
