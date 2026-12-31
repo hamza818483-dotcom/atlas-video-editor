@@ -17,7 +17,7 @@ import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode
 import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
   CUT_SCENE_LABEL, PROVIDER_PACKAGES, androidSendIntent, applySceneLayout, buildBeepWav,
-  bytesToBase64, nativeBridge,
+  bytesToBase64, nativeBridge, FRESH_EDIT_STEPS, freshEditStepIndex,
   buildCutPrompt, currentLayoutId, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
   splitParts,
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
@@ -87,12 +87,35 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   // Header corner hamburger -> sidebar side theke khule, update ekhanei.
   useEffect(() => {
     const open = () => setMenuOpen(true);
-    const home = () => {
-      setMenuOpen(false); setStep(0);
-      const cur = loadProjectState(); if (cur) saveProjectState({ ...cur, atHome: true, step: 0 });
+    const home = (e: Event) => {
+      // Home fresh (user 2026-12-31): ager video/edit screen-e roye
+      // jabe na — current kaj clear, Saved list niche thakbe,
+      // Saved Edit chaplei purono kaj khulbe.
       videoRef.current?.pause();
+      pendingSavedRef.current = null;
+      setMenuOpen(false); setStep(0); setFreshFlow(false);
+      setTemplateChosen(false); setSentToAi(false); setSampleMode(false);
+      setTab('Style'); setPlaying(false); setTime(0); setBusy('');
+      setFile(null); setPoster(null); setDuration(0);
+      setUrl((old) => { if (old) URL.revokeObjectURL(old); return ''; });
+      setSamples(null); setParts([]); setSilence(null); setSpeech([]);
+      setScenes([]); setWords([]); setJsonText(''); setProjectTitle('');
+      setTopic(''); setRemoveCut([]); setClassTheme({}); setWarnings([]);
+      setHistory([]); setOverlays([]); setSelectedId(null);
+      setElementId(null); setTextEditId(null); setEditingId(null);
+      setProjectId(null); setNote(''); setPromptFallback(false);
+      setDownload(null); setThumbs(null); setThumbHeadline('');
+      setRenderDone(null); setExportOpen(false);
+      setFraming(FACE_SAFE_DEFAULT);
+      framingLockedRef.current = false; restoreTimeRef.current = 0;
+      saveProjectState({ atHome: true, step: 0 });
       void listSavedProjects().then(setSavedProjects);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if ((e as CustomEvent).detail?.saved) {
+        setTimeout(() => document.getElementById('cm-saved')
+          ?.scrollIntoView({ behavior: 'smooth' }), 80);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     };
     window.addEventListener('atlas-editor-menu', open);
     window.addEventListener('atlas-editor-home', home);
@@ -109,6 +132,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [styleId, setStyleId] = useState('reel-edit');
   const [templateId, setTemplateId] = useState('normal'); // Template 1 · Normal
   const [sampleMode, setSampleMode] = useState(false); // Try sample: prompt+JSON readymade
+  // Fresh edit steps (user 2026-12-31): Edit a video chaple full
+  // 7 step upore dekhabe, ager kaj/sample carry hobe na.
+  const [freshFlow, setFreshFlow] = useState(false);
+  const [templateChosen, setTemplateChosen] = useState(false);
+  const [sentToAi, setSentToAi] = useState(false);
   const style = getStyle(styleId);
   // Class Shorts: colour style vitore change holeo topic box +
   // niche kotha box + purple current word locked thakbe.
@@ -360,6 +388,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     analyzedKeyRef.current = '';
     setFile(f); setDuration(0); setSamples(null); setParts([]); setSilence(null); setDownload(null);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
+    setFreshFlow(false);
     applySavedState(loaded.meta.state, loaded.meta.id);
     saveProjectState({ ...loaded.meta.state, projectId: loaded.meta.id, fileName: f.name });
     void clearLegacyProjectFile();
@@ -369,6 +398,29 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     await deleteSavedProject(id);
     setSavedProjects(await listSavedProjects());
     setNote('Saved kaj delete holo — site data komlo');
+  }, []);
+
+  /** Edit a video: full fresh shuru — ager kaj/sample state
+   *  carry na, 7 step bar upore, prothom step Template choose. */
+  const startFreshEdit = useCallback(() => {
+    videoRef.current?.pause();
+    pendingSavedRef.current = null;
+    setFreshFlow(true); setTemplateChosen(false); setSentToAi(false);
+    setSampleMode(false); setStep(0); setTab('Style');
+    setFile(null); setDuration(0); setSamples(null); setParts([]);
+    setSilence(null); setSpeech([]); setDownload(null); setTime(0);
+    setUrl((old) => { if (old) URL.revokeObjectURL(old); return ''; });
+    setScenes([]); setWords([]); setJsonText(''); setProjectTitle('');
+    setTopic(''); setRemoveCut([]); setClassTheme({}); setWarnings([]);
+    setHistory([]); setOverlays([]); setSelectedId(null);
+    setElementId(null); setTextEditId(null); setEditingId(null);
+    setProjectId(null); setNote(''); setPromptFallback(false);
+    setThumbs(null); setThumbHeadline(''); setRenderDone(null);
+    setExportOpen(false); setFraming(FACE_SAFE_DEFAULT);
+    framingLockedRef.current = false; restoreTimeRef.current = 0;
+    saveProjectState({ atHome: true, step: 0 });
+    setTimeout(() => document.getElementById('cm-template')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }, []);
 
   /* ---------- upload (browser-ei, duplicate nai) ---------- */
@@ -382,7 +434,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     // theke Edit (pending) hole purono kaj khulbe.
     void forceNew;
     fileKeyRef.current = key;
-    setSampleMode(isSample);
+    setSampleMode(isSample); setSentToAi(false); if (!isSample) setFreshFlow(true);
     analyzedKeyRef.current = '';
     void clearLegacyProjectFile(); // duplicate copy na — cache cap
     setFile(f); setOverlays([]); setSelectedId(null); setDuration(0); setSamples(null); setParts([]); setSilence(null);
@@ -431,6 +483,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           // localStorage hariye geleo Saved thekei eki kaj fire ashbe
           saved = { ...list[0].state, projectId: list[0].id };
         }
+        // Home-e thaka obosthay refresh holeo home fresh — ager
+        // video fire ashbe na, Saved list thekei khulte hobe.
+        if (saved?.atHome) return;
         const savedRec = saved?.projectId ? await loadSavedProject(saved.projectId) : null;
         const f = savedRec?.file || (saved ? await loadProjectFile() : null);
         if (dead || props.initialFile) return;
@@ -632,6 +687,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   }, [finishScenes]);
 
   const loadSample = useCallback(async () => {
+    setFreshFlow(false);
     try {
       setBusy('Sample load hocche...');
       const res = await fetch('/sample-1min.mp4');
@@ -683,7 +739,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     await new Promise((r) => window.setTimeout(r, 1200));
     const bytes = buildBeepWav(samples, parts);
     const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
-    setSendPreparing(false);
+    setSendPreparing(false); setSentToAi(true);
     try { await navigator.clipboard.writeText(prompt); } catch { /* prompt file-eo jabe */ }
     // Prompt text share-e hariye jay (Gemini app) — tai prompt.txt
     // file hishebeo audio-r sathe jabe, text-o thakbe.
@@ -1859,6 +1915,23 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </li>
         ))}
       </ol>
+      {freshFlow && !sampleMode && (
+        <ol className="cm-fresh-steps" aria-label="Fresh edit steps">
+          {FRESH_EDIT_STEPS.map((label, i) => {
+            const cur = freshEditStepIndex({
+              templateChosen, fileLoaded: !!file, step, sentToAi,
+              hasScenes: scenes.length > 0,
+              exporting: exportOpen || rendering || !!download,
+            });
+            return (
+              <li key={label} className={i === cur ? 'cm-fresh-cur' : i < cur ? 'cm-fresh-done' : ''}
+                aria-current={i === cur ? 'step' : undefined}>
+                <span aria-hidden>{i < cur ? '✓' : i + 1}</span>{label}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {/* habijabi toast lekha bad (user) */}
       {busy && <p className="text-[13px] muted">{busy}</p>}
       {menuOpen && <div className="cm-drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />}
@@ -1869,7 +1942,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         </div>
         <nav className="space-y-1" aria-label="Main menu">
           <button type="button" className="btn2 w-full text-left" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent('atlas-editor-home')); }}>Home</button>
-          <button type="button" className="btn2 w-full text-left" onClick={() => { setMenuOpen(false); setStep(0); void listSavedProjects().then(setSavedProjects); setTimeout(() => document.getElementById('cm-saved')?.scrollIntoView({ behavior: 'smooth' }), 60); }}>My videos</button>
+          <button type="button" className="btn2 w-full text-left" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent('atlas-editor-home', { detail: { saved: true } })); }}>My videos</button>
           <details className="px-1 py-1"><summary className="cursor-pointer font-semibold">How to use</summary>
             <p className="mt-1 text-sm">Template choose → video upload → frame thik → model choose kore Send → AI answer paste → Open in editor → Make MP4.</p></details>
           <details className="px-1 py-1"><summary className="cursor-pointer font-semibold">Support</summary>
@@ -1885,7 +1958,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="New video">
             <h3 className="section-title">Edit a video</h3>
             <button type="button" className="btn min-h-[56px] w-full text-base"
-              onClick={() => document.getElementById('cm-template')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              onClick={startFreshEdit}>
               Edit a video
             </button>
           </section>
@@ -1925,7 +1998,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 <button key={t.id} type="button" className="cm-style-card"
                   aria-pressed={templateId === t.id}
                   onClick={() => {
-                    setTemplateId(t.id);
+                    setTemplateId(t.id); setTemplateChosen(true); if (!sampleMode) setFreshFlow(true);
                     const s = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id));
                     if (s) applyStyle(s);
                     if (t.id === 'guidelines') { setMusicMode('saved'); setMusicTrack(SAVED_MUSIC[0].id); setMusicVol(50); }

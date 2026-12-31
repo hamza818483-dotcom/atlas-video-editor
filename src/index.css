@@ -60,6 +60,13 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-step[aria-current="step"] { background: var(--accent); color: #fff; }
 .cm-step[aria-current="step"] .cm-step-no { background: rgba(255,255,255,.25); color: #fff; }
 .cm-step:disabled { opacity: .45; cursor: not-allowed; }
+/* Fresh edit 7 step bar: simple chips, current highlight */
+.cm-fresh-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.cm-fresh-steps li { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--panel-bg); color: var(--text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cm-fresh-steps li span { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 999px; background: var(--surface-active); color: var(--text-primary); font-size: 11px; font-weight: 700; }
+.cm-fresh-steps li.cm-fresh-cur { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cm-fresh-steps li.cm-fresh-cur span { background: rgba(255,255,255,.25); color: #fff; }
+.cm-fresh-steps li.cm-fresh-done { opacity: .65; }
 
 /* Editor tab bar: Style/Animation/Text/Picture/Colour/Sound/Pauses */
 .cm-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid var(--border-subtle); border-radius: 24px; background: var(--app-bg); }

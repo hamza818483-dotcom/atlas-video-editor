@@ -1096,11 +1096,11 @@ test('APK update smooth banner: version check + close chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 8);
+  assert.equal(v.latestVersionCode, 9);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="8"/);
-  assert.match(manifest, /android:versionName="1\.7"/);
+  assert.match(manifest, /android:versionCode="9"/);
+  assert.match(manifest, /android:versionName="1\.8"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   // Native blocking popup nai — smooth web banner-i ekmatro (2026-12-31)
   assert.doesNotMatch(java, /checkForUpdate/);
@@ -1108,10 +1108,15 @@ test('APK update smooth banner: version check + close chup', async () => {
   assert.doesNotMatch(java, /lastPopupDay/); assert.match(java, /onResume/); assert.match(java, /downloadAndInstall/);
   // Send primary ACTION_SEND_MULTIPLE audio+prompt.txt (website share proof)
   assert.match(java, /Primary: ACTION_SEND_MULTIPLE audio \+ prompt\.txt/);
+  // Pull-to-refresh: jekono jayga theke, header zone na (2026-12-31)
+  assert.match(java, /class PullLayout extends FrameLayout/);
+  assert.match(java, /onInterceptTouchEvent/);
+  assert.doesNotMatch(java, /e\.getY\(\) < dp\(80\)/);
+  assert.match(java, /setNoPullRect/); assert.match(java, /setPageAtTop/);
   assert.match(java, /streams\.add\(uri\); streams\.add\(puri\);/);
   assert.match(java, /appVersionCode\(\)/);
   // Pull-to-refresh: upor theke tan, scroll top + header zone shudhu
-  assert.match(java, /onPullTouch/); assert.match(java, /getScrollY\(\) <= 0/);
+  assert.match(java, /PullLayout/); assert.match(java, /pageAtTop \|\| web\.getScrollY\(\) <= 1/);
   assert.match(java, /web\.reload\(\)/); assert.match(java, /Refresh hocche/);
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /app-version\.json/);
@@ -1261,4 +1266,43 @@ test('Sample readymade: prompt+JSON, template choose korlei editor', async () =>
   assert.ok(!load.includes('finishScenes'), 'Try sample-e direct editor na, age template choose');
   assert.match(load, /cm-template/);
   assert.match(f, /aria-label="Sample template"/, 'editor-e template bodlano jay, editor-ei thake');
+});
+
+test('fresh edit steps: Edit a video -> 7 step, current highlight, fresh reset', async () => {
+  const { FRESH_EDIT_STEPS, freshEditStepIndex } = await import('../src/cutmaster/cutJson.ts');
+  assert.deepEqual([...FRESH_EDIT_STEPS],
+    ['Template choose', 'Video upload', 'Frame', 'Model Send', 'JSON paste', 'Edit', 'MP4']);
+  const base = { templateChosen: false, fileLoaded: false, step: 0, sentToAi: false, hasScenes: false, exporting: false };
+  assert.equal(freshEditStepIndex(base), 0, 'Template choose');
+  assert.equal(freshEditStepIndex({ ...base, templateChosen: true }), 1, 'Video upload');
+  assert.equal(freshEditStepIndex({ ...base, templateChosen: true, fileLoaded: true }), 2, 'Frame');
+  assert.equal(freshEditStepIndex({ ...base, fileLoaded: true, step: 1 }), 3, 'Model Send');
+  assert.equal(freshEditStepIndex({ ...base, fileLoaded: true, step: 1, sentToAi: true }), 4, 'JSON paste');
+  assert.equal(freshEditStepIndex({ ...base, fileLoaded: true, step: 2, hasScenes: true }), 5, 'Edit');
+  assert.equal(freshEditStepIndex({ ...base, fileLoaded: true, step: 2, hasScenes: true, exporting: true }), 6, 'MP4');
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  assert.match(f, /onClick=\{startFreshEdit\}/, 'Edit a video fresh shuru');
+  assert.match(f, /aria-label="Fresh edit steps"/);
+  const start = f.slice(f.indexOf('const startFreshEdit'), f.indexOf('/* ---------- upload'));
+  for (const r of ['setSampleMode(false)', 'setFile(null)', 'setScenes([])', "setJsonText('')", 'setTemplateChosen(false)', 'setSentToAi(false)']) {
+    assert.ok(start.includes(r), 'fresh reset: ' + r);
+  }
+});
+
+test('home fresh: edit -> home -> ager video nai, Saved niche, Edit a video fresh steps', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  const home = f.slice(f.indexOf('const home ='), f.indexOf("window.addEventListener('atlas-editor-menu'"));
+  for (const r of ['setFile(null)', "setUrl((old)", 'setScenes([])', 'setWords([])',
+    "setJsonText('')", 'setSampleMode(false)', 'setProjectId(null)',
+    'saveProjectState({ atHome: true, step: 0 })', 'listSavedProjects().then(setSavedProjects)']) {
+    assert.ok(home.includes(r), 'home clear: ' + r);
+  }
+  // Refresh home-e holeo ager video fire ashbe na
+  assert.match(f, /if \(saved\?\.atHome\) return;/, 'atHome refresh fresh');
+  // Saved list home-er niche (upload section-er pore), Edit-e purono kaj
+  assert.ok(f.indexOf('id="cm-saved"') > f.indexOf('id="cm-upload"'), 'Saved niche');
+  assert.match(f, /onClick=\{\(\) => void openSavedProject\(item\)\}>Edit/, 'Saved Edit khule');
+  // Edit a video fresh steps
+  assert.match(f, /onClick=\{startFreshEdit\}/, 'Edit a video fresh');
+  assert.match(f, /aria-label="Fresh edit steps"/, 'fresh step bar');
 });

@@ -908,3 +908,22 @@ export function bytesToBase64(bytes: Uint8Array): string {
   }
   return out;
 }
+
+/** Fresh edit-er full steps (user 2026-12-31): Edit a video chaple
+ *  ei 7 step upore dekhabe, current highlight. */
+export const FRESH_EDIT_STEPS = [
+  'Template choose', 'Video upload', 'Frame', 'Model Send',
+  'JSON paste', 'Edit', 'MP4',
+] as const;
+
+export function freshEditStepIndex(s: {
+  templateChosen: boolean; fileLoaded: boolean; step: number;
+  sentToAi: boolean; hasScenes: boolean; exporting: boolean;
+}): number {
+  if (s.exporting) return 6;
+  if (s.step >= 2 || s.hasScenes) return 5;
+  if (s.step === 1) return s.sentToAi ? 4 : 3;
+  if (s.fileLoaded) return 2;
+  if (s.templateChosen) return 1;
+  return 0;
+}
