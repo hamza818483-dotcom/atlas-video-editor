@@ -316,15 +316,22 @@ test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async (
   assert.ok(flow.includes('sfxSchedule')&&flow.includes('whoosh'));
 });
 
-test('AI age model choose, pore Send sorasori app-e, share sheet na', () => {
+test('AI age model choose, pore Send share-e audio+prompt, direct app fallback', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(f, /1\. Choose model/);
   assert.match(f, /role="radiogroup"/);
   assert.match(f, /onClick=\{\(\) => setProvider\(pr\)\}/);
   assert.match(f, /Send \{provider\.name\}/);
-  assert.doesNotMatch(f, /navigator\.share|nav\.share/);
+  assert.match(f, /nav\.share/);
+  assert.match(f, /files: \[audioFile\], text: prompt/);
   assert.match(f, /gemini\.google\.com\/app\?q=/);
   assert.match(f, /aistudio\.google\.com\/prompts\/new_chat\?prompt=/);
+  assert.match(f, /intent:\/\//);
+  assert.match(f, /com\.google\.android\.apps\.bard/);
+  assert.match(f, /com\.anthropic\.claude/);
+  assert.match(f, /com\.openai\.chatgpt/);
+  assert.match(f, /window\.location\.href = target/);
+  assert.doesNotMatch(f, /window\.open\(url/);
   assert.ok(f.indexOf('1. Choose model') < f.indexOf('2. Send audio + prompt'));
   assert.doesNotMatch(f, />\s*Download audio\s*</);
   assert.doesNotMatch(f, />\s*Copy prompt\s*</);

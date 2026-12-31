@@ -510,22 +510,40 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }, [samples, parts]);
 
-  /** Send click-e sorasori chosen app khule, share sheet na (user 2026-12-31).
-   * Prompt app-e boshe (ChatGPT/Claude/Gemini query) + clipboard-eo thake.
-   * Browser onno app-er bhitore audio file dhukate pare na — audio
-   * download hoye attach-ready thake, app-e attach kore send chapte hoy. */
+  /** Send: audio+prompt share diye app-e (user 2026-12-31 restore —
+   * share-ei audio+prompt ekshathe jeto). Share na thakle direct
+   * app intent + clipboard prompt + audio download fallback. */
   const sendToProvider = useCallback(async (pr: typeof PROVIDERS[number]) => {
     setProvider(pr);
     if (!samples || !parts.length) { setNote('Audio ekhono toiri hoyni — ektu wait korun'); return; }
-    try { await navigator.clipboard.writeText(prompt); } catch { /* URL-e prompt jabe */ }
+    const bytes = buildBeepWav(samples, parts);
+    const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
+    try { void navigator.clipboard.writeText(prompt); } catch { /* share text-e prompt jabe */ }
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare?.({ files: [audioFile] })) {
+      try {
+        await nav.share({ files: [audioFile], text: prompt, title: 'ATLAS reel audio + prompt' });
+        setNote(`${pr.name} select korun — audio + prompt ekshathe gelo, tarpor send chapben`);
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
     downloadAudio();
     const q = encodeURIComponent(prompt);
-    const url = pr.id === 'chatgpt' ? `https://chatgpt.com/?q=${q}`
+    const httpsUrl = pr.id === 'chatgpt' ? `https://chatgpt.com/?q=${q}`
       : pr.id === 'claude' ? `https://claude.ai/new?q=${q}`
       : pr.id === 'gemini' ? `https://gemini.google.com/app?q=${q}`
       : `https://aistudio.google.com/prompts/new_chat?prompt=${q}`;
-    window.open(url, '_blank', 'noreferrer');
-    setNote(`${pr.name} khullo — prompt bosheche/copy hoyeche, download kora audio attach kore send korun`);
+    const pkg = pr.id === 'gemini' ? 'com.google.android.apps.bard'
+      : pr.id === 'claude' ? 'com.anthropic.claude'
+      : pr.id === 'chatgpt' ? 'com.openai.chatgpt' : '';
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const target = isAndroid && pkg
+      ? `intent://${httpsUrl.replace('https://', '')}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(httpsUrl)};end`
+      : httpsUrl;
+    setNote(`${pr.name} app khulche — prompt copy hoyeche (paste korun), audio download hoyeche (attach korun), tarpor send`);
+    window.setTimeout(() => { window.location.href = target; }, 700);
   }, [samples, parts, prompt, downloadAudio]);
 
   /* ---------- preview draw loop + silence-cut playback ---------- */
@@ -1394,7 +1412,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 1 && (
         <section className="card cm-segment space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
-          <p className="muted text-sm">Age model choose korun, pore Send chaple sorasori oi app khulbe. Answer copy kore ekhane paste korun.</p>
+          <p className="muted text-sm">Age model choose korun, pore Send chaple audio + prompt ekshathe app-e jabe. Answer copy kore ekhane paste korun.</p>
           <div className="card cm-segment space-y-3 p-4" aria-label="Choose AI model">
             <p className="label">1. Choose model</p>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose AI model">
@@ -1414,7 +1432,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               onClick={() => void sendToProvider(provider)}>
               Send {provider.name}
             </button>
-            <p className="muted text-[12px]">Send click-e sorasori {provider.name} app khulbe, share sheet na. Prompt boshe/copy thakbe, audio download hoye attach-ready thakbe.</p>
+            <p className="muted text-[12px]">Send chaple audio + prompt ekshathe {provider.name}-e jabe. App select kore send chapben.</p>
           </div>
           {busy && <p className="muted text-sm">{busy}</p>}
           {!busy && parts.length > 0 && (
