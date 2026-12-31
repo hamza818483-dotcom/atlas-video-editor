@@ -16,6 +16,8 @@ export function sfxForScene(scene: ResolvedScene, isFirst: boolean, words: Timed
   // Sabbir punch zoom SFX: emphasis moment-e halka thump.
   const punch = punchMoment(scene, words);
   if (punch != null) ev.push({ at: scene.start + punch, kind: 'thump', gain: 0.6 });
+  // Rapid-fire: question pill pop + answer hit pop
+  if (scene.type === 'toggle') { ev.push({ at: scene.start + 0.03, kind: 'pop', gain: 0.7 }); ev.push({ at: at(0.45), kind: 'pop', gain: 0.85, pitch: 1.25 }); }
   switch (scene.type) {
     case 'full':
       ev.push({ at: scene.start, kind: 'whoosh', gain: isFirst ? 0.3 : 0.6 });

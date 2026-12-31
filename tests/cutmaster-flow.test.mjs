@@ -1313,3 +1313,22 @@ test('home fresh: edit -> home -> ager video nai, Saved niche, Edit a video fres
   assert.match(f, /onClick=\{startFreshEdit\}/, 'Edit a video fresh');
   assert.match(f, /aria-label="Fresh edit steps"/, 'fresh step bar');
 });
+
+test('rapid-fire reference: split tone, question pill detect, hero chip', async () => {
+  const { splitTone, isRapidQuestion, rapidQuestionText, heroChip, toBnDigits } = await import('../src/cutmaster/sceneDraw.ts');
+  assert.notDeepEqual(splitTone(0), splitTone(1));
+  assert.deepEqual(splitTone(4), splitTone(0));
+  const toggle = { type: 'toggle', transcript: 'ঘুম না জেগে থাকা', lines: [{ words: [{ t: 'ঘুম' }, { t: 'না' }, { t: 'জেগে' }, { t: 'থাকা', x: true }] }] };
+  assert.equal(isRapidQuestion(toggle), true);
+  assert.equal(rapidQuestionText(toggle), 'ঘুম না জেগে?');
+  assert.equal(isRapidQuestion({ type: 'full', transcript: 'hello', lines: [{ words: [{ t: 'hello' }] }] }), false);
+  assert.equal(heroChip('ফিজিক্স'), 'F = ma');
+  assert.equal(heroChip('মা'), 'heart');
+  assert.equal(heroChip('ক্রিকেট'), 'ball');
+  assert.equal(toBnDigits(15), '১৫');
+  const { readFileSync } = await import('node:fs');
+  const draw = readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
+  assert.match(draw, /Rapid-fire question pill/);
+  assert.match(draw, /split-tone grade/);
+  assert.match(draw, /Negation strikethrough/);
+});
