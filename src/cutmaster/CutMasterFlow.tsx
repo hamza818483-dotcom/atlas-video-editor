@@ -125,8 +125,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
   const [logoIconImg, setLogoIconImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
-    const a = new Image(); a.onload = () => setLogoImg(a); a.src = '/logo-transparent.png';
-    const b = new Image(); b.onload = () => setLogoIconImg(b); b.src = '/logo-icon-transparent.png';
+    const a = new Image(); a.onload = () => setLogoImg(a); a.src = '/logo-real.png';
+    const b = new Image(); b.onload = () => setLogoIconImg(b); b.src = '/logo-real-icon.png';
   }, []);
   const [time, setTime] = useState(0);
   // auto analysis

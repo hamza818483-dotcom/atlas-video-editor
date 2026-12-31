@@ -990,7 +990,7 @@ test('Overlap zero: animation zone vs subtitle zone tin template-ei alada', asyn
   assert.ok(area.y + area.h < CLASS_SUBTITLE_Y - 36, 'steps subtitle overlap na');
   const d = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
   assert.match(d, /blur\(30px\)/, 'pillarbox blurred fill');
-  assert.match(d, /logo-transparent|logoImg/, 'real logo asset');
+  assert.match(d, /logoImg/, 'real logo asset');
   assert.ok(!d.includes('পড়াশোনা হোক গোছানো'), 'andaji drawn logo nai');
 });
 
@@ -1006,7 +1006,7 @@ test('Send direct app intent: chooser na, package + EXTRA_TEXT + fallback', asyn
   assert.match(f, /androidSendIntent\(pkg, prompt, httpsUrlDirect\)/);
 });
 
-test('Font set + real logo + sample + drawer nav', () => {
+test('Font set + real logo + sample + drawer nav', async () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
   for (const name of ['Hind Siliguri', 'Baloo Da 2', 'Noto Serif Bengali', 'Tiro Bangla', 'Galada', 'Mina']) {
     assert.ok(f.includes(name), name);
@@ -1014,13 +1014,24 @@ test('Font set + real logo + sample + drawer nav', () => {
   assert.match(f, /document\.fonts\.load/, 'font load confirm kore apply');
   assert.match(f, /Headline font/);
   assert.match(f, /Try a sample video/);
-  assert.match(f, /\/logo-transparent\.png/);
-  assert.match(f, /\/logo-icon-transparent\.png/);
+  assert.match(f, /\/logo-real\.png/, 'canvas real logo notun filename (cache-bust)');
+  assert.match(f, /\/logo-real-icon\.png/);
   const app = readFileSync('src/App.tsx', 'utf8');
-  assert.match(app, /\/logo-icon\.png/, 'header-e choto icon');
-  assert.ok(!app.includes('src="/logo.png"'), 'header-e boro real logo na');
+  assert.match(app, /\/logo-real-icon\.png/, 'header-e choto icon');
+  assert.ok(!app.includes('src="/logo-real.png"'), 'header-e boro real logo na');
+  // Purono orange logo asset/reference kothao nai (phone cache-e atke chilo)
+  for (const old of ['/logo.png','/logo-transparent.png','/logo-icon.png','/logo-icon-transparent.png','logo.webp']) {
+    assert.ok(!f.includes(old) && !app.includes(old), 'purono logo ref nai: ' + old);
+  }
+  const { existsSync, readFileSync: rf } = await import('node:fs');
+  for (const old of ['public/logo.png','public/logo-transparent.png','public/logo.webp','public/logo-icon.png','public/logo-icon-transparent.png','public/logo-icon.webp']) {
+    assert.equal(existsSync(old), false, 'purono asset delete: ' + old);
+  }
+  const { createHash } = await import('node:crypto');
+  const md5 = createHash('md5').update(rf('public/logo-real.png')).digest('hex');
+  assert.equal(md5, '8dcd39f5b8dae96e4c8ac3febd4ccefa', 'logo-real.png = asol sobuj logo (lms-1 hash)');
   const draw = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
-  assert.match(draw, /drawAtlasLogo\(ctx, s\.logoImg, 18, 26, 48\)/, 'Class banner logo example size');
+  assert.match(draw, /drawAtlasLogo\(ctx, s\.logoImg, 16, 22, 64\)/, 'Class banner real logo, tagline pora jay');
   const html = readFileSync('index.html', 'utf8');
   for (const fam of ['Noto+Serif+Bengali', 'Tiro+Bangla', 'Galada', 'Mina']) assert.ok(html.includes(fam), fam);
 });

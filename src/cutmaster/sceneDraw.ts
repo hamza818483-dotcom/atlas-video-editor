@@ -503,13 +503,13 @@ export function drawAtlasLogo(ctx: CanvasRenderingContext2D, img: HTMLImageEleme
 function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, fontIn: string) {
   const { style } = s;
   const font = s.headlineFont || fontIn;
-  drawAtlasLogo(ctx, s.logoImg, 18, 26, 48); // example moto: banner bame upore choto real logo
+  drawAtlasLogo(ctx, s.logoImg, 16, 22, 64); // example moto: banner bame upore real logo, tagline pora jay
   const lines = classHeadlineLines(s.topic);
   if (!lines.length) return;
   const topicColor = s.classTheme?.topicColor || '#FFFFFF';
   const keywordColor = s.classTheme?.keywordColor || '#FFD400';
-  const cx = 448; // logo bame, headline baki jaygar majhe (balance)
-  const maxW = 500;
+  const cx = 462; // logo bame, headline baki jaygar majhe (balance)
+  const maxW = 472;
   let size = (lines.length > 1 ? 56 : 64) * s.textScale;
   const fit = () => {
     ctx.font = `${style.font.weight} ${size}px ${font}`;
