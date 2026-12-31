@@ -504,13 +504,20 @@ function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, font: stri
     words.forEach((w, wi) => {
       // Keyword: prothom line-er prothom word, ditiyo line-er sesh word
       const kw = li === 0 ? wi === 0 : wi === words.length - 1;
-      ctx.fillStyle = kw ? keywordColor : topicColor;
-      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
       ctx.textAlign = 'left';
+      // Premium punch: deeper shadow + thin dark outline so the
+      // headline pops off the banner instead of sitting flat.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+      ctx.lineWidth = Math.max(2, size * 0.055); ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.strokeText(w, x, y);
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.fillStyle = kw ? keywordColor : topicColor;
+      ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
       ctx.fillText(w, x, y);
+      ctx.restore();
       x += widths[wi];
     });
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
     if (li === 0 && lines.length > 1) {
       const lw = Math.min(maxW, ctx.measureText(line).width + 30);
       ctx.fillStyle = '#FF3B30';
@@ -778,6 +785,23 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       // Class Shorts-e kotha box beshi niche nambe na: V4 safe zone
       // (y1045/1280), bottom UI zone khali. Normal-e ager jayga.
       const subY = style.classClip ? CLASS_SUBTITLE_Y : STAGE_H - 92;
+      if (style.classClip && !style.guidelines) {
+        // Class Shorts: nicher kotha-o ekta premium glass box-e thakbe
+        // (age flat strip-e khali lekha chilo) — niche box shunsor.
+        const bw = Math.min(STAGE_W - 48, total + 64);
+        const bh = size + 44;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 7;
+        const glass = ctx.createLinearGradient(0, subY - bh / 2, 0, subY + bh / 2);
+        glass.addColorStop(0, 'rgba(255,255,255,0.10)');
+        glass.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+        glass.addColorStop(1, 'rgba(0,0,0,0.42)');
+        ctx.fillStyle = glass;
+        rr(ctx, (STAGE_W - bw) / 2, subY - bh / 2, bw, bh, 28); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+      }
       if (style.subtitleOn && !style.classClip && !style.guidelines) {
         // Nicher box: black-glass pill, gold hairline, content
         // onujayi choto, 1 line. Design variant topic onujayi vary.
@@ -813,11 +837,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
           : current
           ? (style.subtitleOn ? '#FFFFFF' : style.subtitle.currentColor)
           : (subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
-        ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = current && style.subtitleOn && !style.classClip ? 0 : 8;
+        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+        ctx.shadowBlur = style.classClip ? 10 : (current && style.subtitleOn ? 0 : 8);
+        ctx.shadowOffsetY = style.classClip ? 2 : 0;
         ctx.fillText(w.word, x + widths[i] / 2, subY);
         x += widths[i];
       });
-      ctx.shadowBlur = 0;
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       // Badge pill relevant word-e (মনে রাখো / গুরুত্বপূর্ণ!) strip-er upore
       if (style.classClip) {
         const badge = slice.map((w) => classBadgeText(w.word)).find(Boolean);
