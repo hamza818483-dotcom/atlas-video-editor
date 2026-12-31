@@ -1016,6 +1016,11 @@ test('Font set + real logo + sample + drawer nav', () => {
   assert.match(f, /Try a sample video/);
   assert.match(f, /\/logo-transparent\.png/);
   assert.match(f, /\/logo-icon-transparent\.png/);
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /\/logo-icon\.png/, 'header-e choto icon');
+  assert.ok(!app.includes('src="/logo.png"'), 'header-e boro real logo na');
+  const draw = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
+  assert.match(draw, /drawAtlasLogo\(ctx, s\.logoImg, 18, 26, 48\)/, 'Class banner logo example size');
   const html = readFileSync('index.html', 'utf8');
   for (const fam of ['Noto+Serif+Bengali', 'Tiro+Bangla', 'Galada', 'Mina']) assert.ok(html.includes(fam), fam);
 });

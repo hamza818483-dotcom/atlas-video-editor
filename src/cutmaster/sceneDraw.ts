@@ -493,9 +493,9 @@ export function drawAtlasLogo(ctx: CanvasRenderingContext2D, img: HTMLImageEleme
   ctx.save();
   // Dark bg-te logo-r dark text porar jonno halka white plate,
   // logo nije recolour/redraw na — real file hubuhu.
-  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-  ctx.fillStyle = 'rgba(255,255,255,0.94)';
-  rr(ctx, x - 10, y - 8, w + 20, h + 16, 18); ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  rr(ctx, x - 7, y - 5, w + 14, h + 10, 12); ctx.fill();
   ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.drawImage(img, x, y, w, h);
   ctx.restore();
@@ -503,13 +503,13 @@ export function drawAtlasLogo(ctx: CanvasRenderingContext2D, img: HTMLImageEleme
 function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, fontIn: string) {
   const { style } = s;
   const font = s.headlineFont || fontIn;
-  drawAtlasLogo(ctx, s.logoImg, 22, 34, 72); // real logo bame upore (example position)
+  drawAtlasLogo(ctx, s.logoImg, 18, 26, 48); // example moto: banner bame upore choto real logo
   const lines = classHeadlineLines(s.topic);
   if (!lines.length) return;
   const topicColor = s.classTheme?.topicColor || '#FFFFFF';
   const keywordColor = s.classTheme?.keywordColor || '#FFD400';
-  const cx = 472; // logo bame, headline baki jaygar majhe (balance)
-  const maxW = 440;
+  const cx = 448; // logo bame, headline baki jaygar majhe (balance)
+  const maxW = 500;
   let size = (lines.length > 1 ? 56 : 64) * s.textScale;
   const fit = () => {
     ctx.font = `${style.font.weight} ${size}px ${font}`;
@@ -982,7 +982,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   // Guidelines: logo corner-e (upore bame, choto)
   if (!s.framingGuide && !style.classClip) {
     // Normal + Guidelines corner-e real logo icon
-    drawAtlasLogo(ctx, s.logoImg, 24, 24, style.guidelines ? 54 : 46);
+    drawAtlasLogo(ctx, s.logoImg, 20, 20, style.guidelines ? 44 : 38);
   }
 
   // Thin progress bar.
