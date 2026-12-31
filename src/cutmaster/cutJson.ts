@@ -862,6 +862,7 @@ export function androidSendIntent(pkg: string, prompt: string, fallbackUrl: stri
  *  audio attached + prompt lekha jabe, web limit nai. */
 export interface AtlasNativeBridge {
   isNative?: () => boolean;
+  appVersionCode?: () => number;
   sendToApp: (pkg: string, prompt: string, audioBase64: string,
               filename: string, mime: string) => boolean;
 }
@@ -869,6 +870,28 @@ export interface AtlasNativeBridge {
 export function nativeBridge(win: unknown): AtlasNativeBridge | null {
   const b = (win as { AtlasNative?: AtlasNativeBridge } | null)?.AtlasNative;
   return b && typeof b.sendToApp === 'function' ? b : null;
+}
+
+/** Installed APK versionCode: bridge theke, na hole UA theke
+ *  (purono APK UA "AtlasVideoEditorApp/1.0" = code 1). Browser-e 0. */
+export function installedAppVersionCode(win: unknown, ua: string): number {
+  const b = nativeBridge(win);
+  if (!b) return 0;
+  try {
+    const code = b.appVersionCode?.();
+    if (typeof code === 'number' && code > 0) return code;
+  } catch { /* purono bridge */ }
+  const m = /AtlasVideoEditorApp\/(\d+)\.(\d+)/.exec(ua || '');
+  if (!m) return 1;
+  // versionName 1.0 -> code 1, 1.1 -> code 2 (minor + 1)
+  return Number(m[2]) + 1;
+}
+
+/** Update popup dekhabe kina: APK-te latest boro hole, Pore bola
+ *  version-er jonno chup. Browser-e (installed 0) kokhono na. */
+export function shouldShowAppUpdate(installed: number, latest: number,
+                                    dismissed: number): boolean {
+  return installed > 0 && latest > installed && dismissed < latest;
 }
 
 /** Uint8Array → base64, boro file-eo stack overflow chara chunk-e. */

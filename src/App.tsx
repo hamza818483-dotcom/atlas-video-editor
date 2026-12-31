@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import CutMasterFlow from './cutmaster/CutMasterFlow';
+import { installedAppVersionCode, shouldShowAppUpdate } from './cutmaster/cutJson';
 
 /**
  * ATLAS Video Editor = CutMaster flow + design pray same (user order
@@ -15,6 +16,30 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('atlas-editor-theme', theme); } catch { /* ignore */ }
   }, [theme]);
+  // APK update popup: shudhu app-er vitore (bridge thakle), browser-e na.
+  // Editor feature update live site thekei auto ashe; native update
+  // lagle ekhan theke popup diye notun APK neya jabe.
+  const [appUpdate, setAppUpdate] = useState<{ code: number; name: string; url: string; note: string } | null>(null);
+  useEffect(() => {
+    const installed = installedAppVersionCode(window, navigator.userAgent);
+    if (!installed) return;
+    fetch('/app-version.json', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((v) => {
+        const latest = Number(v?.latestVersionCode) || 0;
+        let dismissed = 0;
+        try { dismissed = Number(localStorage.getItem('atlas-app-update-dismissed')) || 0; } catch { /* ignore */ }
+        if (shouldShowAppUpdate(installed, latest, dismissed)) {
+          setAppUpdate({
+            code: latest,
+            name: String(v?.latestVersionName || latest),
+            url: String(v?.apkUrl || '/atlas-video-editor.apk'),
+            note: String(v?.note || ''),
+          });
+        }
+      })
+      .catch(() => { /* offline hole popup na */ });
+  }, []);
   return (
     <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--text-primary)' }}>
       <header
@@ -53,6 +78,20 @@ export default function App() {
         <details><summary className="cursor-pointer font-semibold">Terms</summary>
           <p className="mt-1 max-w-[420px]">Sob style FREE. Nijer video edit kore jekhane khushi use korun.</p></details>
       </footer>
+      {appUpdate && (
+        <div role="dialog" aria-label="App update" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-[440px] rounded-2xl p-4 shadow-xl"
+          style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
+          <p className="text-[15px] font-bold">New update ache — v{appUpdate.name}</p>
+          {appUpdate.note && <p className="mt-1 text-[13px]" style={{ color: 'var(--text-secondary)' }}>{appUpdate.note}</p>}
+          <div className="mt-3 flex gap-2">
+            <a className="btn2 font-semibold" href={appUpdate.url} download>Update</a>
+            <button className="btn2" onClick={() => {
+              try { localStorage.setItem('atlas-app-update-dismissed', String(appUpdate.code)); } catch { /* ignore */ }
+              setAppUpdate(null);
+            }}>Pore</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

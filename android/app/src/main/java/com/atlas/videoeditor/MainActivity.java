@@ -7,6 +7,8 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -35,7 +37,11 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
@@ -72,7 +78,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.1");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -91,6 +97,67 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         if (saved != null) web.restoreState(saved); else web.loadUrl(EDITOR_URL);
+        checkForUpdate();
+    }
+
+
+    /* ---------------- In-app update popup ----------------
+     * Editor feature update live site thekei auto ashe (WebView).
+     * Native change hole /app-version.json-e latestVersionCode barbe,
+     * tokhon app khulle popup ashbe: Update = APK download, Pore =
+     * oi version-er jonno chup. Din-e ekbar-er beshi popup na. */
+
+    private int installedVersionCode() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return (int) (Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode);
+        } catch (Exception e) { return 0; }
+    }
+
+    private void checkForUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(
+                        EDITOR_URL + "app-version.json?t=" + System.currentTimeMillis())
+                        .openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("Cache-Control", "no-cache");
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(
+                        new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) body.append(line);
+                }
+                org.json.JSONObject v = new org.json.JSONObject(body.toString());
+                int latest = v.optInt("latestVersionCode", 0);
+                String name = v.optString("latestVersionName", String.valueOf(latest));
+                String apkUrl = v.optString("apkUrl", EDITOR_URL + "atlas-video-editor.apk");
+                String note = v.optString("note", "");
+                if (latest <= installedVersionCode()) return;
+                SharedPreferences prefs = getSharedPreferences("update", MODE_PRIVATE);
+                if (prefs.getInt("dismissedVersion", 0) >= latest) return;
+                long today = System.currentTimeMillis() / 86400000L;
+                if (prefs.getLong("lastPopupDay", 0) == today) return;
+                prefs.edit().putLong("lastPopupDay", today).apply();
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                        .setTitle("New update ache — v" + name)
+                        .setMessage(note.isEmpty()
+                                ? "Notun version ready. Update korle sob latest feature paben."
+                                : note)
+                        .setPositiveButton("Update", (d, w) -> {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)));
+                            } catch (ActivityNotFoundException e) {
+                                toast("Download khula jay ni");
+                            }
+                        })
+                        .setNegativeButton("Pore", (d, w) -> prefs.edit()
+                                .putInt("dismissedVersion", latest).apply())
+                        .show());
+            } catch (Exception ignored) { /* offline hole chup */ }
+        }).start();
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -275,6 +342,8 @@ public class MainActivity extends Activity {
         private String currentMime;
 
         @JavascriptInterface public boolean isNative() { return true; }
+
+        @JavascriptInterface public int appVersionCode() { return installedVersionCode(); }
 
         /** Send: audio attached + prompt lekha, direct oi app-e. */
         @JavascriptInterface
