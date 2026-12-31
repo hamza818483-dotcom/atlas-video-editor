@@ -258,7 +258,7 @@ export function overlayArea(scene: ResolvedScene) {
   let h = linesH + 40, w = STAGE_W - 112;
   switch (scene.type) {
     case 'chat': h = pay.voice ? linesH + 190 : Math.min(4, Math.max(1, pay.messages?.length || 1)) * 118 + 28; break;
-    case 'counter': h = linesH + 252; w = STAGE_W - 200; break;
+    case 'counter': h = linesH + 196; w = STAGE_W - 200; break;
     case 'chart': h = linesH + 258; w = STAGE_W - 160; break;
     case 'toggle': h = linesH + 228; w = STAGE_W - 200; break;
     case 'steps': { const n = Math.min(5, Math.max(2, pay.count || scene.lines.length || 3)); h = n * 104 + (n - 1) * 14 + 16; break; }
@@ -765,6 +765,22 @@ function drawLines(
   const hFit = Math.min(1, Math.max(0.55, (area.h - yOffset) / Math.max(1, totalH)));
   let y = area.y + yOffset + lineHeights[0] * hFit * 0.58;
   const align = scene.type === 'full' && !scene.payload?.position && (!scene.layout || scene.layout === 'full') ? 'left' : style.layout.textAlign;
+  // Full-screen text floating raw on video looks flat/unstyled (stroke-only
+  // outline reads cheap, esp. light styles like Studio). Soft dark scrim
+  // band behind the text block gives it a premium, human-edited feel —
+  // same CutMaster language as the subtitle scrim, no boxy card.
+  const onBgForScrim = !!scene.payload?.position || scene.layout === 'ring' || scene.layout === 'mobile' || scene.layout === 'square-left';
+  if (!onBgForScrim && scene.type === 'full') {
+    const scrimPad = 28;
+    const scrimY = area.y + yOffset - scrimPad * 0.5;
+    const scrimH = totalH * hFit + scrimPad;
+    ctx.save();
+    const scrim = ctx.createLinearGradient(0, scrimY, 0, scrimY + scrimH);
+    scrim.addColorStop(0, 'rgba(0,0,0,0)'); scrim.addColorStop(0.18, 'rgba(0,0,0,0.38)');
+    scrim.addColorStop(0.82, 'rgba(0,0,0,0.38)'); scrim.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = scrim; ctx.fillRect(0, scrimY, STAGE_W, scrimH);
+    ctx.restore();
+  }
   let wordIdx = 0;
   lines.forEach((line, lineIdx) => {
     const sizes = line.words.map((w) => base * hFit * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
@@ -1305,7 +1321,7 @@ function drawSceneContent(
       const pop = 0.92 + 0.08 * easeOutBackSoft(local / 0.5);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-      const crad = Math.max(64, Math.min(118, (area.h - counterHeadH - 18) / 2, area.w / 2 - 24)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2; ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
+      const crad = Math.max(64, Math.min(130, (area.h - counterHeadH - 14) / 2, area.w / 2 - 20)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2; ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
