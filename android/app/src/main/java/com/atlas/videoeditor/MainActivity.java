@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private LinearLayout errorView;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
+    private int dismissedUpdateVersion = 0;
+    private long lastUpdateCheck = 0;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -80,7 +82,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.3");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -118,6 +120,9 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdate() {
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheck < 30000) return;
+        lastUpdateCheck = now;
         new Thread(() -> {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(
@@ -138,28 +143,67 @@ public class MainActivity extends Activity {
                 String apkUrl = v.optString("apkUrl", EDITOR_URL + "atlas-video-editor.apk");
                 String note = v.optString("note", "");
                 if (latest <= installedVersionCode()) return;
-                SharedPreferences prefs = getSharedPreferences("update", MODE_PRIVATE);
-                if (prefs.getInt("dismissedVersion", 0) >= latest) return;
-                long today = System.currentTimeMillis() / 86400000L;
-                if (prefs.getLong("lastPopupDay", 0) == today) return;
-                prefs.edit().putLong("lastPopupDay", today).apply();
+                if (dismissedUpdateVersion >= latest) return; // shudhu ei session
                 runOnUiThread(() -> new AlertDialog.Builder(this)
                         .setTitle("New update ache — v" + name)
                         .setMessage(note.isEmpty()
                                 ? "Notun version ready. Update korle sob latest feature paben."
                                 : note)
-                        .setPositiveButton("Update", (d, w) -> {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)));
-                            } catch (ActivityNotFoundException e) {
-                                toast("Download khula jay ni");
-                            }
-                        })
-                        .setNegativeButton("Pore", (d, w) -> prefs.edit()
-                                .putInt("dismissedVersion", latest).apply())
+                        .setPositiveButton("Update", (d, w) -> downloadAndInstall(apkUrl))
+                        .setNegativeButton("Pore", (d, w) -> dismissedUpdateVersion = latest)
                         .show());
             } catch (Exception ignored) { /* offline hole chup */ }
         }).start();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // Background theke khulle onCreate chole na — prottek foreground-e
+        // update check, na hole popup miss hoy.
+        if (web != null) web.evaluateJavascript(
+                "window.dispatchEvent(new Event('atlas-check-update'))", null);
+        checkForUpdate();
+    }
+
+    private void downloadAndInstall(String apkUrl) {
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(apkUrl));
+            r.setMimeType("application/vnd.android.package-archive");
+            r.setTitle("ATLAS Video Editor update");
+            r.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
+                    "atlas-video-editor.apk");
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            long id = dm.enqueue(r);
+            toast("Update download hocche...");
+            android.content.BroadcastReceiver rcv = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent in) {
+                    if (in.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                    try { unregisterReceiver(this); } catch (Exception ignored) { }
+                    Uri file = dm.getUriForDownloadedFile(id);
+                    if (file == null) { toast("Download hoy ni — abar try korun"); return; }
+                    Intent install = new Intent(Intent.ACTION_VIEW);
+                    install.setDataAndType(file, "application/vnd.android.package-archive");
+                    install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(install); }
+                    catch (ActivityNotFoundException e) {
+                        toast("Downloads theke atlas-video-editor.apk install korun");
+                    }
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(rcv, new android.content.IntentFilter(
+                        DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(rcv, new android.content.IntentFilter(
+                        DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+            }
+        } catch (Exception e) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))); }
+            catch (ActivityNotFoundException e2) { toast("Download khula jay ni"); }
+        }
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -419,16 +463,15 @@ public class MainActivity extends Activity {
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("ATLAS prompt", prompt));
                 });
                 saveToDownloads(f, mime == null || mime.isEmpty() ? "audio/wav" : mime);
-                java.util.ArrayList<Uri> streams = new java.util.ArrayList<>();
-                streams.add(uri); streams.add(puri);
-                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                i.setType("*/*");
-                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+                // Primary: single audio file + prompt text (Gemini share
+                // filter-e shobcheye beshi chance). Multiple fallback niche.
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("audio/*");
+                i.putExtra(Intent.EXTRA_STREAM, uri);
                 i.putExtra(Intent.EXTRA_TEXT, prompt);
                 i.putExtra(Intent.EXTRA_SUBJECT, prompt);
                 i.putExtra(Intent.EXTRA_TITLE, "ATLAS reel audio + prompt");
-                ClipData clip = new ClipData("ATLAS", new String[]{"*/*"}, new ClipData.Item(uri));
-                clip.addItem(new ClipData.Item(puri));
+                ClipData clip = new ClipData("ATLAS", new String[]{"audio/*"}, new ClipData.Item(uri));
                 i.setClipData(clip);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (pkg != null && !pkg.isEmpty()) {
@@ -444,11 +487,15 @@ public class MainActivity extends Activity {
                     try { startActivity(i); }
                     catch (ActivityNotFoundException e) {
                         try {
-                            Intent single = new Intent(Intent.ACTION_SEND);
+                            java.util.ArrayList<Uri> streams = new java.util.ArrayList<>();
+                            streams.add(uri); streams.add(puri);
+                            Intent single = new Intent(Intent.ACTION_SEND_MULTIPLE);
                             single.setType("*/*");
-                            single.putExtra(Intent.EXTRA_STREAM, uri);
+                            single.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
                             single.putExtra(Intent.EXTRA_TEXT, prompt);
-                            single.setClipData(ClipData.newRawUri("ATLAS", uri));
+                            ClipData c2 = new ClipData("ATLAS", new String[]{"*/*"}, new ClipData.Item(uri));
+                            c2.addItem(new ClipData.Item(puri));
+                            single.setClipData(c2);
                             single.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                             if (pkg != null && !pkg.isEmpty()) single.setPackage(pkg);
                             startActivity(single);

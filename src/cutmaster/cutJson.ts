@@ -876,15 +876,16 @@ export function nativeBridge(win: unknown): AtlasNativeBridge | null {
  *  (purono APK UA "AtlasVideoEditorApp/1.0" = code 1). Browser-e 0. */
 export function installedAppVersionCode(win: unknown, ua: string): number {
   const b = nativeBridge(win);
-  if (!b) return 0;
-  try {
-    const code = b.appVersionCode?.();
-    if (typeof code === 'number' && code > 0) return code;
-  } catch { /* purono bridge */ }
+  if (b) {
+    try {
+      const code = b.appVersionCode?.();
+      if (typeof code === 'number' && code > 0) return code;
+    } catch { /* purono bridge */ }
+  }
+  // Bridge detect fail holeo UA diye purono APK chinbe — popup miss na.
   const m = /AtlasVideoEditorApp\/(\d+)\.(\d+)/.exec(ua || '');
-  if (!m) return 1;
-  // versionName 1.0 -> code 1, 1.1 -> code 2 (minor + 1)
-  return Number(m[2]) + 1;
+  if (m) return Number(m[2]) + 1; // 1.0 -> 1, 1.1 -> 2, 1.2 -> 3
+  return b ? 1 : 0;
 }
 
 /** Update popup dekhabe kina: APK-te latest boro hole, Pore bola

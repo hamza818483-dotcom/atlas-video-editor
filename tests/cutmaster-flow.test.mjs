@@ -1084,6 +1084,9 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   const old = { AtlasNative: { sendToApp: () => true } };
   assert.equal(installedAppVersionCode(old, 'x AtlasVideoEditorApp/1.0'), 1);
   assert.equal(shouldShowAppUpdate(1, 2, 0), true);
+  // Bridge na thakleo UA diye purono APK -> popup
+  assert.equal(installedAppVersionCode({}, 'x AtlasVideoEditorApp/1.1'), 2);
+  assert.equal(shouldShowAppUpdate(2, 4, 0), true);
   // Notun APK bridge theke code
   const now = { AtlasNative: { sendToApp: () => true, appVersionCode: () => 2 } };
   assert.equal(installedAppVersionCode(now, ''), 2);
@@ -1092,19 +1095,19 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 3);
+  assert.equal(v.latestVersionCode, 4);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="3"/);
-  assert.match(manifest, /android:versionName="1\.2"/);
+  assert.match(manifest, /android:versionCode="4"/);
+  assert.match(manifest, /android:versionName="1\.3"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   assert.match(java, /app-version\.json/);
   assert.match(java, /New update ache/);
-  assert.match(java, /dismissedVersion/);
-  assert.match(java, /lastPopupDay/);
+  assert.match(java, /dismissedUpdateVersion/);
+  assert.doesNotMatch(java, /lastPopupDay/); assert.match(java, /onResume/); assert.match(java, /downloadAndInstall/);
   assert.match(java, /appVersionCode\(\)/);
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /app-version\.json/);
   assert.match(app, /shouldShowAppUpdate/);
-  assert.match(app, /atlas-app-update-dismissed/);
+  assert.doesNotMatch(app, /atlas-app-update-dismissed/); assert.match(app, /visibilitychange/); assert.match(app, /atlas-check-update/);
 });

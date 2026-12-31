@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CutMasterFlow from './cutmaster/CutMasterFlow';
 import { installedAppVersionCode, shouldShowAppUpdate } from './cutmaster/cutJson';
 
@@ -20,25 +20,43 @@ export default function App() {
   // Editor feature update live site thekei auto ashe; native update
   // lagle ekhan theke popup diye notun APK neya jabe.
   const [appUpdate, setAppUpdate] = useState<{ code: number; name: string; url: string; note: string } | null>(null);
+  const dismissedRef = useRef(0); // shudhu ei session-e Pore, porer open-e abar
   useEffect(() => {
-    const installed = installedAppVersionCode(window, navigator.userAgent);
-    if (!installed) return;
-    fetch('/app-version.json', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((v) => {
-        const latest = Number(v?.latestVersionCode) || 0;
-        let dismissed = 0;
-        try { dismissed = Number(localStorage.getItem('atlas-app-update-dismissed')) || 0; } catch { /* ignore */ }
-        if (shouldShowAppUpdate(installed, latest, dismissed)) {
-          setAppUpdate({
-            code: latest,
-            name: String(v?.latestVersionName || latest),
-            url: String(v?.apkUrl || '/atlas-video-editor.apk'),
-            note: String(v?.note || ''),
-          });
-        }
-      })
-      .catch(() => { /* offline hole popup na */ });
+    let alive = true;
+    const check = () => {
+      const installed = installedAppVersionCode(window, navigator.userAgent);
+      if (!installed) return;
+      fetch(`/app-version.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((v) => {
+          if (!alive) return;
+          const latest = Number(v?.latestVersionCode) || 0;
+          if (shouldShowAppUpdate(installed, latest, dismissedRef.current)) {
+            setAppUpdate({
+              code: latest,
+              name: String(v?.latestVersionName || latest),
+              url: String(v?.apkUrl || '/atlas-video-editor.apk'),
+              note: String(v?.note || ''),
+            });
+          }
+        })
+        .catch(() => { /* offline hole porer open-e abar check */ });
+    };
+    check();
+    // App background theke khulle page reload hoy na — tai prottek
+    // foreground-e abar check, na hole popup miss hoy (2026-12-31 bug).
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('atlas-check-update', check);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('atlas-check-update', check);
+    };
   }, []);
   return (
     <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--text-primary)' }}>
@@ -86,7 +104,7 @@ export default function App() {
           <div className="mt-3 flex gap-2">
             <a className="btn2 font-semibold" href={appUpdate.url} download>Update</a>
             <button className="btn2" onClick={() => {
-              try { localStorage.setItem('atlas-app-update-dismissed', String(appUpdate.code)); } catch { /* ignore */ }
+              dismissedRef.current = appUpdate.code;
               setAppUpdate(null);
             }}>Pore</button>
           </div>
