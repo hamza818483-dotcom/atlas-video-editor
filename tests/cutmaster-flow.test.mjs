@@ -1356,3 +1356,50 @@ test('Shawon rapid-fire sorano, ager system ache', async () => {
   assert.match(draw, /Sabbir warm scrim/);
   assert.match(draw, /Mohai cream glow/);
 });
+
+import { analyzeSamples } from '../src/auto/silence.ts';
+
+function synth(parts, rate = 16000) {
+  const total = parts.reduce((a, p) => a + p[0], 0);
+  const out = new Float32Array(Math.round(total * rate));
+  let at = 0;
+  for (const [sec, amp] of parts) {
+    const n = Math.round(sec * rate);
+    for (let i = 0; i < n && at + i < out.length; i++) {
+      out[at + i] = amp * Math.sin((2 * Math.PI * 220 * (at + i)) / rate);
+    }
+    at += n;
+  }
+  return out;
+}
+
+test('silence adaptive: noisy room pause cut hoy (fixed -40 te hoto na)', () => {
+  // room noise RMS ~ -37dB, speech ~ -13dB, 2s pause majhe
+  const a = analyzeSamples(synth([[3, 0.3], [2, 0.02], [3, 0.3]]), 16000, { mode: 'short' });
+  assert.equal(a.adaptive, true);
+  assert.ok(a.cuts.length >= 1, 'pause cut ache');
+  assert.ok(a.removedDuration > 1.2, `removed ${a.removedDuration}`);
+});
+
+test('silence adaptive: quiet recording speech kata jay na', () => {
+  // speech RMS ~ -45dB (fixed -40 threshold-e sob silence hoto)
+  const a = analyzeSamples(synth([[3, 0.008], [2, 0.0002], [3, 0.008]]), 16000, { mode: 'short' });
+  assert.equal(a.adaptive, true);
+  assert.ok(a.outputDuration > 5.5, `output ${a.outputDuration}`);
+  assert.ok(a.removedDuration > 1.2, `removed ${a.removedDuration}`);
+});
+
+test('silence blip: isolated click/bad-take island cut hoy', () => {
+  const a = analyzeSamples(
+    synth([[3, 0.3], [1.5, 0], [0.08, 0.3], [1.5, 0], [3, 0.3]]),
+    16000, { mode: 'short' });
+  const blipKept = a.segments.some((s) => s.start > 4 && s.end < 6.2 && s.duration < 0.3);
+  assert.equal(blipKept, false, 'blip island thake nai');
+  assert.ok(a.outputDuration < 7, `output ${a.outputDuration}`);
+});
+
+test('silence none mode: kichu kata jay na', () => {
+  const a = analyzeSamples(synth([[2, 0.3], [2, 0], [2, 0.3]]), 16000, { mode: 'none' });
+  assert.equal(a.cuts.length, 0);
+  assert.ok(Math.abs(a.outputDuration - 6) < 0.05);
+});

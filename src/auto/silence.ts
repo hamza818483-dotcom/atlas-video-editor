@@ -59,6 +59,19 @@ export interface SilenceOptions {
   edgeKeepSec?: number;
   /** Cuts shorter than this are skipped as not worth a splice. Default 0.05. */
   minCutSec?: number;
+  /**
+   * Auto-Editor style adaptive threshold: derive the silence level from
+   * the recording's own noise floor + speech level instead of a fixed
+   * dBFS, so noisy rooms and quiet recordings both cut correctly.
+   * Only applies when thresholdDb is not given explicitly. Default true.
+   */
+  adaptiveThreshold?: boolean;
+  /**
+   * Kept islands shorter than this, isolated by silence, are treated as
+   * clicks / bad-take blips and cut too (Auto-Editor min-clip idea).
+   * Default 0.35 (pause margins shoho) ('none': 0, nothing is cut).
+   */
+  minKeepSec?: number;
 }
 
 export interface ResolvedSilenceOptions {
@@ -71,6 +84,8 @@ export interface ResolvedSilenceOptions {
   keepPauseSec: number;
   edgeKeepSec: number;
   minCutSec: number;
+  adaptiveThreshold: boolean;
+  minKeepSec: number;
 }
 
 /** A detected silent run on the source timeline. */
@@ -157,6 +172,12 @@ export interface SilenceAnalysis {
   outputDuration: number;
   removedDuration: number;
   readout: DurationReadout;
+  /** Estimated room-noise level (10th percentile window), dBFS. */
+  noiseFloorDb: number;
+  /** Estimated speech level (90th percentile window), dBFS. */
+  speechDb: number;
+  /** True when thresholdDb came from the adaptive estimate. */
+  adaptive: boolean;
 }
 
 export interface DecodedAudio {
@@ -211,6 +232,8 @@ export const PAUSE_MODE_PRESETS: Record<
     keepPauseSec: 0.2,
     edgeKeepSec: 0.08,
     minCutSec: 0.05,
+    adaptiveThreshold: true,
+    minKeepSec: 0.35,
   },
   all: {
     thresholdDb: -38,
@@ -220,6 +243,8 @@ export const PAUSE_MODE_PRESETS: Record<
     keepPauseSec: 0.04,
     edgeKeepSec: 0.02,
     minCutSec: 0.03,
+    adaptiveThreshold: true,
+    minKeepSec: 0.25,
   },
   none: {
     thresholdDb: -40,
@@ -229,6 +254,8 @@ export const PAUSE_MODE_PRESETS: Record<
     keepPauseSec: 0.2,
     edgeKeepSec: 0.08,
     minCutSec: 0.05,
+    adaptiveThreshold: true,
+    minKeepSec: 0,
   },
 };
 
@@ -264,6 +291,8 @@ export function resolveSilenceOptions(options: SilenceOptions = {}): ResolvedSil
     keepPauseSec: pick(options.keepPauseSec, preset.keepPauseSec, 0, 10),
     edgeKeepSec: pick(options.edgeKeepSec, preset.edgeKeepSec, 0, 10),
     minCutSec: pick(options.minCutSec, preset.minCutSec, 0, 10),
+    adaptiveThreshold: options.adaptiveThreshold ?? preset.adaptiveThreshold,
+    minKeepSec: pick(options.minKeepSec, preset.minKeepSec, 0, 10),
   };
 }
 
@@ -653,14 +682,82 @@ export function formatDurationReadout(analysis: SilenceAnalysis): string {
 // Full analysis
 // ---------------------------------------------------------------------------
 
+function percentile(sorted: readonly number[], q: number): number {
+  if (sorted.length === 0) return -Infinity;
+  const i = Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)));
+  return sorted[i] ?? -Infinity;
+}
+
+/**
+ * Auto-Editor style level estimate from window dB values: noise floor
+ * (p10) and speech level (p90). The adaptive threshold sits 28 dB under
+ * speech, but never within 7 dB of the noise floor and never above
+ * -24 dBFS, so room noise counts as silence and quiet speech survives.
+ * Returns null when the recording has too little dynamic range to judge
+ * (all loud / all quiet) — the fixed preset threshold then stands.
+ */
+export function estimateLevels(windows: readonly RmsWindow[]): {
+  noiseFloorDb: number; speechDb: number; adaptiveThresholdDb: number | null;
+} {
+  const dbs = windows.map((w) => w.db).filter((d) => Number.isFinite(d)).sort((a, b) => a - b);
+  if (dbs.length < 10) return { noiseFloorDb: -Infinity, speechDb: -Infinity, adaptiveThresholdDb: null };
+  const noiseFloorDb = percentile(dbs, 0.1);
+  const speechDb = percentile(dbs, 0.9);
+  if (speechDb - noiseFloorDb < 12) {
+    return { noiseFloorDb, speechDb, adaptiveThresholdDb: null };
+  }
+  const adaptiveThresholdDb = clamp(speechDb - 28, noiseFloorDb + 7, -24);
+  return { noiseFloorDb, speechDb, adaptiveThresholdDb };
+}
+
+/**
+ * Cut kept islands shorter than minKeepSec that silence isolates on
+ * both sides (or at a file edge): clicks, coughs and bad-take blips.
+ * A short island touching real speech is never touched.
+ */
+export function pruneShortKeeps(
+  cuts: readonly CutSegment[], duration: number, minKeepSec: number,
+): CutSegment[] {
+  if (minKeepSec <= 0 || cuts.length === 0) return [...cuts];
+  const keeps = buildKeepSegments(cuts, duration);
+  const extra: CutSegment[] = [];
+  keeps.forEach((keep, i) => {
+    if (keep.duration >= minKeepSec) return;
+    const isolatedBefore = i === 0 || keeps[i - 1] !== undefined;
+    const isolatedAfter = i === keeps.length - 1 || keeps[i + 1] !== undefined;
+    // Every keep here is bounded by cuts or file edges by construction;
+    // only prune when at least one neighbouring cut exists.
+    if ((isolatedBefore || isolatedAfter) && cuts.length > 0 && keeps.length > 1) {
+      extra.push({ index: -1, start: keep.start, end: keep.end, duration: keep.duration, silenceIndex: null });
+    }
+  });
+  if (extra.length === 0) return [...cuts];
+  const merged = [...cuts, ...extra].sort((a, b) => a.start - b.start);
+  const out: CutSegment[] = [];
+  for (const cut of merged) {
+    const last = out[out.length - 1];
+    if (last && cut.start <= last.end + EPS) {
+      last.end = Math.max(last.end, cut.end);
+      last.duration = last.end - last.start;
+    } else {
+      out.push({ ...cut, index: out.length });
+    }
+  }
+  return out;
+}
+
 function assembleAnalysis(
   duration: number,
   sampleRate: number,
   numberOfChannels: number,
   silences: SilenceSegment[],
   opts: ResolvedSilenceOptions,
+  levels: { noiseFloorDb: number; speechDb: number; adaptive: boolean } =
+    { noiseFloorDb: -Infinity, speechDb: -Infinity, adaptive: false },
 ): SilenceAnalysis {
-  const { cuts, segments } = applyPauseMode(silences, duration, opts);
+  const planned = applyPauseMode(silences, duration, opts);
+  const cuts = pruneShortKeeps(planned.cuts, duration, opts.minKeepSec);
+  const segments = buildKeepSegments(cuts, duration);
   const outputDuration =
     segments.length > 0 ? (segments[segments.length - 1]?.outputEnd ?? 0) : 0;
   return {
@@ -685,6 +782,9 @@ function assembleAnalysis(
       cutCount: cuts.length,
       segmentCount: segments.length,
     }),
+    noiseFloorDb: levels.noiseFloorDb,
+    speechDb: levels.speechDb,
+    adaptive: levels.adaptive,
   };
 }
 
@@ -702,9 +802,22 @@ export function analyzeSamples(
     channels instanceof Float32Array ? [channels] : channels;
   const frames = chans.reduce((max, c) => Math.max(max, c.length), 0);
   const duration = sampleRate > 0 ? frames / sampleRate : 0;
-  const windows = computeRmsWindows(chans, sampleRate, opts);
-  const silences = silencesFromWindows(windows, duration, opts);
-  return assembleAnalysis(duration, sampleRate, chans.length, silences, opts);
+  let windows = computeRmsWindows(chans, sampleRate, opts);
+  const levels = estimateLevels(windows);
+  let effective = opts;
+  let adaptive = false;
+  if (opts.adaptiveThreshold && options.thresholdDb === undefined &&
+      levels.adaptiveThresholdDb !== null &&
+      Math.abs(levels.adaptiveThresholdDb - opts.thresholdDb) > 1) {
+    effective = { ...opts, thresholdDb: levels.adaptiveThresholdDb };
+    const thresholdRms = dbToRms(effective.thresholdDb);
+    windows = windows.map((w) => ({ ...w, silent: w.rms <= thresholdRms }));
+    adaptive = true;
+  }
+  const silences = silencesFromWindows(windows, duration, effective);
+  return assembleAnalysis(duration, sampleRate, chans.length, silences, effective, {
+    noiseFloorDb: levels.noiseFloorDb, speechDb: levels.speechDb, adaptive,
+  });
 }
 
 /** Analyse a decoded AudioBuffer. */
