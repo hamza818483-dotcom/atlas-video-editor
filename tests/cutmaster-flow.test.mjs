@@ -1349,21 +1349,10 @@ test('auto: TinyASR word clean + bn number word + scene rule + JSON roundtrip', 
   assert.match(f, /Gemini lagbe na/);
 });
 
-test('rapid-fire reference: split tone, question pill detect, hero chip', async () => {
-  const { splitTone, isRapidQuestion, rapidQuestionText, heroChip, toBnDigits } = await import('../src/cutmaster/sceneDraw.ts');
-  assert.notDeepEqual(splitTone(0), splitTone(1));
-  assert.deepEqual(splitTone(4), splitTone(0));
-  const toggle = { type: 'toggle', transcript: 'ঘুম না জেগে থাকা', lines: [{ words: [{ t: 'ঘুম' }, { t: 'না' }, { t: 'জেগে' }, { t: 'থাকা', x: true }] }] };
-  assert.equal(isRapidQuestion(toggle), true);
-  assert.equal(rapidQuestionText(toggle), 'ঘুম না জেগে?');
-  assert.equal(isRapidQuestion({ type: 'full', transcript: 'hello', lines: [{ words: [{ t: 'hello' }] }] }), false);
-  assert.equal(heroChip('ফিজিক্স'), 'F = ma');
-  assert.equal(heroChip('মা'), 'heart');
-  assert.equal(heroChip('ক্রিকেট'), 'ball');
-  assert.equal(toBnDigits(15), '১৫');
+test('Shawon rapid-fire sorano, ager system ache', async () => {
   const { readFileSync } = await import('node:fs');
   const draw = readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
-  assert.match(draw, /Rapid-fire question pill/);
-  assert.match(draw, /split-tone grade/);
-  assert.match(draw, /Negation strikethrough/);
+  assert.doesNotMatch(draw, /splitTone|isRapidQuestion|heroChip|pill-red|Negation strikethrough/);
+  assert.match(draw, /Sabbir warm scrim/);
+  assert.match(draw, /Mohai cream glow/);
 });

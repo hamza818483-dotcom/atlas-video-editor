@@ -993,7 +993,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         overlays: overlaysLiveRef.current.length ? overlaysLiveRef.current : st.overlays, poster: st.poster, logoImg: st.logoImg, logoIconImg: st.logoIconImg,
         subtitleOffset: (st.voiceSync || 0) / 100,
         framingGuide: st.step === 0 && !!st.poster,
-        playing: !v.paused && !v.ended, sceneTotal: st.scenes.length,
+        playing: !v.paused && !v.ended,
       });
       } catch {
         // Draw fail holeo kalo na: poster/video frame cover kore dao
@@ -1590,7 +1590,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
         duration, scene: sc, style, accent: sc.accent || accent, framing,
         words, showSubtitle: false, topic, classTheme, textScale, fontFamily, headlineFont, logoImg, logoIconImg,
-        bgOverride: bgOverride || undefined, progress: 0, overlays: [], sceneTotal: scenes.length,
+        bgOverride: bgOverride || undefined, progress: 0, overlays: [],
       });
       ctx.restore();
     });

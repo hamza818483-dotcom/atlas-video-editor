@@ -66,8 +66,6 @@ export interface DrawState {
   framingGuide?: boolean;
   /** Playback cholche kina — pause/end/seek-e flash effect atke thakbe na. */
   playing?: boolean;
-  /** Rapid-fire counter pill-er jonno mot scene. */
-  sceneTotal?: number;
 }
 
 export const STAGE_W = 720;
@@ -554,48 +552,7 @@ export function cardWipeProgress(hasPrev: boolean, local: number): number {
   return easeInOutSmoother(local / CARD_WIPE_SEC);
 }
 
-/* ---------- Rapid-fire reference (YouTube BtAjsTfmEFI, 2026-12-31) ----------
- * Frame-by-frame: speaker niche boro full screen, upore faka jaygay
- * lal skewed question pill + choto yellow counter (1/15), answer huge
- * yellow, "na" choto yellow box-e, split cool/warm colour grade proti
- * question-e bodlay, negation-e lal strikethrough, formula/heart chip
- * hero word-er upore. Screen choto hoy na — text uporer negative
- * space-e, face dhake na. */
-export const SPLIT_TONES: [string, string][] = [
-  ['rgba(37,64,175,0.30)', 'rgba(217,119,6,0.30)'],   // blue / orange
-  ['rgba(194,65,12,0.32)', 'rgba(245,158,11,0.26)'],  // burnt orange / amber
-  ['rgba(4,120,87,0.30)', 'rgba(217,119,6,0.28)'],    // green / orange
-  ['rgba(30,58,138,0.32)', 'rgba(190,24,93,0.24)'],   // navy / rose
-];
-export function splitTone(sceneIndex: number): [string, string] {
-  return SPLIT_TONES[Math.abs(sceneIndex) % SPLIT_TONES.length];
-}
-/** Rapid-fire question scene kina: toggle type ba line-e "na" pattern
- *  (A na B) ba transcript-e proshno. */
-export function isRapidQuestion(scene: ResolvedScene | null): boolean {
-  if (!scene) return false;
-  if (scene.type === 'toggle') return true;
-  const words = scene.lines.flatMap((l) => l.words.map((w) => w.t.replace(/[।,?!ঃ]/g, '')));
-  if (words.includes('না') && words.length >= 3) return true;
-  return /\?\s*$/.test(scene.transcript || '') && words.length >= 2;
-}
-export function rapidQuestionText(scene: ResolvedScene): string {
-  const q = scene.lines.flatMap((l) => l.words).filter((w) => !w.x).map((w) => w.t).join(' ').trim();
-  return q ? (q.endsWith('?') ? q : q + '?') : '';
-}
-/** Hero word-er upore choto chip: formula / heart / ball. */
-export function heroChip(word: string): string | null {
-  const w = word.replace(/[।,?!ঃ]/g, '');
-  if (/ফিজিক্স|পদার্থ/.test(w)) return 'F = ma';
-  if (/তাপগতিবিদ্যা/.test(w)) return 'dQ = dU + dW';
-  if (/রসায়ন|রসায়ন|কেমিস্ট্রি/.test(w)) return 'H₂O';
-  if (/বায়োলজি|বায়োলজি|জীববিজ্ঞান/.test(w)) return 'DNA';
-  if (w === 'মা') return 'heart';
-  if (/ক্রিকেট/.test(w)) return 'ball';
-  return null;
-}
-const RAPID_BN = '০১২৩৪৫৬৭৮৯';
-export const toBnDigits = (n: number) => String(n).split('').map((d) => RAPID_BN[Number(d)] ?? d).join('');
+/* Shawon rapid-fire style sorano (user 2026-12-31: QA moto na hole Shawon na, ager system). */
 
 // Background gradient + ambient accent glow + vignette proti frame-e notun kore banale
 // phone-e canvas lag kore, box morph jhakuni dey. Ekbar offscreen-e
@@ -833,15 +790,6 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       shade.addColorStop(1, isNormalTemplate(style) ? `rgba(26,12,4,${shadeA})` : `rgba(0,0,0,${shadeA})`); // Sabbir warm scrim
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     }
-    // Rapid-fire split-tone grade (Template 1 full): bame cool, dane
-    // warm, proti scene-e pair bodlay — video boro-i thake.
-    if (isNormalTemplate(style) && mode === 'full' && s.scene) {
-      const [cool, warm] = splitTone(s.scene.index);
-      const split = ctx.createLinearGradient(0, 0, STAGE_W, 0);
-      split.addColorStop(0, cool); split.addColorStop(0.46, 'rgba(0,0,0,0)');
-      split.addColorStop(0.54, 'rgba(0,0,0,0)'); split.addColorStop(1, warm);
-      ctx.fillStyle = split; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    }
     ctx.restore();
     // Class Shorts: video pura width, border/rounded na (example).
     if (mode === 'ring' && rect.r >= 100) {
@@ -1020,54 +968,6 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.save(); ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, STAGE_W, STAGE_H); ctx.restore();
     }
-  }
-  // Rapid-fire question pill + counter (Template 1): upore lal skewed
-  // pill-e proshno, upore choto yellow counter — face-er upore na,
-  // screen-er uporer faka jaygay. Slide-down + motion blur entrance.
-  if (isNormalTemplate(style) && scene && !scene.hidden && isRapidQuestion(scene)) {
-    const l0 = Math.max(0, s.time - scene.start);
-    const q = rapidQuestionText(scene);
-    const enterP = easeOutQuint(l0 / 0.32);
-    ctx.save();
-    ctx.globalAlpha = 0.35 + 0.65 * enterP;
-    if (enterP < 1) { try { (ctx as any).filter = `blur(${((1 - enterP) * 6).toFixed(1)}px)`; } catch { /* blur nai */ } }
-    ctx.translate(0, (1 - enterP) * -46);
-    const total = s.sceneTotal && s.sceneTotal > 0 ? s.sceneTotal : 0;
-    if (total > 1) {
-      const label = `${toBnDigits(scene.index + 1)}/${toBnDigits(total)}`;
-      ctx.font = `800 24px ${font}`;
-      const cw = ctx.measureText(label).width + 30;
-      if (!drawAi(ctx, 'pill-yellow', STAGE_W / 2 - cw / 2 - 6, 24, cw + 12, 50)) {
-        ctx.fillStyle = '#F5B301';
-        rr(ctx, STAGE_W / 2 - cw / 2, 30, cw, 38, 10); ctx.fill();
-      }
-      ctx.fillStyle = '#1A1200'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, STAGE_W / 2, 50);
-    }
-    if (q) {
-      let qSize = 40 * s.textScale;
-      ctx.font = `800 ${qSize}px ${font}`;
-      const maxQW = STAGE_W - 240; // AI pill tapered ends, text vitore thakbe (real QA 2026-12-31)
-      const qw0 = ctx.measureText(q).width;
-      if (qw0 > maxQW) { qSize = Math.max(22, qSize * (maxQW / qw0)); ctx.font = `800 ${qSize}px ${font}`; }
-      const qw = Math.min(STAGE_W - 70, ctx.measureText(q).width + 150);
-      const qh = qSize + 30;
-      const qx = STAGE_W / 2 - qw / 2, qy = total > 1 ? 82 : 44;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-      if (!drawAi(ctx, 'pill-red', qx - 14, qy - qh * 0.22, qw + 28, qh * 1.44)) {
-        ctx.translate(STAGE_W / 2, qy + qh / 2); ctx.transform(1, 0, -0.12, 1, 0, 0); ctx.translate(-STAGE_W / 2, -(qy + qh / 2));
-        const pill = ctx.createLinearGradient(qx, qy, qx + qw, qy + qh);
-        pill.addColorStop(0, '#EF4444'); pill.addColorStop(1, '#B91C1C');
-        ctx.fillStyle = pill; rr(ctx, qx, qy, qw, qh, 14); ctx.fill();
-      }
-      ctx.restore();
-      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 6;
-      ctx.fillText(q, STAGE_W / 2, qy + qh / 2 + 2);
-    }
-    try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
-    ctx.restore();
   }
   // Class Shorts uporer banner: bame ATLAS logo icon shoho, majhe
   // boro Topic headline 2 line, keyword yellow, red underline
@@ -1347,58 +1247,8 @@ function drawLines(
         ctx.shadowColor = onBg && isLightColor(bgCol) ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.55)';
         ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
         const textCx = x + (widths[i] * fit) / 2;
-        const bare = w.t.replace(/[।,?!ঃ]/g, '');
-        // Rapid-fire: "na" choto yellow box-e kalo lekha
-        if (normalT && bare === 'না') {
-          // Real QA: hero size-e text box overflow korto — choto font, box padding shoho
-          const naSize = Math.min(size, base * 1.15);
-          ctx.font = `${style.font.weight} ${naSize}px ${font}`;
-          const bw = ctx.measureText(w.t).width + 52, bh = naSize * 1.55;
-          ctx.shadowBlur = 0;
-          if (!drawAi(ctx, 'pill-yellow', textCx - bw / 2 - 4, y + (1 - fade) * 24 - bh / 2 - 3, bw + 8, bh + 6)) {
-            ctx.fillStyle = '#F5B301';
-            rr(ctx, textCx - bw / 2, y + (1 - fade) * 24 - bh / 2, bw, bh, 8); ctx.fill();
-          }
-          ctx.fillStyle = '#1A1200';
-          ctx.fillText(w.t, textCx, y + (1 - fade) * 24);
-        } else {
           if (!onBg) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, textCx, y + (1 - fade) * 16); }
           ctx.fillText(w.t, textCx, y + (1 - fade) * 24); // fade-rise 24px
-        }
-        // Rapid-fire hero chip: formula/heart/ball hero word-er upore
-        if (normalT && w.x) {
-          const chip = heroChip(w.t);
-          if (chip === 'heart' || chip === 'ball') {
-            const is = size * 0.52;
-            if (!drawAi(ctx, chip, textCx - is / 2, y - size * 1.08, is, is)) {
-              ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = chip === 'heart' ? '#FFFFFF' : '#DC2626';
-              ctx.beginPath(); ctx.arc(textCx, y - size * 0.82, size * 0.16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-            }
-          } else if (chip) {
-            ctx.save(); ctx.shadowBlur = 0;
-            const chipSize = Math.max(22, size * 0.30);
-            ctx.font = `700 ${chipSize}px ${font}`;
-            const chipW = ctx.measureText(chip).width + 44;
-            const chipAsset = chip === 'DNA' ? 'dna' : null;
-            if (chipAsset) drawAi(ctx, chipAsset, textCx - size * 0.22, y - size * 1.22, size * 0.44, size * 0.62);
-            else drawAi(ctx, 'pill-gold', textCx - chipW / 2, y - size * 0.72 - chipSize * 0.85, chipW, chipSize * 1.7);
-            ctx.fillStyle = chipAsset ? 'rgba(255,255,255,0.92)' : '#3A2400'; ctx.textAlign = 'center';
-            if (!chipAsset) ctx.fillText(chip, textCx, y - size * 0.72 + chipSize * 0.34);
-            ctx.restore();
-          }
-          // Negation strikethrough: hero-r pore "na" thakle lal dag
-          const allWords = lines.flatMap((l) => l.words.map((ww) => ww.t.replace(/[।,?!ঃ]/g, '')));
-          const heroAt = allWords.indexOf(bare);
-          if (heroAt >= 0 && allWords.slice(heroAt + 1).includes('না')) {
-            ctx.save(); ctx.shadowBlur = 0;
-            ctx.strokeStyle = '#EF4444'; ctx.lineWidth = Math.max(5, size * 0.09); ctx.lineCap = 'round';
-            const sw = widths[i] * fit * 0.46;
-            ctx.beginPath();
-            ctx.moveTo(textCx - sw, y + size * 0.18);
-            ctx.lineTo(textCx + sw, y - size * 0.22);
-            ctx.stroke(); ctx.restore();
-          }
-        }
         try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
         ctx.restore();
       }

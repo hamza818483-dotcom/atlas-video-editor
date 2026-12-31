@@ -2,7 +2,7 @@
  *  banaw, not code"). Code shudhu sajay — aka jinish AI asset.
  *  Asset load na hole null, caller code fallback use korbe. */
 const cache = new Map<string, HTMLImageElement>();
-export type AiAsset = 'pill-red' | 'pill-yellow' | 'pill-gold' | 'card-navy' | 'heart' | 'ball' | 'star' | 'dna' | 'flame';
+export type AiAsset = 'pill-gold' | 'card-navy' | 'heart' | 'ball' | 'star' | 'dna' | 'flame';
 export function aiAsset(name: AiAsset): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   let img = cache.get(name);
