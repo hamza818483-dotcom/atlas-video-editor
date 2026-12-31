@@ -165,9 +165,13 @@ export function ringGeometry(ringSize: number, ringX = 0.5, ringY = 302 / STAGE_
 }
 export function boxGeometry(mode: VideoMode, ringSize: number) {
   const { d } = ringGeometry(ringSize);
-  if (mode === 'square-left') { void d; const w = 296 + clampRingSize(ringSize) * 0.75; const h = w * 1.6875; return { x: 196 - w / 2, y: 570 - h / 2, w, h }; } // screen pashe (bame), lekha dane
-  if (mode === 'mobile') { const w = Math.min(320, d * 0.58), h = w * 1.8; return { x: STAGE_W / 2 - w / 2, y: 84, w, h }; }
-  const w = d * 0.9, h = w * (800 / 380);
+  const rs = clampRingSize(ringSize);
+  // Main screen beshi choto hobe na (user screenshot 2026-12-31:
+  // Reels phone frame ~179px wide, majhe bishal faka). Prottek
+  // layout-e usable floor, ringSize barle aro boro.
+  if (mode === 'square-left') { const w = Math.min(372, Math.max(340, 340 + (rs - 33) * 1.2)); const h = w * 1.62; return { x: 28, y: 600 - h / 2, w, h }; } // screen pashe (bame) boro, lekha dane
+  if (mode === 'mobile') { const w = Math.min(440, Math.max(392, 392 + (rs - 33) * 1.5)), h = w * 1.78; return { x: STAGE_W / 2 - w / 2, y: 64, w, h }; } // Reels phone frame screen-er bhalo ongsho (default 392x698)
+  const w = Math.max(372, d * 0.9), h = w * (800 / 380);
   return { x: STAGE_W / 2 - w / 2, y: 456 - h / 2, w, h };
 }
 
@@ -260,16 +264,17 @@ export function sceneArea(mode: VideoMode, ringSize: number, scene?: ResolvedSce
     const { d } = ringGeometry(ringSize);
     const circular = scene && (scene.type === 'crowd' || scene.type === 'network');
     const videoBottom = circular
-      ? 54 + Math.round(Math.min(330, Math.max(190, d * 0.48)))
-      : 24 + Math.round(d * 0.7246 * 1.25);
-    const y = Math.min(760, videoBottom + 34);
-    return { x: 40, y, w: STAGE_W - 80, h: STAGE_H - 70 - y };
+      ? 44 + Math.round(Math.min(360, Math.max(308, d * 0.62)))
+      : 36 + Math.round(Math.min(472, Math.max(372, d * 0.7246)) * 1.18);
+    const y = videoBottom + 28;
+    // Content zone subtitle line-er upore sesh — overlap na
+    return { x: 40, y, w: STAGE_W - 80, h: NORMAL_SUBTITLE_Y - 56 - y };
   }
-  if (mode === 'square-left') return { x: 388, y: 300, w: STAGE_W - 388 - 36, h: 540 };
+  if (mode === 'square-left') { const b = boxGeometry('square-left', ringSize); const x = b.x + b.w + 24; return { x, y: 300, w: STAGE_W - x - 28, h: 600 }; }
   if (mode === 'mobile') {
     const b = boxGeometry('mobile', ringSize);
-    const y = Math.min(820, b.y + b.h + 36);
-    return { x: 56, y, w: STAGE_W - 112, h: STAGE_H - 70 - y };
+    const y = b.y + b.h + 28;
+    return { x: 56, y, w: STAGE_W - 112, h: NORMAL_SUBTITLE_Y - 56 - y };
   }
   // Kalo box choto: lomba kom, pasheo kom, mukher upore na.
   return { x: 56, y: Math.round(STAGE_H * 0.66), w: STAGE_W - 112, h: Math.round(STAGE_H * 0.28) };
@@ -333,30 +338,55 @@ export function videoRect(mode: VideoMode, scene: ResolvedScene | null, framing:
     // ringSize 59 = 400x500 (ager moto), komale choto, barale boro.
     const { d } = ringGeometry(framing.ringSize, framing.ringX, framing.ringY);
     if (framing.frameShape !== 'rectangular' && (scene?.type === 'crowd' || scene?.type === 'network')) {
-      const dia = Math.round(Math.min(330, Math.max(190, d * 0.48)));
-      return { x: STAGE_W / 2 - dia / 2, y: 54, w: dia, h: dia, r: dia / 2 };
+      const dia = Math.round(Math.min(360, Math.max(308, d * 0.62)));
+      return { x: STAGE_W / 2 - dia / 2, y: 44, w: dia, h: dia, r: dia / 2 };
     }
-    const w = Math.round(d * 0.7246), h = Math.round(w * 1.25);
-    // Majhe screen choto niche, kotha upore (position top)
+    // Main screen floor 372 wide — default ring 33-teo beshi choto na
+    const w = Math.round(Math.min(472, Math.max(372, d * 0.7246))), h = Math.round(w * 1.18);
+    // Kotha upore (position top): screen tar thik niche, balanced group
     if (scene?.payload?.position === 'top') {
-      const sw = Math.round(w * 0.82), sh = Math.round(h * 0.82);
-      return { x: (STAGE_W - sw) / 2, y: 556, w: sw, h: sh, r: 28 }; // balanced: lekha upore, screen majh-niche, majhe faka na
+      const sw = Math.round(w * 0.9), sh = Math.round(h * 0.9);
+      return { x: (STAGE_W - sw) / 2, y: 348, w: sw, h: sh, r: 28 };
     }
-    return { x: (STAGE_W - w) / 2, y: 24, w, h, r: framing.frameShape === 'rectangular' ? 28 : Math.min(64, w * 0.16) };
+    return { x: (STAGE_W - w) / 2, y: 36, w, h, r: framing.frameShape === 'rectangular' ? 28 : Math.min(64, w * 0.16) };
   }
   const b = boxGeometry(mode, framing.ringSize);
   return { x: b.x, y: b.y, w: b.w, h: b.h, r: mode === 'mobile' ? 36 : 18 };
 }
-/** Auto scene (layout nai) = full screen overlay. Box/ring shudhu
- *  user Animation tab theke layout nile. Tai screen ghono ghono
- *  choto-boro hoy na. */
+/** User rule 2026-12-31: main screen ALWAYS choto hobe na — default
+ *  boro/full. Shudhu kothar sathe relevant animation dekhate jayga
+ *  lagle tokhon specially choto, animation sesh hole abar boro.
+ *  Frequency moderate: porpor choto na, beshir bhag scene full. */
+export function sceneNeedsSmallScreen(scene: ResolvedScene | null): boolean {
+  if (!scene) return false;
+  // Relevant animation portion (chat/counter/chart/steps/checks/
+  // network/crowd/compose/toggle) ba text band — jayga lage.
+  return scene.type !== 'full' || !!scene.payload?.position;
+}
+export function assignModerateLayouts<T extends ResolvedScene>(scenes: T[], offset = 0): T[] {
+  let lastSmall = -10;
+  let relevantSeen = 0;
+  return scenes.map((sc, i) => {
+    // User Animation tab / JSON-e explicit layout nile hubuhu thakbe
+    if (sc.layoutName && sc.layoutName !== 'full-screen') return sc;
+    const relevant = sceneNeedsSmallScreen(sc);
+    if (relevant) relevantSeen++;
+    const bigAnim = sc.type === 'network' || sc.type === 'crowd';
+    const small = relevant && i > 0 && i - lastSmall >= 3
+      && (bigAnim || (relevantSeen + offset) % 2 === 0);
+    if (small) { lastSmall = i; return { ...sc, layout: 'ring' as const, layoutName: undefined }; }
+    return { ...sc, layout: 'full' as const, layoutName: undefined };
+  });
+}
 export function sceneVideoMode(scene: ResolvedScene | null, framing: Framing): VideoMode {
   if (!scene) return framing.mode;
   // Explicit Animation layout (reels mobile / side square-left) full
   // type holeo jitbe — age full override kore phone frame asto na.
-  if (scene.layout && scene.layout !== 'full') return scene.layout;
-  if (scene.type === 'full' && !scene.payload?.position) return 'full';
-  return scene.layout || 'full';
+  if (scene.layoutName && scene.layoutName !== 'full-screen'
+    && scene.layout && scene.layout !== 'full') return scene.layout;
+  // Auto choto shudhu relevant animation-e; full scene-e screen boro
+  if (scene.layout === 'ring' && sceneNeedsSmallScreen(scene)) return 'ring';
+  return 'full';
 }
 const modeOf = sceneVideoMode;
 
@@ -769,14 +799,17 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         } else drawNodeIcon(ctx, icon, rx, ay, 17, '#FFFFFF', font);
         ctx.restore();
       });
-      // Niche caption bar (scene-er kotha) + lal progress line
-      const cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || '').slice(0, 42);
+      // Niche caption bar (scene-er kotha) + lal progress line.
+      // Caption frame-er vitore fit: action icon column-er baire
+      // jabe na, text bar chariye overlap hobe na.
+      let cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || 'ATLAS');
       ctx.save();
       ctx.fillStyle = 'rgba(10,10,18,0.55)';
       rr(ctx, rect.x + 16, rect.y + rect.h - 96, rect.w - 110, 56, 16); ctx.fill();
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.font = `700 25px ${font}`;
-      ctx.fillText(cap || 'ATLAS', rect.x + 34, rect.y + rect.h - 67);
+      while (cap.length > 4 && ctx.measureText(cap).width > rect.w - 146) cap = cap.slice(0, -1).trimEnd();
+      ctx.fillText(cap, rect.x + 34, rect.y + rect.h - 67);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       rr(ctx, rect.x + 16, rect.y + rect.h - 26, rect.w - 32, 6, 3); ctx.fill();
       ctx.fillStyle = '#FF2E4D';
