@@ -219,10 +219,10 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '- compose: {text,send} text being typed then sent.',
     '',
     'Rules:',
-    '- full is the DEFAULT: at least two thirds of all scenes are full.',
+    '- full is the DEFAULT: at least half of all scenes are full.',
     '- Open and close with full. Use a non-full type only when its visual',
     '  truly helps (a real number, list, chat, switch or reaction).',
-    '- Keep at least two full scenes between non-full scenes, so the',
+    '- Keep at least one full scene between non-full scenes, so the',
     '  screen does not shrink and grow again and again.',
     '- Never use the same non-full type twice in a row.',
     '- Lines are KEY words, not subtitles. Use the speaker\'s own words,',
@@ -501,7 +501,7 @@ function classify(text: string, prev: CutSceneType | null, index: number): CutSc
   if (index === 0) return 'full';
   // Full beshi: graphic scene shudhu majhe majhe (proti 4 scene-e 1ta),
   // screen ghono ghono choto-boro hobe na.
-  if (index % 4 !== 3) return 'full';
+  if (index % 3 !== 2) return 'full';
   if (type !== 'full' && type === prev) return 'full';
   return type;
 }
@@ -567,7 +567,7 @@ export function scenesFromSpeech(
   }
   return merged.map((s, i) => ({
     id: 'scene-' + (i + 1) + '-' + Math.round(s.start * 100),
-    index: i, type: i % 4 === 3 ? 'steps' : 'full', layout: 'full',
+    index: i, type: i % 3 === 2 ? 'steps' : 'full', layout: 'full',
     start: i === 0 ? 0 : s.start,
     end: i + 1 < merged.length ? merged[i + 1].start : duration,
     transcript: '', lines: [], wordStart: 0, wordEnd: 0,

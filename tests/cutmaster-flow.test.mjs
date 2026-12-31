@@ -409,7 +409,7 @@ test('exact marking crop + screen change type onujayi sfx', async () => {
 test('prompt 100% CutMaster structure + double kotha na', async () => {
   const { buildCutPrompt } = await import('../src/cutmaster/cutJson.ts');
   const p = buildCutPrompt({ parts: 34 });
-  for (const n of ['split into 34 parts separated by beeps','STEP 1 — words','[number,"word",part]','Part is 1..34','Bangla in Bangla script','STEP 2 — remove','[["w40","w47"]]','STEP 3 — scenes','about 20 scenes, 5–14 words','"w28e"','first scene is at:0','full:','chat:','counter:','chart:','toggle:','steps:','network:','checks:','crowd:','compose:','full is the DEFAULT: at least two thirds','Open and close with full','at least two full scenes between non-full','same non-full type twice','KEY words, not subtitles','no added claim, number, name or brand','Output ONLY valid JSON','"style":"reel"']) assert.ok(p.includes(n), n);
+  for (const n of ['split into 34 parts separated by beeps','STEP 1 — words','[number,"word",part]','Part is 1..34','Bangla in Bangla script','STEP 2 — remove','[["w40","w47"]]','STEP 3 — scenes','about 20 scenes, 5–14 words','"w28e"','first scene is at:0','full:','chat:','counter:','chart:','toggle:','steps:','network:','checks:','crowd:','compose:','full is the DEFAULT: at least half','Open and close with full','at least one full scene between non-full','same non-full type twice','KEY words, not subtitles','no added claim, number, name or brand','Output ONLY valid JSON','"style":"reel"']) assert.ok(p.includes(n), n);
   const fs = await import('node:fs');
   const draw = fs.readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
   assert.ok(draw.includes('lineWords.has(s.words[idx].word)'));
@@ -537,7 +537,7 @@ test('full beshi box kom: auto scene overlay, manual ring thake', async () => {
   const o = fullCoverOffset(fr, 720, 1280);
   assert.ok(o.dx <= 0 && o.dy <= 0);
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.match(flow, /i % 4 === 3/);
+  assert.match(flow, /i % 3 === 2/);
 });
 
 test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {

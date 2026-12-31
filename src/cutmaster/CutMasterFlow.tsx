@@ -1117,7 +1117,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         setReshuffle((n) => n + 1);
         setScenes((prev) => prev.map((sc, i) => (
           // Ghono ghono choto-boro na: beshir bhag full overlay, majhe majhe box
-          i % 4 === 3
+          i % 3 === 2
             ? { ...sc, layout: 'ring' as const, layoutName: undefined }
             : { ...sc, layout: 'full' as const, layoutName: 'full-screen' }
         )));

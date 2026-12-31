@@ -372,7 +372,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     }
     ctx.save();
     ctx.globalAlpha = (style.animation.entrance === 'none' ? 1 : 0.15 + 0.85 * enter) * (morphT2 < 1 ? Math.max(0.25, morphT2) : 1);
-    ctx.translate(0, (1 - enter) * 24);
+    ctx.translate(STAGE_W / 2, area.y + area.h / 2); ctx.scale(0.96 + 0.04 * enter, 0.96 + 0.04 * enter); ctx.translate(-STAGE_W / 2, -(area.y + area.h / 2) + (1 - enter) * 36);
     // Premium realistic overlay: full video-r upore glass sheet,
     // content niche alada box-e na. Soft shadow + inner highlight +
     // accent hairline — flat card na.
