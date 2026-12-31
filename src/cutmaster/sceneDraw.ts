@@ -730,14 +730,27 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         } else drawNodeIcon(ctx, icon, rx, ay, 17, '#FFFFFF', font);
         ctx.restore();
       });
-      // Niche caption bar (scene-er kotha) + lal progress line
-      const cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || '').slice(0, 42);
+      // Niche caption bar (scene-er kotha) + lal progress line.
+      // Age icon column-er upor diye lekha chole jeto (bar + icon
+      // overlap) — ekhon bar-er width icon column clear kore kome,
+      // r lekha clip kore fit kora hoy, bar chhapiye jay na.
+      const cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || '').trim();
+      const iconColRight = rx - 30 - 14; // icon circle + safety gap
+      const barX = rect.x + 16, barW = Math.max(60, iconColRight - barX);
       ctx.save();
-      ctx.fillStyle = 'rgba(10,10,18,0.55)';
-      rr(ctx, rect.x + 16, rect.y + rect.h - 96, rect.w - 110, 56, 16); ctx.fill();
+      ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = 'rgba(10,10,18,0.6)';
+      rr(ctx, barX, rect.y + rect.h - 96, barW, 56, 16); ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(barX + 18, rect.y + rect.h - 96, barW - 36, 56); ctx.clip();
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.font = `700 25px ${font}`;
-      ctx.fillText(cap || 'ATLAS', rect.x + 34, rect.y + rect.h - 67);
+      let fitCap = cap || 'ATLAS';
+      while (fitCap.length > 3 && ctx.measureText(fitCap).width > barW - 36) fitCap = fitCap.slice(0, -1);
+      if (fitCap !== (cap || 'ATLAS') && fitCap.length > 1) fitCap = fitCap.slice(0, -1) + '…';
+      ctx.fillText(fitCap, barX + 18, rect.y + rect.h - 67);
+      ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       rr(ctx, rect.x + 16, rect.y + rect.h - 26, rect.w - 32, 6, 3); ctx.fill();
       ctx.fillStyle = '#FF2E4D';
