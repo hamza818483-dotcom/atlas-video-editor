@@ -26,3 +26,20 @@
 export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
   // Pore notun template ekhane add hobe.
 ];
+
+/** Skill system — template-er jonno READY.
+ *  Notun template config-e `skills: ['motion', 'sfx', ...]` dile
+ *  bujha jabe kon skill kon jaygay kaj korbe. Skill mane editor-er
+ *  vitore bosano system (code-e ache), alada install na. */
+export interface TemplateSkill { id: string; name: string; use: string; appliesTo: string }
+export const TEMPLATE_SKILLS: TemplateSkill[] = [
+  { id: 'motion', name: 'Motion design', use: 'scene morph, easing, word stagger, tick draw', appliesTo: 'sob scene change' },
+  { id: 'typography', name: 'Video typography', use: 'hero word gradient, font weight, line fit', appliesTo: 'lines/subtitle' },
+  { id: 'sfx', name: 'Sound design', use: 'type onujayi alada SFX + word relevant SFX', appliesTo: 'scene + keyword' },
+  { id: 'word-icon', name: 'Word icon', use: 'platform/unnati/poriborton icon shoho lekha', appliesTo: 'lines' },
+  { id: 'framing', name: 'Face framing', use: 'circular/rectangular marking onujayi crop', appliesTo: 'video box' },
+  { id: 'overlay', name: 'Premium overlay', use: 'content onujayi choto glass box, mukh khola', appliesTo: 'full scene' },
+  { id: 'mobile-frame', name: 'Mobile frame', use: 'majhe majhe phone frame-e choto video', appliesTo: 'full scene majhe' },
+  { id: 'silence', name: 'Silence cut', use: 'pause kata, speech thake', appliesTo: 'pura video' },
+];
+export const skillById = (id: string) => TEMPLATE_SKILLS.find((s) => s.id === id) || null;

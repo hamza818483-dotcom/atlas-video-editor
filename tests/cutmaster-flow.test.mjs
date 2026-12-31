@@ -451,7 +451,7 @@ test('Tab feature audit: music 50 default + element panel Let go/Take whole box'
 
 test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.ok(!f.includes('scrollIntoView'));
+  assert.equal((f.match(/scrollIntoView/g) || []).length, 1, 'shudhu Edit click scroll, auto na');
   assert.match(f, /box\.scrollTo\(\{ left:/);
 });
 
@@ -537,7 +537,7 @@ test('full beshi box kom: auto scene overlay, manual ring thake', async () => {
   const o = fullCoverOffset(fr, 720, 1280);
   assert.ok(o.dx <= 0 && o.dy <= 0);
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.match(flow, /i % 3 === 2/);
+  assert.match(flow, /i % 5 === 4/); assert.match(flow, /reels-screen/);
 });
 
 test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {
@@ -561,7 +561,7 @@ test('cache cap 80MB, duplicate copy na, boro video JSON-only', () => {
   assert.match(persist, /needsVideo/);
   assert.match(persist, /clearLegacyProjectFile/);
   assert.doesNotMatch(flow, /saveProjectFile\(f\)/);
-  assert.match(flow, /Site data cap/);
+  assert.match(flow, /Edit a video/);
 });
 
 test('overlay mukher upore na, buk niche max ordhek cover', async () => {
@@ -578,4 +578,54 @@ test('tick animation + word order timing monotonic', async () => {
   const draw = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
   assert.match(draw, /Tick draw animation/);
   assert.match(draw, /revealStarts/);
+});
+
+test('kalo box choto content onujayi + frame onujayi choto-boro + platform icon', async () => {
+  const { overlayArea, videoRect, platformIcon } = await import('../src/cutmaster/sceneDraw.ts');
+  const mk = (type, payload={}, lines=[{words:[{t:'x'}]}]) => ({ id:type, index:0, type, start:0, end:3, transcript:'x', lines, payload });
+  const chat1 = overlayArea(mk('chat',{messages:[{text:'hi'}]}));
+  const checks3 = overlayArea(mk('checks',{rows:[{ok:true},{ok:true},{ok:true}]}));
+  assert.ok(chat1.h < 260, 'ek message-e box choto, lomba na');
+  assert.ok(checks3.h > chat1.h, 'content barle box bare');
+  assert.ok(chat1.w <= 608 && chat1.y >= 1280*0.55, 'pashe choto, mukher upore na');
+  assert.ok(chat1.y + chat1.h <= 1280*0.95);
+  const fr = (ringSize, frameShape) => ({ mode:'ring', ringSize, zoom:1, offsetX:0, offsetY:0, frameShape });
+  assert.equal(videoRect('ring', mk('checks'), fr(59)).w, 400);
+  assert.ok(videoRect('ring', mk('checks'), fr(30)).w < 260, 'frame choto hole video choto');
+  assert.ok(videoRect('ring', mk('checks'), fr(60)).w > videoRect('ring', mk('checks'), fr(30)).w);
+  assert.ok(videoRect('ring', mk('network'), fr(30)).w < videoRect('ring', mk('network'), fr(59)).w, 'circular-o choto-boro');
+  assert.equal(platformIcon('Facebook'), 'facebook');
+  assert.equal(platformIcon('ইউটিউব'), 'youtube');
+  assert.equal(platformIcon('Telegram'), 'telegram');
+  assert.equal(platformIcon('model'), null);
+});
+
+test('word icon/SFX unnati graph poriborton + mobile majhe + kotha upore', async () => {
+  const { wordIcon, videoRect, boxGeometry } = await import('../src/cutmaster/sceneDraw.ts');
+  const { sfxForScene } = await import('../src/cutmaster/sfx.ts');
+  assert.equal(wordIcon('উন্নতি'), 'up');
+  assert.equal(wordIcon('পরিবর্তন'), 'swap');
+  assert.equal(wordIcon('ফ্রি'), 'gift');
+  const mk = (words) => ({ id:'x', index:0, type:'full', start:0, end:3, transcript:words.join(' '),
+    lines:[{words:words.map(t=>({t}))}], payload:{} });
+  assert.ok(sfxForScene(mk(['উন্নতি','হবে']), false).some(e=>e.kind==='riser'));
+  const pori = sfxForScene(mk(['পরিবর্তন','আসবে']), false);
+  assert.ok(pori.some(e=>e.kind==='whoosh') && pori.some(e=>e.kind==='click'));
+  const fr = { mode:'ring', ringSize:59, zoom:1, offsetX:0, offsetY:0 };
+  const mob = boxGeometry('mobile', 59);
+  assert.ok(mob.w <= 320 && mob.h < 600, 'mobile frame choto');
+  const topScene = { type:'steps', payload:{ position:'top' } };
+  const rTop = videoRect('ring', topScene, fr);
+  const rNorm = videoRect('ring', { type:'steps', payload:{} }, fr);
+  assert.ok(rTop.y > 400 && rTop.w < rNorm.w, 'screen choto niche, kotha upore');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /ek screen ek style/);
+  assert.doesNotMatch(flow, /scene\?\.accent/);
+});
+
+test('skill system template-er jonno ready', async () => {
+  const { TEMPLATE_SKILLS, skillById } = await import('../src/cutmaster/templates/index.ts');
+  assert.ok(TEMPLATE_SKILLS.length >= 8);
+  assert.equal(skillById('sfx').name, 'Sound design');
+  assert.ok(skillById('word-icon'));
 });

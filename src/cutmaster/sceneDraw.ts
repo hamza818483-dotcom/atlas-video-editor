@@ -107,6 +107,7 @@ export function ringGeometry(ringSize: number, ringX = 0.5, ringY = 302 / STAGE_
 export function boxGeometry(mode: VideoMode, ringSize: number) {
   const { d } = ringGeometry(ringSize);
   if (mode === 'square-left') { const size = d * 0.75; return { x: 196 - size / 2, y: 310 - size / 2, w: size, h: size }; }
+  if (mode === 'mobile') { const w = Math.min(320, d * 0.58), h = w * 1.8; return { x: STAGE_W / 2 - w / 2, y: 84, w, h }; }
   const w = d * 0.9, h = w * (800 / 380);
   return { x: STAGE_W / 2 - w / 2, y: 456 - h / 2, w, h };
 }
@@ -196,10 +197,31 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 export function sceneArea(mode: VideoMode, ringSize: number) {
   if (mode === 'ring') return { x: 40, y: 544, w: STAGE_W - 80, h: 640 };
   if (mode === 'square-left') return { x: 392, y: 150, w: STAGE_W - 392 - 36, h: 820 };
-  if (mode === 'mobile') return { x: 48, y: 880, w: STAGE_W - 96, h: 210 };
-  // Overlay mukher upore na: buk level-er niche theke, screen-er
-  // 1.5-2/4 (max ordhek) cover. y=60%, h=34%.
-  return { x: 36, y: Math.round(STAGE_H * 0.60), w: STAGE_W - 72, h: Math.round(STAGE_H * 0.34) };
+  if (mode === 'mobile') return { x: 56, y: 700, w: STAGE_W - 112, h: 470 };
+  // Kalo box choto: lomba kom, pasheo kom, mukher upore na.
+  return { x: 56, y: Math.round(STAGE_H * 0.66), w: STAGE_W - 112, h: Math.round(STAGE_H * 0.28) };
+}
+
+/** Overlay box content onujayi: joto tuku lage toto tuku lomba,
+ *  boro kalo box-e khali jayga na. Niche anchor, mukh khola. */
+export function overlayArea(scene: ResolvedScene) {
+  const linesH = Math.max(1, scene.lines.length) * 86;
+  const pay = scene.payload || {};
+  let h = linesH + 40, w = STAGE_W - 112;
+  switch (scene.type) {
+    case 'chat': h = pay.voice ? linesH + 205 : Math.min(4, Math.max(1, pay.messages?.length || 1)) * 132 + 36; break;
+    case 'counter': h = linesH + 330; w = STAGE_W - 160; break;
+    case 'chart': h = linesH + 320; w = STAGE_W - 144; break;
+    case 'toggle': h = linesH + 290; w = STAGE_W - 160; break;
+    case 'steps': { const n = Math.min(5, Math.max(2, pay.count || scene.lines.length || 3)); h = n * 124 + (n - 1) * 16 + 20; break; }
+    case 'checks': { const n = Math.min(5, Math.max(1, pay.rows?.length || 1)); h = n * 124 + (n - 1) * 16 + 20; break; }
+    case 'network': h = linesH + 370; w = STAGE_W - 128; break;
+    case 'crowd': h = linesH + 350; w = STAGE_W - 144; break;
+    case 'compose': h = linesH + 225; w = STAGE_W - 144; break;
+  }
+  h = Math.min(520, Math.max(205, h));
+  const bottom = Math.round(STAGE_H * 0.945);
+  return { x: (STAGE_W - w) / 2, y: bottom - h, w, h };
 }
 
 /** Exact marking crop: framing guide contain-fit-e video dekhay,
@@ -233,9 +255,20 @@ function drawHeadCrop(ctx:CanvasRenderingContext2D,src:FrameSource,framing:Frami
 export function videoRect(mode: VideoMode, scene: ResolvedScene | null, framing: Framing) {
   if (mode === 'full') return { x: 0, y: 0, w: STAGE_W, h: STAGE_H, r: 0 };
   if (mode === 'ring') {
-    if (framing.frameShape !== 'rectangular' && (scene?.type === 'crowd' || scene?.type === 'network'))
-      return { x: STAGE_W / 2 - 132, y: 64, w: 264, h: 264, r: 132 };
-    return { x: (STAGE_W - 400) / 2, y: 24, w: 400, h: 500, r: 28 };
+    // Frame (circular/rectangular) onujayi video choto-boro:
+    // ringSize 59 = 400x500 (ager moto), komale choto, barale boro.
+    const { d } = ringGeometry(framing.ringSize, framing.ringX, framing.ringY);
+    if (framing.frameShape !== 'rectangular' && (scene?.type === 'crowd' || scene?.type === 'network')) {
+      const dia = Math.round(Math.min(330, Math.max(190, d * 0.48)));
+      return { x: STAGE_W / 2 - dia / 2, y: 54, w: dia, h: dia, r: dia / 2 };
+    }
+    const w = Math.round(d * 0.7246), h = Math.round(w * 1.25);
+    // Majhe screen choto niche, kotha upore (position top)
+    if (scene?.payload?.position === 'top') {
+      const sw = Math.round(w * 0.82), sh = Math.round(h * 0.82);
+      return { x: (STAGE_W - sw) / 2, y: STAGE_H - sh - 90, w: sw, h: sh, r: 28 };
+    }
+    return { x: (STAGE_W - w) / 2, y: 24, w, h, r: framing.frameShape === 'rectangular' ? 28 : Math.min(64, w * 0.16) };
   }
   const b = boxGeometry(mode, framing.ringSize);
   return { x: b.x, y: b.y, w: b.w, h: b.h, r: mode === 'mobile' ? 36 : 18 };
@@ -357,6 +390,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
       : scene.payload?.position === 'middle'
         ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+        : mode === 'full' && scene.type !== 'full' ? overlayArea(scene)
         : sceneArea(mode, ringSize);
     const local = Math.max(0, s.time - scene.start);
     const span = Math.max(0.3, scene.end - scene.start);
@@ -370,6 +404,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
         : s.prevScene.payload?.position === 'middle'
           ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+          : prevMode2 === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
           : sceneArea(prevMode2, ringSize);
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
       drawSceneContent(ctx, s, s.prevScene, prevArea, 1, Math.max(0, s.prevScene.end - s.prevScene.start - 0.01), font);
@@ -383,19 +418,19 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // accent hairline — flat card na.
     const overlay = mode === 'full' && scene.type !== 'full' && !scene.payload?.position;
     if (overlay) {
-      const gx = area.x - 14, gy = area.y - 18, gw = area.w + 28, gh = area.h + 30;
+      const gx = area.x - 10, gy = area.y - 12, gw = area.w + 20, gh = area.h + 22;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 42; ctx.shadowOffsetY = 18;
       const glass = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      glass.addColorStop(0, 'rgba(18,20,38,0.62)');
-      glass.addColorStop(0.45, 'rgba(10,12,28,0.52)');
-      glass.addColorStop(1, 'rgba(5,6,18,0.68)');
-      ctx.fillStyle = glass; rr(ctx, gx, gy, gw, gh, 34); ctx.fill();
+      glass.addColorStop(0, 'rgba(18,20,38,0.50)');
+      glass.addColorStop(0.45, 'rgba(10,12,28,0.42)');
+      glass.addColorStop(1, 'rgba(5,6,18,0.56)');
+      ctx.fillStyle = glass; rr(ctx, gx, gy, gw, gh, 28); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 1.5; ctx.stroke();
       const sheen = ctx.createLinearGradient(gx, gy, gx + gw, gy + gh * 0.5);
       sheen.addColorStop(0, 'rgba(255,255,255,0.14)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sheen; rr(ctx, gx, gy, gw, gh, 34); ctx.fill();
+      ctx.fillStyle = sheen; rr(ctx, gx, gy, gw, gh, 28); ctx.fill();
       ctx.fillStyle = accent; rr(ctx, gx + 34, gy + 14, 72, 5, 3); ctx.fill();
       ctx.restore();
     }
@@ -491,7 +526,7 @@ function drawLines(
   // Spoken timing match: line word jekhane bola hoy shekhanei reveal.
   const sceneWords = s.words.filter((w) => w.start >= scene.start - 0.05 && w.start < scene.end);
   let searchFrom = 0;
-  const norm = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, '');
+  const norm = (t: string) => t.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
   const spokenAt = (t: string): number | null => {
     for (let i = searchFrom; i < sceneWords.length; i++) {
       if (norm(sceneWords[i].word) === norm(t)) { searchFrom = i + 1; return sceneWords[i].start - scene.start; }
@@ -511,7 +546,7 @@ function drawLines(
     const sizes = line.words.map((w) => base * hFit * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
     const widths = line.words.map((w, i) => {
       ctx.font = `${style.font.weight} ${sizes[i]}px ${font}`;
-      return ctx.measureText(w.t).width + 18;
+      return ctx.measureText(w.t).width + 18 + (wordIcon(w.t) ? sizes[i] * 0.95 : 0);
     });
     const total = widths.reduce((a, b) => a + b, 0);
     const fit = Math.min(1, area.w / Math.max(1, total));
@@ -536,8 +571,11 @@ function drawLines(
           ctx.fillStyle = fg2;
         } else ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' || !scene.layout ? '#FFFFFF' : style.colors.fg);
         ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
-        if (scene.type === 'full' || scene.layout === 'full' || !scene.layout) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16); }
-        ctx.fillText(w.t, x + (widths[i] * fit) / 2, y + (1 - fade) * 16);
+        if (scene.type === 'full' || scene.layout === 'full' || !scene.layout) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2 + (wordIcon(w.t) ? size * 0.48 : 0), y + (1 - fade) * 16); }
+        const pIcon = wordIcon(w.t);
+        const textCx = x + (widths[i] * fit) / 2 + (pIcon ? size * 0.48 : 0);
+        if (pIcon) drawNodeIcon(ctx, pIcon, x + size * 0.52, y + (1 - fade) * 16 - (pIcon === 'up' ? fade * 6 : 0), size * 0.42 * (0.65 + 0.35 * e), w.x ? accent : accent, font);
+        ctx.fillText(w.t, textCx, y + (1 - fade) * 16);
         ctx.restore();
       }
       x += widths[i] * fit;
@@ -584,6 +622,27 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: num
       rr(ctx, x - r * 0.8, y - r * 0.62, r * 1.6, r * 1.1, r * 0.4); ctx.fill();
       ctx.beginPath(); ctx.moveTo(x - r * 0.35, y + r * 0.45); ctx.lineTo(x - r * 0.55, y + r * 0.85); ctx.lineTo(x + r * 0.05, y + r * 0.48); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#FFFFFF'; [-0.38, 0, 0.38].forEach((o) => { ctx.beginPath(); ctx.arc(x + o * r, y - r * 0.06, r * 0.11, 0, Math.PI * 2); ctx.fill(); }); break;
+    case 'up': // unnati graph: bar + rising arrow
+      [-0.55, 0, 0.55].forEach((o, i) => { const h = r * (0.5 + i * 0.4); rr(ctx, x + o * r - r * 0.16, y + r * 0.8 - h, r * 0.32, h, 4); ctx.fill(); });
+      ctx.beginPath(); ctx.moveTo(x - r * 0.75, y + r * 0.25); ctx.lineTo(x + r * 0.55, y - r * 0.65); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.18, y - r * 0.68); ctx.lineTo(x + r * 0.62, y - r * 0.7); ctx.lineTo(x + r * 0.58, y - r * 0.26); ctx.stroke(); break;
+    case 'swap': // poriborton: dui dik arrow
+      ctx.beginPath(); ctx.moveTo(x - r * 0.7, y - r * 0.35); ctx.lineTo(x + r * 0.55, y - r * 0.35); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.25, y - r * 0.65); ctx.lineTo(x + r * 0.68, y - r * 0.35); ctx.lineTo(x + r * 0.25, y - r * 0.05); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.7, y + r * 0.4); ctx.lineTo(x - r * 0.55, y + r * 0.4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - r * 0.25, y + r * 0.1); ctx.lineTo(x - r * 0.68, y + r * 0.4); ctx.lineTo(x - r * 0.25, y + r * 0.7); ctx.stroke(); break;
+    case 'check': ctx.beginPath(); ctx.moveTo(x - r * 0.65, y + r * 0.05); ctx.lineTo(x - r * 0.2, y + r * 0.55); ctx.lineTo(x + r * 0.7, y - r * 0.55); ctx.stroke(); break;
+    case 'cross': ctx.beginPath(); ctx.moveTo(x - r * 0.5, y - r * 0.5); ctx.lineTo(x + r * 0.5, y + r * 0.5); ctx.moveTo(x + r * 0.5, y - r * 0.5); ctx.lineTo(x - r * 0.5, y + r * 0.5); ctx.stroke(); break;
+    case 'clock': ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 0.5); ctx.moveTo(x, y); ctx.lineTo(x + r * 0.38, y + r * 0.2); ctx.stroke(); break;
+    case 'gift': rr(ctx, x - r * 0.65, y - r * 0.15, r * 1.3, r * 0.95, 6); ctx.fill();
+      rr(ctx, x - r * 0.75, y - r * 0.45, r * 1.5, r * 0.34, 6); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; rr(ctx, x - r * 0.1, y - r * 0.45, r * 0.2, r * 1.25, 3); ctx.fill(); break;
+    case 'medical': ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, Math.PI * 2); ctx.stroke();
+      rr(ctx, x - r * 0.14, y - r * 0.5, r * 0.28, r, 4); ctx.fill();
+      rr(ctx, x - r * 0.5, y - r * 0.14, r, r * 0.28, 4); ctx.fill(); break;
+    case 'telegram': ctx.beginPath(); ctx.arc(x, y, r * 0.82, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(x - r * 0.42, y + r * 0.02); ctx.lineTo(x + r * 0.48, y - r * 0.38); ctx.lineTo(x + r * 0.18, y + r * 0.48); ctx.lineTo(x - r * 0.05, y + r * 0.16); ctx.closePath(); ctx.fill(); break;
     case 'tiktok': ctx.beginPath(); ctx.arc(x - r * 0.25, y + r * 0.42, r * 0.34, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(x + r * 0.09, y + r * 0.42); ctx.lineTo(x + r * 0.09, y - r * 0.75); ctx.quadraticCurveTo(x + r * 0.75, y - r * 0.55, x + r * 0.72, y + r * 0.05); ctx.stroke(); break;
     case 'pen': ctx.save(); ctx.translate(x, y); ctx.rotate(-0.7); rr(ctx, -r * 0.18, -r * 0.85, r * 0.36, r * 1.25, r * 0.12); ctx.fill();
@@ -617,6 +676,29 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: num
   ctx.restore();
 }
 
+/** Platform name ashle logo icon shoho lekha. */
+export const PLATFORM_ICONS: Record<string, string> = {
+  facebook: 'facebook', youtube: 'youtube', whatsapp: 'whatsapp', instagram: 'instagram',
+  tiktok: 'tiktok', google: 'google', linkedin: 'linkedin', telegram: 'telegram',
+  'ফেসবুক': 'facebook', 'ইউটিউব': 'youtube', 'হোয়াটসঅ্যাপ': 'whatsapp', 'ইনস্টাগ্রাম': 'instagram', 'টেলিগ্রাম': 'telegram',
+};
+export function platformIcon(word: string): string | null {
+  return PLATFORM_ICONS[word.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')] || null;
+}
+/** Word relevant icon: unnati = graph up, poriborton = swap animation. */
+export const WORD_ICONS: Record<string, string> = {
+  'উন্নতি': 'up', 'উন্নত': 'up', 'বৃদ্ধি': 'up', 'বাড়বে': 'up', 'বেশি': 'up', growth: 'up', improve: 'up',
+  'পরিবর্তন': 'swap', 'বদল': 'swap', change: 'swap',
+  'টাকা': 'money', 'টাকায়': 'money', money: 'money', 'সময়': 'clock', time: 'clock',
+  'বই': 'book', 'পড়া': 'book', book: 'book', 'ফ্রি': 'gift', free: 'gift',
+  'সঠিক': 'check', 'ঠিক': 'check', 'ভুল': 'cross', 'মেডিকেল': 'medical', medical: 'medical',
+  'মোবাইল': 'phone', phone: 'phone', 'ভিডিও': 'camera', video: 'camera',
+  'পরীক্ষা': 'pen', exam: 'pen', 'আইডিয়া': 'bulb', 'ওয়েবসাইট': 'globe', website: 'globe',
+};
+export function wordIcon(word: string): string | null {
+  return platformIcon(word) || WORD_ICONS[word.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')] || null;
+}
+
 function drawSceneContent(
   ctx: CanvasRenderingContext2D, s: DrawState, scene: ResolvedScene,
   area: { x: number; y: number; w: number; h: number }, p: number, local: number, font: string,
@@ -631,6 +713,8 @@ function drawSceneContent(
     case 'full': {
       if (scene.payload?.position === 'top' || scene.payload?.position === 'middle') {
         drawLines(ctx, s, scene, area, local, font, 0);
+      } else if (scene.layout === 'mobile') {
+        drawLines(ctx, s, scene, area, local, font, 30);
       } else {
         drawLines(ctx, s, scene, { x: 48, y: STAGE_H - 430, w: STAGE_W - 96, h: 260 }, local, font, 0);
       }
@@ -699,16 +783,16 @@ function drawSceneContent(
       const pop = 0.92 + 0.08 * easeOutBackSoft(local / 0.5);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-      ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.68, 178, 0, Math.PI * 2); ctx.fill();
+      const crad = Math.min(148, area.h * 0.30); ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.66, crad, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.68, 178, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOutQuint(Math.min(1, local / countSpan))); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.66, crad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOutQuint(Math.min(1, local / countSpan))); ctx.stroke();
       ctx.restore();
-      ctx.font = `${style.font.weight} ${230 * pop * s.textScale}px ${font}`;
+      ctx.font = `${style.font.weight} ${Math.min(200, crad * 1.35) * pop * s.textScale}px ${font}`;
       ctx.textAlign = 'center'; ctx.fillStyle = accent;
       ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 16;
-      ctx.fillText(shown + (pay.suffix || ''), cx, area.y + area.h * 0.68);
+      ctx.fillText(shown + (pay.suffix || ''), cx, area.y + area.h * 0.66);
       ctx.shadowBlur = 0;
       break;
     }
@@ -716,7 +800,7 @@ function drawSceneContent(
       const bars = (pay.bars && pay.bars.length ? pay.bars
         : [{ label: 'আগে', value: pay.direction === 'down' ? 85 : 30 }, { label: 'এখন', value: pay.direction === 'down' ? 30 : 90 }]).slice(0, 5);
       drawLines(ctx, s, scene, area, local, font, 0);
-      const chartY = area.y + 190, chartH = Math.max(240, area.h - 300);
+      const chartY = area.y + 165, chartH = Math.max(140, area.h - 255);
       const bw = Math.min(110, (area.w - 40) / bars.length - 26);
       const maxV = Math.max(...bars.map((b) => b.value), 1);
       ctx.save(); ctx.strokeStyle = c.border; ctx.lineWidth = 1;
@@ -735,10 +819,10 @@ function drawSceneContent(
       break;
     }
     case 'toggle': {
-      drawLines(ctx, s, scene, area, local, font, 0);
+      const tLinesH = drawLines(ctx, s, scene, area, local, font, 0);
       const flip = easeInOutCubic((p - 0.38) / 0.24);
       const on = flip > 0.5;
-      const tw = 340, th = 168, tx = cx - tw / 2, ty = area.y + area.h * 0.52;
+      const tw = 310, th = 146, tx = cx - tw / 2, ty = area.y + Math.max(96, tLinesH) + 28;
       ctx.fillStyle = lerpColor(c.surface.startsWith('#') ? c.surface : '#333333', accent.startsWith('#') ? accent : '#C6F01C', flip);
       rr(ctx, tx, ty, tw, th, th / 2); ctx.fill();
       ctx.strokeStyle = c.border; ctx.lineWidth = 2; ctx.stroke();
@@ -759,7 +843,7 @@ function drawSceneContent(
       const count = Math.min(5, Math.max(2, pay.count || lineLabels.length || 3));
       const words = scene.transcript.split(/\s+/).filter(Boolean);
       const per = Math.max(1, Math.ceil(words.length / count));
-      const gapS = 20;
+      const gapS = 16;
       const cardHS = Math.min(190, (area.h - gapS * (count - 1)) / count);
       let y = area.y + Math.max(0, (area.h - (cardHS * count + gapS * (count - 1))) / 2);
       for (let i = 0; i < count; i++) {
@@ -786,15 +870,15 @@ function drawSceneContent(
       const nodes = (pay.nodes && pay.nodes.length ? pay.nodes
         : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 5);
       const headH = drawLines(ctx, s, scene, area, local, font, 0);
-      const cy = Math.min(area.y + area.h - 190, area.y + headH + 235);
-      const rx = Math.min(205, area.w / 2 - 86), ry = 148;
+      const cy = Math.min(area.y + area.h - 165, area.y + headH + 185);
+      const rx = Math.min(195, area.w / 2 - 82), ry = 105;
       const pts = nodes.map((_, i) => {
         if (nodes.length === 1) return { x: cx, y: cy };
         if (nodes.length === 2) return { x: cx + (i === 0 ? -rx : rx), y: cy };
         const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
         return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
       });
-      const nodeR = 54;
+      const nodeR = 46;
       // Line centre theke node edge porjonto — label-er upor diye na
       pts.forEach((pt, i) => {
         const lp = easeOutQuint((local - i * 0.12) / 0.5);
@@ -821,14 +905,15 @@ function drawSceneContent(
         // Label pill: britto-r niche, screen-er vitore clamp, lekha kata na
         ctx.font = `700 ${25 * s.textScale}px ${font}`;
         const labelLines = wrapLines(ctx, node.label, 168).slice(0, 2);
-        const lw = Math.min(196, Math.max(...labelLines.map((l) => ctx.measureText(l).width)) + 30);
+        const lw = Math.min(220, Math.max(...labelLines.map((l) => ctx.measureText(l).width)) + 64);
         const lh = labelLines.length * 32 + 16;
         const lx = Math.min(Math.max(12, pts[i].x - lw / 2), STAGE_W - lw - 12);
         const ly = Math.min(pts[i].y + nodeR + 12, STAGE_H - lh - 26);
         ctx.fillStyle = c.surface; rr(ctx, lx, ly, lw, lh, 16); ctx.fill();
         ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'center';
-        labelLines.forEach((l, li) => ctx.fillText(l, lx + lw / 2, ly + lh / 2 + (li - (labelLines.length - 1) / 2) * 32));
+        drawNodeIcon(ctx, node.icon, lx + 24, ly + lh / 2, 13, accent, font);
+        labelLines.forEach((l, li) => ctx.fillText(l, lx + lw / 2 + 17, ly + lh / 2 + (li - (labelLines.length - 1) / 2) * 32));
         ctx.restore();
       });
       break;
@@ -836,7 +921,7 @@ function drawSceneContent(
     case 'checks': {
       const rows = (pay.rows && pay.rows.length ? pay.rows
         : [{ text: scene.transcript || 'সঠিক উত্তর', ok: true }]).slice(0, 5);
-      const gap = 22;
+      const gap = 16;
       const cardH = Math.min(210, (area.h - gap * (rows.length - 1)) / rows.length);
       let y = area.y + Math.max(0, (area.h - (cardH * rows.length + gap * (rows.length - 1))) / 2);
       rows.forEach((row, i) => {
@@ -878,9 +963,9 @@ function drawSceneContent(
       break;
     }
     case 'crowd': {
-      drawLines(ctx, s, scene, area, local, font, 0);
+      const crowdLinesH = drawLines(ctx, s, scene, area, local, font, 0);
       const vanish = pay.crowd === 'vanish';
-      const cols = 7, rowsN = 5;
+      const cols = 7, rowsN = 4;
       for (let r = 0; r < rowsN; r++) {
         for (let col = 0; col < cols; col++) {
           const i = r * cols + col;
@@ -888,7 +973,7 @@ function drawSceneContent(
           if (fade <= 0) continue;
           const x = area.x + 40 + col * ((area.w - 80) / (cols - 1));
           const wave = Math.sin(local * 5 + col * 0.8 + r) * 12;
-          const y = area.y + 250 + r * 82 + wave;
+          const y = area.y + Math.max(110, crowdLinesH) + 62 + r * 66 + wave;
           ctx.save(); ctx.globalAlpha *= fade;
           ctx.fillStyle = i % 5 === 0 ? accent : c.muted;
           ctx.beginPath(); ctx.arc(x, y - 16, 16, 0, Math.PI * 2); ctx.fill();
@@ -899,13 +984,13 @@ function drawSceneContent(
       break;
     }
     case 'compose': {
-      drawLines(ctx, s, scene, area, local, font, 0);
+      const compLinesH = drawLines(ctx, s, scene, area, local, font, 0);
       const full = pay.text || scene.transcript || '';
       const graphemes = Array.from(full); // Bangla conjunct bhangbe na
       const typed = graphemes.slice(0, Math.floor(graphemes.length * clamp01(p * 1.6))).join('');
       const sent = p > 0.78;
-      const by = area.y + area.h * 0.5;
-      card(ctx, s, area.x, by, area.w, 170);
+      const by = area.y + Math.max(96, compLinesH) + 24;
+      card(ctx, s, area.x, by, area.w, 150);
       ctx.fillStyle = c.fg; ctx.textAlign = 'left';
       ctx.font = `600 ${30 * s.textScale}px ${font}`;
       const lines = wrapLines(ctx, typed + (sent ? '' : '|'), area.w - 150);

@@ -9,3 +9,10 @@ Notun template add korte code change lagbe na:
    sound dekhe config-e boshao. Missing field fallback hobe.
 4. Runtime-eo hobe: `importStyleJson(json)` / `registerStyle(config)`
    (`template: true` dile card-e dekhabe, na dile vitore thakbe).
+
+## Skill system (ready)
+`TEMPLATE_SKILLS` (`src/cutmaster/templates/index.ts`): motion,
+typography, sfx, word-icon, framing, overlay, mobile-frame,
+silence. Notun template-e `skills: [...]` likhe dile kon skill
+kothay kaj korbe seta ready thakbe. Prottek din notun template
+bananor somoy reference video theke skill list sajiye config boshao.

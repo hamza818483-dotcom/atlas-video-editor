@@ -476,7 +476,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     () => buildCutPrompt({ parts: Math.max(1, parts.length), styleId }),
     [parts.length, styleId]);
 
-  const finishScenes = useCallback((next: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
+  const finishScenes = useCallback((rawNext: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
+    // Majhari change: beshir bhag full, majhe ring, majhe majhe
+    // mobile frame-e choto (5 scene-e 1 bar, full type-ei).
+    const next = rawNext.map((sc, i) => i === 0 ? sc
+      : i % 5 === 4 && sc.type === 'full' ? { ...sc, layout: 'mobile' as const, layoutName: 'reels-screen' }
+      : i % 5 === 2 ? { ...sc, layout: 'ring' as const, layoutName: undefined,
+          payload: i % 10 === 7 ? { ...sc.payload, position: 'top' as const } : sc.payload }
+      : { ...sc, layout: 'full' as const, layoutName: sc.layoutName === 'reels-screen' ? undefined : sc.layoutName });
     setScenes(next); setWords(timed); setWarnings(warns);
     setSelectedId(next[0]?.id || null); setStep(2); setTime(0);
     if (videoRef.current) videoRef.current.currentTime = 0;
@@ -671,7 +678,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       drawSceneFrame(ctx, {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
-        accent: scene?.accent || st.accent, framing: st.framing, words: st.words,
+        accent: st.accent, framing: st.framing, words: st.words, // ek screen ek style
         showSubtitle: st.showSubtitle, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
@@ -1116,10 +1123,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         pushHistory();
         setReshuffle((n) => n + 1);
         setScenes((prev) => prev.map((sc, i) => (
-          // Ghono ghono choto-boro na: beshir bhag full overlay, majhe majhe box
-          i % 3 === 2
-            ? { ...sc, layout: 'ring' as const, layoutName: undefined }
-            : { ...sc, layout: 'full' as const, layoutName: 'full-screen' }
+          i % 5 === 4 && sc.type === 'full'
+            ? { ...sc, layout: 'mobile' as const, layoutName: 'reels-screen' }
+            : i % 5 === 2
+              ? { ...sc, layout: 'ring' as const, layoutName: undefined }
+              : { ...sc, layout: 'full' as const, layoutName: 'full-screen' }
         )));
         setNote('Laying out the scenes… Same style, arranged differently');
       }}>Same style, arranged differently</button>)}
@@ -1338,51 +1346,25 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </li>
         ))}
       </ol>
-      {note && <p role="status" className="text-[13px] font-medium">{note}</p>}
+      {/* habijabi toast lekha bad (user) */}
       {busy && <p className="text-[13px] muted">{busy}</p>}
 
       {step === 0 && (
         <div className="space-y-3">
-          <section className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Start">
-            <h2 className="cm-headline">Talking video in.<br />Finished reel out.</h2>
-            <p className="muted text-sm">Drop a video, choose a style, and it builds itself. Word by word captions, jump cuts, motion graphics, b-roll. Nothing to install, nothing to upload.</p>
-            <p className="muted text-[12px]">Free to start · No watermark · Works in your browser · বাংলা + English · Your video never leaves this device</p>
-          </section>
-
           <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="New video">
-            <h3 className="section-title">New</h3>
-            <label className="btn flex min-h-[56px] cursor-pointer items-center justify-center text-base">
-              New video
-              <input ref={newVideoInputRef} type="file" accept="video/*" className="hidden" aria-label="New video file"
-                onChange={(e) => { acceptFile(e.target.files?.[0], false, true); e.target.value = ''; }} />
-            </label>
-            <p className="muted text-[12px]">Site data cap {Math.round(MAX_SAVED_BYTES / 1048576)} MB.</p>
+            <h3 className="section-title">Edit a video</h3>
+            <button type="button" className="btn min-h-[56px] w-full text-base"
+              onClick={() => document.getElementById('cm-style')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              Edit a video
+            </button>
           </section>
 
-          <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
-            <h3 className="section-title">Saved</h3>
-            {savedProjects.length === 0 ? (
-              <p className="muted text-sm">Saved kaj nai — New video diye shuru korun.</p>
-            ) : savedProjects.map((item) => (
-              <div key={item.id} className="cm-saved-row">
-                <button type="button" className="cm-saved-main" onClick={() => void openSavedProject(item)}
-                  aria-label={`Open saved edit ${item.title}`}>
-                  <b>{item.title}</b>
-                  <span className="muted">{item.fileName} · {(item.fileSize / 1048576).toFixed(1)} MB</span>
-                  <span className="muted">{new Date(item.updatedAt).toLocaleString()} · {item.sceneCount} scene · {item.hasJson ? 'JSON saved' : 'JSON nai'}{item.needsVideo ? ' · video abar select korte hobe' : ''}</span>
-                </button>
-                <button type="button" className="btn2" aria-label={`Delete saved edit ${item.title}`}
-                  onClick={() => void removeSavedProject(item.id)}>Delete</button>
-              </div>
-            ))}
-          </section>
-
-          <section className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Style">
+          <section id="cm-style" className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Style">
             <h3 className="section-title">Edit Video</h3>
             {stylePicker()}
           </section>
 
-          <section className="card cm-segment space-y-4 p-4 sm:p-6" aria-label="Video and frame">
+          <section id="cm-upload" className="card cm-segment space-y-4 p-4 sm:p-6" aria-label="Video and frame">
             <label className="cm-drop">
               <span className="text-base font-bold">{file ? 'Choose another video' : 'Drop your video here'}</span>
               <span className="muted text-sm">or click to choose — one person talking, upright 9:16 works best</span>
@@ -1411,6 +1393,28 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               </>
             )}
           </section>
+
+          <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
+            <h3 className="section-title">Saved</h3>
+            {savedProjects.length === 0 ? (
+              <p className="muted text-sm">Saved kaj nai.</p>
+            ) : [...savedProjects].sort((a, b) => b.updatedAt - a.updatedAt).map((item, si) => (
+              <div key={item.id} className="cm-saved-row">
+                <button type="button" className="cm-saved-main" onClick={() => void openSavedProject(item)}
+                  aria-label={`Open saved edit ${item.title}`}>
+                  <b>{si + 1}. {item.title}</b>
+                  <span className="muted">{new Date(item.updatedAt).toLocaleString()} · {item.sceneCount} scene · {item.hasJson ? 'JSON saved' : 'JSON nai'}{item.needsVideo ? ' · video abar select korte hobe' : ''}</span>
+                </button>
+                <div className="flex flex-col gap-2">
+                  <button type="button" className="btn flex-1" aria-label={`Edit saved ${item.title}`}
+                    onClick={() => void openSavedProject(item)}>Edit</button>
+                  <button type="button" className="btn2 flex-1" aria-label={`Delete saved edit ${item.title}`}
+                    onClick={() => { if (window.confirm(`Delete "${item.title}"?`)) void removeSavedProject(item.id); }}>Delete</button>
+                </div>
+              </div>
+            ))}
+          </section>
+
         </div>
       )}
 
@@ -1520,6 +1524,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 Make {exportKind}
               </button>
             </div>
+            <p className="muted truncate text-[13px]">{file?.name || projectTitle} · Scene {(activeScene?.index ?? 0) + 1}/{scenes.length} · {style.name}</p>
             {preview}
             <div className="flex items-center gap-3">
               <button type="button" className="cm-play" onClick={togglePlay} disabled={!url}

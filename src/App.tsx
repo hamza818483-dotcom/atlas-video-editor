@@ -27,10 +27,10 @@ export default function App() {
           onClick={() => window.dispatchEvent(new CustomEvent('atlas-editor-menu'))}>
           <span /><span /><span />
         </button>
-        <button type="button" className="flex items-center gap-3 text-left" aria-label="ATLAS Video Editor home"
+        <button type="button" className="flex min-w-0 items-center gap-2 text-left" aria-label="ATLAS Video Editor home"
           onClick={() => window.dispatchEvent(new CustomEvent('atlas-editor-home'))}>
-          <img src="/logo-icon.webp" width={36} height={36} alt="" className="rounded-lg" />
-          <h1 className="text-[16px] font-bold leading-tight">ATLAS Video Editor</h1>
+          <img src="/logo-icon.webp" width={28} height={28} alt="" className="rounded-lg" />
+          <h1 className="whitespace-nowrap text-[14px] font-bold leading-none">ATLAS Video Editor</h1>
         </button>
         <span className="chip" style={{ marginLeft: 'auto', borderColor: styleAccent, color: styleAccent }}>{styleName} · FREE</span>
         <button className="btn2" aria-label="Day night toggle" aria-pressed={theme === 'light'}

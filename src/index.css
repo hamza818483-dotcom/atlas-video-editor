@@ -70,10 +70,10 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 
 /* Style card: shudhu CutMaster 5ta — Reel Edit FREE, baki Premium */
 /* Ek row-te 4ta card (5ta style = 4 + 1), shob screen-e */
-.cm-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.cm-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
 .cm-style-card { position: relative; overflow: hidden; padding: 0; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-raised); color: var(--text-primary); text-align: left; cursor: pointer; }
 .cm-style-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.cm-style-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 4 / 3; padding: 8px; overflow: hidden; }
+.cm-style-preview { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; aspect-ratio: 3 / 4; padding: 10px; overflow: hidden; }
 .cm-style-card .cm-style-preview > span:nth-child(1) { font-size: clamp(8px, 2.4vw, 11px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm-style-card .cm-style-preview > span:nth-child(2) { font-size: clamp(13px, 4.2vw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm-style-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px; font-size: clamp(11px, 3vw, 14px); font-weight: 700; }

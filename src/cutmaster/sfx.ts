@@ -55,7 +55,21 @@ export function sfxForScene(scene: ResolvedScene, isFirst: boolean): SfxEvent[] 
     default:
       ev.push({ at: scene.start + 0.03, kind: 'pop', gain: 0.55 });
   }
-  return ev;
+  // Word relevant SFX: unnati riser, poriborton whoosh+click,
+  // free/sothik ding, bhul sweep, platform pop. Max 2/scene.
+  const words = (scene.lines || []).flatMap((l: any) => l.words.map((w: any) => String(w.t).toLowerCase()));
+  const total = Math.max(1, words.length);
+  let added = 0;
+  words.forEach((w: string, i: number) => {
+    if (added >= 2) return;
+    const when = scene.start + span * (0.15 + 0.7 * (i / total));
+    if (['উন্নতি','উন্নত','বৃদ্ধি','বাড়বে','growth'].includes(w)) { ev.push({ at: when, kind: 'riser', gain: 0.5, pitch: 1.2 }); added++; }
+    else if (['পরিবর্তন','বদল','change'].includes(w)) { ev.push({ at: when, kind: 'whoosh', gain: 0.5 }); ev.push({ at: when + 0.18, kind: 'click', gain: 0.7 }); added++; }
+    else if (['ফ্রি','free','সঠিক'].includes(w)) { ev.push({ at: when, kind: 'ding', gain: 0.6, pitch: 1.15 }); added++; }
+    else if (w === 'ভুল') { ev.push({ at: when, kind: 'sweep', gain: 0.5 }); added++; }
+    else if (['facebook','youtube','whatsapp','instagram','tiktok','telegram','ফেসবুক','ইউটিউব'].includes(w)) { ev.push({ at: when, kind: 'pop', gain: 0.55, pitch: 1.2 }); added++; }
+  });
+  return ev.sort((a, b) => a.at - b.at);
 }
 export function sfxSchedule(scenes: ResolvedScene[]): SfxEvent[] {
   return scenes.flatMap((s, i) => sfxForScene(s, i === 0)).sort((a, b) => a.at - b.at);
