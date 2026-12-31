@@ -1095,16 +1095,19 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 5);
+  assert.equal(v.latestVersionCode, 6);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="5"/);
-  assert.match(manifest, /android:versionName="1\.4"/);
+  assert.match(manifest, /android:versionCode="6"/);
+  assert.match(manifest, /android:versionName="1\.5"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   assert.match(java, /app-version\.json/);
   assert.match(java, /New update ache/);
   assert.match(java, /dismissedUpdateVersion/);
   assert.doesNotMatch(java, /lastPopupDay/); assert.match(java, /onResume/); assert.match(java, /downloadAndInstall/);
+  // Send primary ACTION_SEND_MULTIPLE audio+prompt.txt (website share proof)
+  assert.match(java, /Primary: ACTION_SEND_MULTIPLE audio \+ prompt\.txt/);
+  assert.match(java, /streams\.add\(uri\); streams\.add\(puri\);/);
   assert.match(java, /appVersionCode\(\)/);
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /app-version\.json/);

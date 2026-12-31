@@ -559,21 +559,25 @@ public class MainActivity extends Activity {
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("ATLAS prompt", prompt));
                 });
                 saveToDownloads(f, mime == null || mime.isEmpty() ? "audio/wav" : mime);
-                // Primary: single audio file + prompt text (Gemini share
-                // filter-e shobcheye beshi chance). Multiple fallback niche.
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType("audio/*");
-                i.putExtra(Intent.EXTRA_STREAM, uri);
+                // Primary: ACTION_SEND_MULTIPLE audio + prompt.txt dui
+                // file eksathe — website share sheet-e hubuhu ei payload
+                // Gemini-te geche (user proof 2026-12-31 18:59).
+                // Single-audio route-e prompt hariye jeto, tai multiple
+                // primary, single shudhu fallback.
+                java.util.ArrayList<Uri> streams = new java.util.ArrayList<>();
+                streams.add(uri); streams.add(puri);
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.setType("*/*");
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
                 i.putExtra(Intent.EXTRA_TEXT, prompt);
                 i.putExtra(Intent.EXTRA_SUBJECT, prompt);
                 i.putExtra(Intent.EXTRA_TITLE, "ATLAS reel audio + prompt");
                 i.putExtra(Intent.EXTRA_HTML_TEXT, prompt);
-                // ClipData-te text + file dui-i: kichu app EXTRA_TEXT na
-                // porleo ClipData text pore. Gemini file thakle text
-                // ignore kore (phone test 2026-12-31) — tai clipboard
-                // backup + long-press paste toast-i nishchit route.
+                // ClipData-te text + dui file: grant + kichu app
+                // EXTRA_TEXT na porleo ClipData pore.
                 ClipData clip = ClipData.newPlainText("ATLAS prompt", prompt);
                 clip.addItem(new ClipData.Item(uri));
+                clip.addItem(new ClipData.Item(puri));
                 i.setClipData(clip);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (pkg != null && !pkg.isEmpty()) {
@@ -585,18 +589,18 @@ public class MainActivity extends Activity {
                 }
                 String mb = String.format(java.util.Locale.US, "%.1f", f.length() / 1048576.0);
                 runOnUiThread(() -> {
-                    toast("Audio attached. Prompt chat box-e na ashle long press > Paste, tarpor Send");
+                    toast("Audio + prompt.txt attached. Tarpor Send chapben");
                     try { startActivity(i); }
                     catch (ActivityNotFoundException e) {
                         try {
-                            java.util.ArrayList<Uri> streams = new java.util.ArrayList<>();
-                            streams.add(uri); streams.add(puri);
-                            Intent single = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                            single.setType("*/*");
-                            single.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+                            // Fallback: single audio + prompt text.
+                            Intent single = new Intent(Intent.ACTION_SEND);
+                            single.setType("audio/*");
+                            single.putExtra(Intent.EXTRA_STREAM, uri);
                             single.putExtra(Intent.EXTRA_TEXT, prompt);
-                            ClipData c2 = new ClipData("ATLAS", new String[]{"*/*"}, new ClipData.Item(uri));
-                            c2.addItem(new ClipData.Item(puri));
+                            single.putExtra(Intent.EXTRA_SUBJECT, prompt);
+                            ClipData c2 = ClipData.newPlainText("ATLAS prompt", prompt);
+                            c2.addItem(new ClipData.Item(uri));
                             single.setClipData(c2);
                             single.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                             if (pkg != null && !pkg.isEmpty()) single.setPackage(pkg);
