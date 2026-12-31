@@ -519,14 +519,23 @@ export function punchMoment(scene: ResolvedScene | null, words: TimedCutWord[] =
 }
 /** Punch zoom factor: 0.16s-e 1.16 porjonto uthe, ektu dhore,
  *  0.9s-e smooth back — jhatka na, speech moment sync. */
+export const PUNCH_PEAK = 1.6; // Sabbir frame spec: punch 1.6-2x
 export function punchZoomFactor(scene: ResolvedScene | null, local: number, words: TimedCutWord[] = []): number {
   const at = punchMoment(scene, words);
   if (at == null) return 1;
   const d = local - at;
-  if (d < 0 || d > 0.95) return 1;
-  const up = easeOutQuint(d / 0.16);
-  const down = d < 0.45 ? 1 : 1 - easeInOutSmoother((d - 0.45) / 0.5);
-  return 1 + 0.16 * up * down;
+  if (d < 0 || d > 0.92) return 1;
+  const hero = scene?.lines.some((l) => l.words.some((w) => w.x));
+  const peak = hero ? PUNCH_PEAK : 1.45; // Mohai counter/chart punch 1.6-1.8 range-er niche safe
+  const up = easeOutQuint(d / 0.12); // attack 120ms
+  const down = d < 0.57 ? 1 : 1 - easeInOutSmoother((d - 0.57) / 0.35); // hold 450ms, release 350ms
+  return 1 + (peak - 1) * up * down;
+}
+/** Mohai invert flash: payoff/end scene-er sesh 90ms, 2-3 frame. */
+export function invertFlash(scene: ResolvedScene | null, local: number, duration: number): boolean {
+  if (!scene || duration <= 0) return false;
+  const nearEnd = scene.end >= duration - 0.2;
+  return nearEnd && local >= (scene.end - scene.start) - 0.09;
 }
 /** Card wipe progress 0..1 (scene change-er prothom 0.55s). */
 export const CARD_WIPE_SEC = 0.55;
@@ -743,6 +752,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.restore();
     }
     const drawCrop = (m: VideoMode) => {
+      // Sabbir warm grade (Template 1): warm + saturation/contrast halka
+      if (isNormalTemplate(style)) { try { (ctx as any).filter = 'saturate(1.08) contrast(1.04) sepia(0.14)'; } catch { /* ignore */ } }
       if (style.classClip) {
         // Pura class screen majhkhane; relevant scene-e screen-er
         // ongsho zoom (marking centre dhore), voice background-e chole.
@@ -761,11 +772,12 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.save(); ctx.globalAlpha = 1 - morphT; drawCrop(prevMode); ctx.restore();
       ctx.save(); ctx.globalAlpha = morphT; drawCrop(mode); ctx.restore();
     } else drawCrop(mode);
+    try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
     if (!style.classClip && (mode === 'full' || prevMode === 'full')) {
       const shadeA = 0.66 * clamp01((rect.w * rect.h) / (STAGE_W * STAGE_H));
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
-      shade.addColorStop(1, `rgba(0,0,0,${shadeA})`);
+      shade.addColorStop(1, isNormalTemplate(style) ? `rgba(26,12,4,${shadeA})` : `rgba(0,0,0,${shadeA})`); // Sabbir warm scrim
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     }
     ctx.restore();
@@ -866,10 +878,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // sathei reveal hoy. Face/subtitle dhake na (content area-i).
     const wipeP = isNormalTemplate(style)
       ? cardWipeProgress(!!s.prevScene && s.prevScene.id !== scene.id, local) : 1;
-    const wipeOff = (1 - wipeP) * (area.w + 120);
+    const wipeOff = (1 - wipeP) * (area.h + 160); // Mohai wipe-UP (side na)
     if (wipeP < 1 && scene.type !== 'full') {
-      const wx = area.x - 10 + wipeOff, wy = area.y - 12, ww = area.w + 20, wh = area.h + 22;
+      const wx = area.x - 10, wy = area.y - 12 + wipeOff, ww = area.w + 20, wh = area.h + 22;
+      // Motion blur trail: pichone 2ta halka copy
+      for (const tr of [46, 24]) { ctx.save(); ctx.globalAlpha *= 0.16; ctx.fillStyle = 'rgba(24,28,54,0.9)'; rr(ctx, wx, wy + tr, ww, wh, 28); ctx.fill(); ctx.restore(); }
       ctx.save();
+      ctx.translate(wx + ww / 2, wy + wh / 2); ctx.rotate((1 - wipeP) * 3 * Math.PI / 180); ctx.translate(-(wx + ww / 2), -(wy + wh / 2)); // rotate 3deg settle 0
       ctx.shadowColor = 'rgba(0,0,0,0.52)'; ctx.shadowBlur = 26; ctx.shadowOffsetX = -14; ctx.shadowOffsetY = 12;
       const card = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
       card.addColorStop(0, 'rgba(24,28,54,0.92)');
@@ -922,15 +937,28 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     if (wipeP < 1 && scene.type !== 'full') {
       // Lekha card-er baire dekhabe na — card joto dhukbe, point toto reveal.
       ctx.save();
-      rr(ctx, drawArea.x - 10 + wipeOff, drawArea.y - 12, drawArea.w + 20, drawArea.h + 22, 28);
+      rr(ctx, drawArea.x - 10, drawArea.y - 12 + wipeOff, drawArea.w + 20, drawArea.h + 22, 28);
       ctx.clip();
-      ctx.translate(wipeOff * 0.35, 0);
+      ctx.translate(0, wipeOff * 0.35);
       drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
       ctx.restore();
     } else drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
     ctx.restore();
   }
 
+  // Sabbir circular wipe + Mohai invert flash (Template 1)
+  if (isNormalTemplate(style) && scene && !scene.hidden) {
+    const l0 = Math.max(0, s.time - scene.start);
+    if (s.prevScene && s.prevScene.id !== scene.id && scene.type !== 'full' && l0 < 0.28) {
+      const rp = easeOutQuint(l0 / 0.28);
+      ctx.save(); ctx.strokeStyle = 'rgba(249,115,22,0.85)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(STAGE_W / 2, STAGE_H * 0.42, 60 + rp * 520, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    if (invertFlash(scene, l0, s.duration)) {
+      ctx.save(); ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H); ctx.restore();
+    }
+  }
   // Class Shorts uporer banner: bame ATLAS logo icon shoho, majhe
   // boro Topic headline 2 line, keyword yellow, red underline
   // (example dec30_reel1 frame). Font colour changeable.
@@ -973,7 +1001,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         const scrimH = 300;
         const scrim = ctx.createLinearGradient(0, STAGE_H - scrimH, 0, STAGE_H);
         scrim.addColorStop(0, 'rgba(0,0,0,0)');
-        scrim.addColorStop(1, `rgba(0,0,0,${style.subtitle.scrimOpacity})`);
+        scrim.addColorStop(1, isNormalTemplate(style) ? `rgba(26,12,4,${Math.max(0.65, style.subtitle.scrimOpacity)})` : `rgba(0,0,0,${style.subtitle.scrimOpacity})`);
         ctx.fillStyle = scrim; ctx.fillRect(0, STAGE_H - scrimH, STAGE_W, scrimH);
       }
       const size = (style.classClip ? 48 : 40 * style.subtitle.size) * s.textScale;
@@ -1136,7 +1164,8 @@ function drawLines(
       return scene.payload?.position ? Math.min(st, 0.1 + i * 0.1) : st;
     }),
   );
-  const lineHeights = lines.map((line) => Math.max(...line.words.map((w) => base * (w.x ? 1.5 : w.k ? 1.24 : 0.94)), base) * 1.18);
+  const normalT = isNormalTemplate(style);
+  const lineHeights = lines.map((line) => Math.max(...line.words.map((w) => base * (w.x ? (normalT ? 2.1 : 1.5) : w.k ? 1.24 : normalT ? 0.82 : 0.94)), base) * 1.18);
   const totalH = lineHeights.reduce((a, b) => a + b, 0);
   const hFit = Math.min(1, Math.max(0.55, (area.h - yOffset) / Math.max(1, totalH)));
   let y = area.y + yOffset + lineHeights[0] * hFit * 0.58;
@@ -1159,7 +1188,7 @@ function drawLines(
   }
   let wordIdx = 0;
   lines.forEach((line, lineIdx) => {
-    const sizes = line.words.map((w) => base * hFit * (w.x ? 1.5 : w.k ? 1.24 : 0.94));
+    const sizes = line.words.map((w) => base * hFit * (w.x ? (normalT ? 2.1 : 1.5) : w.k ? 1.24 : normalT ? 0.82 : 0.94)); // Sabbir huge keyword 1.5-2.5x, small white
     const widths = line.words.map((w, i) => {
       ctx.font = `${style.font.weight} ${sizes[i]}px ${font}`;
       return ctx.measureText(w.t).width + 18; // word-er majhe inline icon na
@@ -1171,12 +1200,19 @@ function drawLines(
     line.words.forEach((w, i) => {
       const start = revealStarts[wordIdx++];
       const t = (local - start) / 0.34;
+      if (t <= 0 && normalT) {
+        // Karaoke dim: bola hoy nai word halka dim dekhabe
+        ctx.save(); ctx.globalAlpha *= 0.32; ctx.font = `${style.font.weight} ${sizes[i] * fit}px ${font}`;
+        ctx.textAlign = 'center'; ctx.fillStyle = w.x ? '#F97316' : '#FFFFFF';
+        ctx.fillText(w.t, x + (widths[i] * fit) / 2, y); ctx.restore();
+      }
       if (t > 0) {
         const e = easeOutBackSoft(t);
         const fade = easeOutQuint(t);
         const size = sizes[i] * fit * (0.88 + 0.12 * e);
         ctx.save();
         ctx.globalAlpha *= fade;
+        if (normalT) { try { (ctx as any).filter = `blur(${((1 - fade) * 7).toFixed(1)}px)`; } catch { /* fade-rise-blur */ } }
         ctx.font = `${style.font.weight} ${size}px ${font}`;
         ctx.textAlign = 'center';
         // Premium font (GPT glossy idea, skill-e saved): hero word-e
@@ -1187,7 +1223,12 @@ function drawLines(
         const bgCol = s.bgOverride || style.gradient.from;
         const lineColor = onBg ? contrastTextColor(bgCol, style.colors.fg) : '#FFFFFF';
         const heroColor = onBg ? readableAccent(accent, bgCol) : accent;
-        if (w.x && heroColor.startsWith('#') && !onBg) {
+        if (w.x && normalT) {
+          const fg2 = ctx.createLinearGradient(0, y - size * 0.55, 0, y + size * 0.55);
+          fg2.addColorStop(0, '#FFB25E'); fg2.addColorStop(1, '#F97316'); // Sabbir orange
+          ctx.fillStyle = fg2;
+          ctx.shadowColor = 'rgba(255,232,199,0.75)'; ctx.shadowBlur = 22; // Mohai cream glow
+        } else if (w.x && heroColor.startsWith('#') && !onBg) {
           const fg2 = ctx.createLinearGradient(0, y - size * 0.55, 0, y + size * 0.55);
           fg2.addColorStop(0, '#FFFFFF'); fg2.addColorStop(0.28, heroColor); fg2.addColorStop(1, heroColor);
           ctx.fillStyle = fg2;
@@ -1196,7 +1237,8 @@ function drawLines(
         ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
         const textCx = x + (widths[i] * fit) / 2;
         if (!onBg) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, textCx, y + (1 - fade) * 16); }
-        ctx.fillText(w.t, textCx, y + (1 - fade) * 16);
+        ctx.fillText(w.t, textCx, y + (1 - fade) * 24); // fade-rise 24px
+        try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
         ctx.restore();
       }
       x += widths[i] * fit;

@@ -11,10 +11,11 @@ export function sfxForScene(scene: ResolvedScene, isFirst: boolean, words: Timed
   const p = scene.payload || {};
   const at = (f: number) => scene.start + span * f;
   // Mohai card wipe SFX (Template 1): notun point-e card dhokar sweep.
-  if (!isFirst && scene.type !== 'full') ev.push({ at: scene.start, kind: 'sweep', gain: 0.5 });
+  if (isFirst) ev.push({ at: scene.start, kind: 'riser', gain: 0.4 }); // Mohai opening riser
+  if (!isFirst && scene.type !== 'full') ev.push({ at: scene.start, kind: 'sweep', gain: 0.5 }); // whoosh card wipe-up age
   // Sabbir punch zoom SFX: emphasis moment-e halka thump.
   const punch = punchMoment(scene, words);
-  if (punch != null) ev.push({ at: scene.start + punch, kind: 'thump', gain: 0.45 });
+  if (punch != null) ev.push({ at: scene.start + punch, kind: 'thump', gain: 0.6 });
   switch (scene.type) {
     case 'full':
       ev.push({ at: scene.start, kind: 'whoosh', gain: isFirst ? 0.3 : 0.6 });

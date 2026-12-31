@@ -1130,7 +1130,7 @@ test('Template 1 Normal: Sabbir punch zoom + Mohai card wipe', async () => {
   // Hero word bola-r moment-ei punch
   assert.equal(punchMoment(scene, words), 1.0);
   assert.equal(punchZoomFactor(scene, 0.5, words), 1);
-  assert.ok(punchZoomFactor(scene, 1.2, words) > 1.12);
+  assert.ok(punchZoomFactor(scene, 1.2, words) > 1.5); // Sabbir 1.6x peak
   assert.equal(punchZoomFactor(scene, 2.2, words), 1);
   // Hero nai + full scene = punch nai
   assert.equal(punchMoment({ ...scene, lines: [{ words: [{ t: 'a' }] }] }, words), null);
