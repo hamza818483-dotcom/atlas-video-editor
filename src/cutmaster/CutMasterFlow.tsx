@@ -155,6 +155,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [rendering, setRendering] = useState(false);
   const [renderPct, setRenderPct] = useState(0);
   const [download, setDownload] = useState<{ url: string; name: string; size: number; kind: 'MP4' | 'WebM' } | null>(null);
+  const [thumbHeadline, setThumbHeadline] = useState('');
+  const [thumbs, setThumbs] = useState<{ fb: string; yt: string } | null>(null);
   const [overlays, setOverlays] = useState<SceneOverlay[]>([]);
   const [overlayText, setOverlayText] = useState('');
   const [overlayScope, setOverlayScope] = useState<'scene' | 'whole'>('scene');
@@ -908,6 +910,55 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, keepSegments, duration, ensureAudio, exportRes, startMusic, stopMusic]);
+
+  /* Thumbnail: FB square (1080x1080) + YT portrait (1080x1920), poster
+   * frame + style gradient + headline in safe zone (top third stays
+   * clear of overlap, text never touches edges). */
+  const makeThumbs = useCallback(() => {
+    const frame = poster || videoRef.current;
+    if (!frame) { setNote('আগে ভিডিও দিন'); return; }
+    const headline = thumbHeadline.trim();
+    const render = (w: number, h: number) => {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d')!;
+      const fw = (frame as any).videoWidth || (frame as any).naturalWidth || w;
+      const fh = (frame as any).videoHeight || (frame as any).naturalHeight || h;
+      const cover = Math.max(w / fw, h / fh);
+      const dw = fw * cover, dh = fh * cover;
+      ctx.drawImage(frame as CanvasImageSource, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      // Depth: top/bottom gradient so headline always readable on any photo.
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.22, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.68, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      if (headline) {
+        // Safe zone: 8% margin each side, headline in lower-middle band.
+        const marginX = w * 0.08;
+        let size = h * 0.062;
+        ctx.font = `800 ${size}px ${style.font.display}`;
+        const maxW = w - marginX * 2;
+        const words = headline.split(/\s+/);
+        let lines: string[] = []; let cur = '';
+        for (const wd of words) { const next = cur ? cur + ' ' + wd : wd;
+          if (ctx.measureText(next).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = next; }
+        if (cur) lines.push(cur);
+        lines = lines.slice(0, 3);
+        const lineH = size * 1.22;
+        const totalH = lineH * lines.length;
+        let y = h * 0.78 - totalH / 2;
+        if (y + totalH > h * 0.93) y = h * 0.93 - totalH;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        lines.forEach((l, i) => {
+          ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 20;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(l, w / 2, y + lineH * i + lineH / 2);
+        });
+        ctx.shadowBlur = 0;
+      }
+      return cv.toDataURL('image/png');
+    };
+    setThumbs({ fb: render(1080, 1080), yt: render(1080, 1920) });
+  }, [poster, thumbHeadline, style.font.display]);
 
   const pushHistory = useCallback(() => {
     setHistory((h) => [...h.slice(-19), scenes]);
@@ -1739,7 +1790,26 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   <button className={exportRes === '1080' ? 'btn' : 'btn2'} onClick={() => setExportRes('1080')}>Full HD 1080×1920</button>
                   <button className={exportRes === '720' ? 'btn' : 'btn2'} onClick={() => setExportRes('720')}>HD 720×1280</button>
                 </div>
-                <button className="btn2 w-full" onClick={() => { setExportOpen(false); setRenderDone(null); }}>Change it again</button>
+                <div className="space-y-2 border-t pt-3 text-left">
+                  <label className="block text-xs">Thumbnail headline
+                    <input className="field w-full" value={thumbHeadline} placeholder="e.g. মাত্র ২ মার্ক"
+                      onChange={(e) => setThumbHeadline(e.target.value)} />
+                  </label>
+                  <button className="btn2 w-full" onClick={makeThumbs}>Make thumbnails (FB + YT)</button>
+                  {thumbs && (
+                    <div className="flex items-center justify-center gap-3">
+                      <a href={thumbs.fb} download="thumbnail-fb-square.png" className="flex flex-col items-center gap-1">
+                        <img src={thumbs.fb} alt="FB square thumbnail" style={{ width: 86, height: 86, borderRadius: 8, objectFit: 'cover' }} />
+                        <span className="text-xs underline">FB square</span>
+                      </a>
+                      <a href={thumbs.yt} download="thumbnail-yt-portrait.png" className="flex flex-col items-center gap-1">
+                        <img src={thumbs.yt} alt="YT portrait thumbnail" style={{ width: 54, height: 96, borderRadius: 8, objectFit: 'cover' }} />
+                        <span className="text-xs underline">YT portrait</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+                <button className="btn2 w-full" onClick={() => { setExportOpen(false); setRenderDone(null); setThumbs(null); }}>Change it again</button>
               </>
             )}
           </div>
