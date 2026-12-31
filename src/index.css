@@ -195,3 +195,17 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
    baki video screen pan-y — angul tanle page scroll hobe. */
 .cm-frame-handle{ position:absolute; z-index:4; touch-action:none; cursor:move; background:transparent; }
 .cm-el-hit{ position:absolute; z-index:5; transform:translate(-50%,-50%); min-height:56px; touch-action:none; cursor:move; background:transparent; }
+
+/* Source video display:none hole kichu Android-e canvas-e kalo frame
+   ashe — choto kore lukano, kintu rendered thake. */
+.cm-source-video{ position:absolute; width:2px; height:2px; opacity:0.01; pointer-events:none; }
+
+/* Video screen expand: 2 diker faka margin kom, pray full width
+   (user 2026-12-31 screenshot). Aspect 9:16 thik, scroll thik. */
+.cm-preview-col{ padding:12px 6px; }
+.cm-preview-wrap{ width:100%; max-width:620px; }
+@media (max-width:767px){
+  .cm-preview-col{ padding:10px 4px; border-radius:16px; }
+  section[aria-label="Video and frame"]{ padding:12px 4px; }
+  .cm-edit-grid{ gap:8px; }
+}

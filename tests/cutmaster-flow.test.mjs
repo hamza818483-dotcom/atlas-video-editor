@@ -377,7 +377,7 @@ test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
   assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
   assert.doesNotMatch(flow, /max-w-\[330px\]/);
   assert.match(css, /@media \(min-width: 768px\)/);
-  assert.match(css, /\.cm-preview-wrap \{ width: min\(100%, 620px\)/);
+  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
   assert.doesNotMatch(css, /grid-template-columns: minmax\(340px, 46%\)/);
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /overflow-x: clip/);
@@ -741,4 +741,23 @@ test('Class Shorts asol format: class video majhkhane, blur bg, topic upore, kot
   assert.match(d, /classClip: true|style\.classClip/);
   const tpl = readFileSync('src/cutmaster/templates/index.ts','utf8');
   assert.match(tpl, /classClip: true/);
+});
+
+test('preview kalo na: canvas remount-e notun ctx, hidden video na, draw fallback', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(flow, /ctxCanvasRef\.current !== canvas/, 'remount hole notun ctx, detached canvas-e aka na');
+  assert.doesNotMatch(flow, /desynchronized: true/, 'Android kalo frame karon bad');
+  assert.match(flow, /contextlost/, 'context hariye gele recover');
+  assert.match(flow, /cm-source-video/);
+  assert.doesNotMatch(flow, /<video ref=\{videoRef\}[^>]*className="hidden"/, 'hidden video frame kalo');
+  assert.match(css, /\.cm-source-video\{[^}]*opacity:0\.01/);
+  assert.match(flow, /Draw fail holeo kalo na/);
+});
+
+test('video screen expand: 2 dike faka kom, pray full width', () => {
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(css, /\.cm-preview-col\{ padding:10px 4px/);
+  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
+  assert.match(css, /aspect-ratio: 9 \/ 16/);
 });

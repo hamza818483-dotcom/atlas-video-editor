@@ -195,6 +195,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const overlaysLiveRef = useRef<SceneOverlay[]>([]);
   const sfxCacheRef = useRef<{ scenes: unknown; sched: ReturnType<typeof sfxSchedule> } | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const ctxCanvasRef = useRef<HTMLCanvasElement | null>(null); // canvas remount hole notun ctx, nahole kalo preview
   const downPosRef = useRef<{x:number;y:number}|null>(null);
   const analyzedKeyRef = useRef('');
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -695,8 +696,17 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       raf = requestAnimationFrame(draw);
       const canvas = canvasRef.current, v = videoRef.current;
       if (!canvas || !v) return;
-      // alpha:false + desynchronized = phone-e kom latency, smooth frame
-      ctxRef.current ??= canvas.getContext('2d', { alpha: false, desynchronized: true } as CanvasRenderingContext2DSettings);
+      // Canvas remount (step change / refresh restore) hole ager
+      // detached canvas-er ctx-e akle notun preview puro kalo thake
+      // (thumbnail thik, preview kalo bug). Canvas bodlale notun ctx.
+      // desynchronized bad: kichu Android-e kalo/stale frame dito.
+      if (ctxCanvasRef.current !== canvas || !ctxRef.current) {
+        ctxCanvasRef.current = canvas;
+        ctxRef.current = canvas.getContext('2d', { alpha: false } as CanvasRenderingContext2DSettings);
+        canvas.addEventListener('contextlost', (ev) => {
+          ev.preventDefault(); ctxRef.current = null; ctxCanvasRef.current = null;
+        }, { once: true });
+      }
       const ctx = ctxRef.current;
       if (!ctx) return;
       const st = stateRef.current;
@@ -735,6 +745,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         }
       }
       const sceneIdx = scene ? st.scenes.indexOf(scene) : -1;
+      try {
       drawSceneFrame(ctx, {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
@@ -746,6 +757,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         subtitleOffset: (st.voiceSync || 0) / 100,
         framingGuide: st.step === 0 && !!st.poster,
       });
+      } catch {
+        // Draw fail holeo kalo na: poster/video frame cover kore dao
+        try {
+          ctx.fillStyle = '#10162E'; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+          const src = st.poster || (v.readyState >= 2 ? v : null);
+          if (src) ctx.drawImage(src, 0, 0, STAGE_W, STAGE_H);
+        } catch { /* ignore */ }
+      }
       prevTimeRef.current = t;
       setTime((prev) => (Math.abs(prev - t) > 0.08 ? t : prev));
       if (rendering && outDur > 0) {
@@ -1519,7 +1538,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             onClick={() => newVideoInputRef.current?.click()}>Select video</button>
         </section>
       )}
-      <video ref={videoRef} src={url || undefined} playsInline preload="auto" className="hidden"
+      <video ref={videoRef} src={url || undefined} playsInline preload="auto" className="cm-source-video" aria-hidden
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onLoadedMetadata={(e) => {
           const d = e.currentTarget.duration || 0;
