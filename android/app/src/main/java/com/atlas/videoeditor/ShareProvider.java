@@ -21,7 +21,17 @@ public class ShareProvider extends ContentProvider {
         String name = uri.getLastPathSegment();
         if (name == null) return null;
         name = new File(name).getName(); // path traversal bondho
-        return new File(new File(getContext().getCacheDir(), "shared"), name);
+        File f = new File(new File(getContext().getCacheDir(), "shared"), name);
+        if (f.exists()) return f;
+        // Update APK app-er external Downloads-e thake — installer-ke
+        // ekhan thekei content URI diye porano hoy.
+        File ext = getContext().getExternalFilesDir(
+                android.os.Environment.DIRECTORY_DOWNLOADS);
+        if (ext != null) {
+            File apk = new File(ext, name);
+            if (apk.exists()) return apk;
+        }
+        return f;
     }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode)
@@ -42,6 +52,8 @@ public class ShareProvider extends ContentProvider {
             if (dot > 0) {
                 if (name.toLowerCase().endsWith(".wav")) return "audio/wav";
                 if (name.toLowerCase().endsWith(".txt")) return "text/plain";
+                if (name.toLowerCase().endsWith(".apk"))
+                    return "application/vnd.android.package-archive";
                 String mime = MimeTypeMap.getSingleton()
                         .getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase());
                 if (mime != null) return mime;

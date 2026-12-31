@@ -18,6 +18,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.database.Cursor;
 import android.provider.MediaStore.Files;
 import android.util.Base64;
 import android.view.Gravity;
@@ -65,6 +67,8 @@ public class MainActivity extends Activity {
     private Uri cameraUri;
     private int dismissedUpdateVersion = 0;
     private long lastUpdateCheck = 0;
+    private String pendingUpdateUrl = null;
+    private boolean awaitingInstallPermission = false;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -82,7 +86,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.4");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -162,34 +166,88 @@ public class MainActivity extends Activity {
         // update check, na hole popup miss hoy.
         if (web != null) web.evaluateJavascript(
                 "window.dispatchEvent(new Event('atlas-check-update'))", null);
+        if (awaitingInstallPermission && pendingUpdateUrl != null) {
+            awaitingInstallPermission = false;
+            String url = pendingUpdateUrl;
+            pendingUpdateUrl = null;
+            if (Build.VERSION.SDK_INT < 26
+                    || getPackageManager().canRequestPackageInstalls()) {
+                startUpdateDownload(url);
+            } else {
+                toast("Install permission na dile update install hobe na — Update abar chapben");
+            }
+        }
         checkForUpdate();
     }
 
+    /* LMS-er moto update system (user order 2026-12-31): Update chaple
+     * download, download sesh holei install popup auto. LMS theke neya
+     * lesson: Intent.createChooser() FLAG_GRANT_READ_URI_PERMISSION
+     * propagate kore na, Samsung installer chup kore bondho hoye jay —
+     * tai direct ACTION_VIEW + ClipData grant, chooser na. Install
+     * intent fail hole LMS-er external browser flow fallback. */
     private void downloadAndInstall(String apkUrl) {
+        if (apkUrl == null || apkUrl.isEmpty()) apkUrl = EDITOR_URL + "atlas-video-editor.apk";
+        // Unknown sources permission na thakle install intent chup kore
+        // fail kore (popup ashe na) — age settings-e niye permission nao,
+        // fire ashle onResume theke download+install cholbe.
+        if (Build.VERSION.SDK_INT >= 26
+                && !getPackageManager().canRequestPackageInstalls()) {
+            pendingUpdateUrl = apkUrl;
+            awaitingInstallPermission = true;
+            toast("Install permission din — settings khulche, Allow kore fire ashun");
+            try {
+                Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(s);
+            } catch (ActivityNotFoundException e) {
+                awaitingInstallPermission = false;
+                openExternalDownload(apkUrl);
+            }
+            return;
+        }
+        startUpdateDownload(apkUrl);
+    }
+
+    private void startUpdateDownload(String apkUrl) {
         try {
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = new File(getCacheDir(), "shared");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            File dest = new File(dir, "atlas-video-editor-update.apk");
+            //noinspection ResultOfMethodCallIgnored
+            if (dest.exists()) dest.delete(); // purono file-e rename/atka na
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(apkUrl));
             r.setMimeType("application/vnd.android.package-archive");
             r.setTitle("ATLAS Video Editor update");
             r.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
-                    "atlas-video-editor.apk");
+            r.setDestinationUri(Uri.fromFile(dest));
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             long id = dm.enqueue(r);
-            toast("Update download hocche...");
+            toast("Update download hocche — sesh holei install popup ashbe");
             android.content.BroadcastReceiver rcv = new android.content.BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent in) {
                     if (in.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
                     try { unregisterReceiver(this); } catch (Exception ignored) { }
-                    Uri file = dm.getUriForDownloadedFile(id);
-                    if (file == null) { toast("Download hoy ni — abar try korun"); return; }
-                    Intent install = new Intent(Intent.ACTION_VIEW);
-                    install.setDataAndType(file, "application/vnd.android.package-archive");
-                    install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { startActivity(install); }
-                    catch (ActivityNotFoundException e) {
-                        toast("Downloads theke atlas-video-editor.apk install korun");
+                    int status = -1;
+                    try (Cursor cur = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                        if (cur != null && cur.moveToFirst()) {
+                            status = cur.getInt(cur.getColumnIndexOrThrow(
+                                    DownloadManager.COLUMN_STATUS));
+                        }
+                    } catch (Exception ignored) { }
+                    if (status == DownloadManager.STATUS_SUCCESSFUL
+                            && dest.exists() && dest.length() > 10000) {
+                        installApk(dest, apkUrl);
+                    } else {
+                        runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Update download hoy ni")
+                                .setMessage("Internet check kore abar try korun.")
+                                .setPositiveButton("Abar try", (d, w) -> downloadAndInstall(apkUrl))
+                                .setNegativeButton("Pore", null)
+                                .show());
                     }
                 }
             };
@@ -201,9 +259,33 @@ public class MainActivity extends Activity {
                         DownloadManager.ACTION_DOWNLOAD_COMPLETE));
             }
         } catch (Exception e) {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))); }
-            catch (ActivityNotFoundException e2) { toast("Download khula jay ni"); }
+            openExternalDownload(apkUrl);
         }
+    }
+
+    private void installApk(File apk, String apkUrl) {
+        // ShareProvider cache/shared charao external Downloads theke pore.
+        Uri uri = Uri.parse("content://com.atlas.videoeditor.share/" + apk.getName());
+        Intent install = new Intent(Intent.ACTION_VIEW);
+        install.setDataAndType(uri, "application/vnd.android.package-archive");
+        install.setClipData(new ClipData("ATLAS update",
+                new String[]{"application/vnd.android.package-archive"},
+                new ClipData.Item(uri)));
+        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(install); }
+        catch (ActivityNotFoundException e) { openExternalDownload(apkUrl); }
+    }
+
+    /** LMS-er proven fallback: external browser-e download, seshe
+     *  notification/file tap kore install. */
+    private void openExternalDownload(String apkUrl) {
+        toast("Browser-e download khulche — sesh hole file tap kore Install korun");
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException e) { toast("Download khula jay ni"); }
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -343,6 +425,13 @@ public class MainActivity extends Activity {
     /* ---------------- Download (MP4 / audio) ---------------- */
 
     private void onDownload(String url, String ua, String disposition, String mime, long len) {
+        // APK download hole plain download na — download seshe install
+        // popup auto (website popup-er Update button-o ei route-e pore).
+        if (url != null && (url.contains(".apk")
+                || "application/vnd.android.package-archive".equals(mime))) {
+            downloadAndInstall(url);
+            return;
+        }
         String name = URLUtil.guessFileName(url, disposition, mime);
         if (url.startsWith("blob:") || url.startsWith("data:")) {
             // Blob bytes JS diye chunk-e bridge-e ene Downloads-e save
@@ -390,6 +479,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isNative() { return true; }
 
         @JavascriptInterface public int appVersionCode() { return installedVersionCode(); }
+
+        /** Website update popup-er Update button: native download +
+         *  seshe install popup auto (plain browser download na). */
+        @JavascriptInterface public boolean updateApp(String apkUrl) {
+            runOnUiThread(() -> downloadAndInstall(apkUrl));
+            return true;
+        }
 
         /** Send: audio attached + prompt lekha, direct oi app-e.
          *  Gemini share payload majhe majhe fele dey (stream thakle
@@ -471,7 +567,13 @@ public class MainActivity extends Activity {
                 i.putExtra(Intent.EXTRA_TEXT, prompt);
                 i.putExtra(Intent.EXTRA_SUBJECT, prompt);
                 i.putExtra(Intent.EXTRA_TITLE, "ATLAS reel audio + prompt");
-                ClipData clip = new ClipData("ATLAS", new String[]{"audio/*"}, new ClipData.Item(uri));
+                i.putExtra(Intent.EXTRA_HTML_TEXT, prompt);
+                // ClipData-te text + file dui-i: kichu app EXTRA_TEXT na
+                // porleo ClipData text pore. Gemini file thakle text
+                // ignore kore (phone test 2026-12-31) — tai clipboard
+                // backup + long-press paste toast-i nishchit route.
+                ClipData clip = ClipData.newPlainText("ATLAS prompt", prompt);
+                clip.addItem(new ClipData.Item(uri));
                 i.setClipData(clip);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (pkg != null && !pkg.isEmpty()) {
@@ -483,7 +585,7 @@ public class MainActivity extends Activity {
                 }
                 String mb = String.format(java.util.Locale.US, "%.1f", f.length() / 1048576.0);
                 runOnUiThread(() -> {
-                    toast("Audio (" + mb + " MB) + prompt pathano hocche — prompt copy-o ache");
+                    toast("Audio attached. Prompt chat box-e na ashle long press > Paste, tarpor Send");
                     try { startActivity(i); }
                     catch (ActivityNotFoundException e) {
                         try {

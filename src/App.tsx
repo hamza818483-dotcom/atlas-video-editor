@@ -21,6 +21,7 @@ export default function App() {
   // lagle ekhan theke popup diye notun APK neya jabe.
   const [appUpdate, setAppUpdate] = useState<{ code: number; name: string; url: string; note: string } | null>(null);
   const dismissedRef = useRef(0); // shudhu ei session-e Pore, porer open-e abar
+  const [updateHint, setUpdateHint] = useState('');
   useEffect(() => {
     let alive = true;
     const check = () => {
@@ -101,8 +102,25 @@ export default function App() {
           style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}>
           <p className="text-[15px] font-bold">New update ache — v{appUpdate.name}</p>
           {appUpdate.note && <p className="mt-1 text-[13px]" style={{ color: 'var(--text-secondary)' }}>{appUpdate.note}</p>}
+          {updateHint && <p className="mt-2 text-[13px] font-semibold">{updateHint}</p>}
           <div className="mt-3 flex gap-2">
-            <a className="btn2 font-semibold" href={appUpdate.url} download>Update</a>
+            <button className="btn2 font-semibold" onClick={() => {
+              const bridge = (window as unknown as {
+                AtlasNative?: { updateApp?: (u: string) => boolean };
+              }).AtlasNative;
+              if (bridge?.updateApp) {
+                // Native flow: download sesh hole install popup auto.
+                bridge.updateApp(appUpdate.url);
+                setUpdateHint('Download hocche — sesh holei install popup ashbe.');
+              } else {
+                // Purono APK (v1.3 porjonto) native install flow nai:
+                // download sesh hole Downloads theke install korte hobe.
+                const a = document.createElement('a');
+                a.href = appUpdate.url; a.download = '';
+                document.body.appendChild(a); a.click(); a.remove();
+                setUpdateHint('Download sesh hole Downloads theke atlas-video-editor.apk tap kore Install koro. Ei ekbar-i, erpor install popup auto ashbe.');
+              }
+            }}>Update</button>
             <button className="btn2" onClick={() => {
               dismissedRef.current = appUpdate.code;
               setAppUpdate(null);
