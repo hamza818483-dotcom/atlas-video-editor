@@ -16,8 +16,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSamples, formatDurationReadout, type KeepSegment, type PauseMode, type SilenceAnalysis } from '../auto/silence';
 import { decodeMono16k, vadSegments, type SpeechSeg } from '../auto/speechSync';
 import {
-  CUT_SCENE_LABEL, CUT_SCENE_TYPES, applySceneLayout, buildBeepWav,
-  buildCutPrompt, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
+  CUT_SCENE_LABEL, PROVIDER_PACKAGES, androidSendIntent, applySceneLayout, buildBeepWav,
+  buildCutPrompt, currentLayoutId, layoutsForScene, SCENE_LAYOUTS, parseCutJson, removeRanges, resolveScenes,
   splitParts,
   type AudioPart, type CutLine, type CutSceneType, type ResolvedScene, type TimedCutWord,
 } from './cutJson';
@@ -50,9 +50,12 @@ export function browserExportKind(): 'MP4' | 'WebM' {
 // Colour tab 10 swatch: blue/purple/rose/orange/yellow/green/sky/near-black/lime/pink
 const ACCENTS = ['#1F5BFF', '#7C3AED', '#E11D48', '#F97316', '#FACC15', '#16A34A', '#0EA5E9', '#111827', '#C6F01C', '#EC4899'];
 const FONTS: [string, string][] = [
-  ['Baloo Da 2', '"Baloo Da 2","Hind Siliguri",sans-serif'],
   ['Hind Siliguri', '"Hind Siliguri",sans-serif'],
-  ['Manrope', 'Manrope,"Hind Siliguri",sans-serif'],
+  ['Baloo Da 2', '"Baloo Da 2","Hind Siliguri",sans-serif'],
+  ['Noto Serif Bengali', '"Noto Serif Bengali","Hind Siliguri",serif'],
+  ['Tiro Bangla', '"Tiro Bangla","Hind Siliguri",serif'],
+  ['Galada', 'Galada,"Hind Siliguri",cursive'],
+  ['Mina', 'Mina,"Hind Siliguri",sans-serif'],
 ];
 
 export interface CutMasterFlowProps {
@@ -71,8 +74,8 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 const sec1 = (s: number) => (Math.max(0, s)).toFixed(1);
 /** Scene strip label: layout name (Full screen / Icon / ...), number age. */
 const sceneStripLabel = (sc: ResolvedScene) =>
-  SCENE_LAYOUTS.find((l) => l.id === sc.layoutName)?.label
-  || (sc.type === 'full' ? 'Full screen' : CUT_SCENE_LABEL[sc.type]);
+  SCENE_LAYOUTS.find((l) => l.id === currentLayoutId(sc))?.label
+  || CUT_SCENE_LABEL[sc.type];
 
 export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [step, setStep] = useState(0);
@@ -119,6 +122,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [framing, setFraming] = useState<Framing>(FACE_SAFE_DEFAULT);
   const [playing, setPlaying] = useState(false);
   const [poster, setPoster] = useState<HTMLImageElement | null>(null);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [logoIconImg, setLogoIconImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const a = new Image(); a.onload = () => setLogoImg(a); a.src = '/logo-transparent.png';
+    const b = new Image(); b.onload = () => setLogoIconImg(b); b.src = '/logo-icon-transparent.png';
+  }, []);
   const [time, setTime] = useState(0);
   // auto analysis
   const [busy, setBusy] = useState('');
@@ -143,7 +152,31 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [entrance, setEntrance] = useState<Entrance>(style.animation.entrance);
   const [sceneMs, setSceneMs] = useState(style.animation.sceneMs);
   const [wordPop, setWordPop] = useState(style.animation.wordPop);
-  const [fontFamily, setFontFamily] = useState(FONTS[0][1]);
+  const [fontFamily, setFontFamily] = useState(FONTS[0][1]); // subtitle/steps/badge ek family
+  const [headlineFont, setHeadlineFont] = useState(FONTS[1][1]); // headline alada display
+  const [fontsTick, setFontsTick] = useState(0);
+  // Font load confirm kore draw: load howar age canvas-e ultapalta
+  // conjunct/spacing dekhabe na. Select korle load kore puro text-e
+  // ekshathe apply (ordhek purono ordhek notun na).
+  const pickFont = useCallback((fam: string, headline = false) => {
+    const name = fam.split(',')[0].replace(/"/g, '');
+    const apply = () => { if (headline) setHeadlineFont(fam); else setFontFamily(fam); setFontsTick((n) => n + 1); };
+    try {
+      void Promise.all([
+        document.fonts.load(`700 48px "${name}"`),
+        document.fonts.load(`800 64px "${name}"`),
+        document.fonts.load(`600 36px "${name}"`),
+      ]).then(apply).catch(apply);
+    } catch { apply(); }
+  }, []);
+  useEffect(() => {
+    try {
+      void Promise.all(FONTS.flatMap(([name]) => [
+        document.fonts.load(`700 48px "${name}"`),
+        document.fonts.load(`800 64px "${name}"`),
+      ])).then(() => setFontsTick((n) => n + 1)).catch(() => {});
+    } catch { /* ignore */ }
+  }, []);
   const [textScale, setTextScale] = useState(1);
   // Normal-e subtitle off (lines ekbar); Class Shorts template-e
   // niche box-e kotha onujayi lekha on.
@@ -172,7 +205,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [musicMode, setMusicMode] = useState<'none' | 'soft' | 'own' | 'saved'>('none');
   const [musicTrack, setMusicTrack] = useState(SAVED_MUSIC[0].id); // saved bg music
   const [cleanedVoice, setCleanedVoice] = useState(false);
-  const [exportRes, setExportRes] = useState<'1080' | '720'>('1080'); // ATLAS default Full HD
+  const [exportRes, setExportRes] = useState<'1080' | '720'>('720'); // default HD 720, Full HD option ache
   const exportKind = browserExportKind();
   const [renderPaused, setRenderPaused] = useState(false);
   const [renderEta, setRenderEta] = useState(0);
@@ -217,7 +250,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
   if (!framingDragRef.current) framingLiveRef.current = framing;
-  stateRef.current = { step, poster, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, classTheme, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { step, poster, logoImg, logoIconImg, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, classTheme, textScale, fontFamily, headlineFont, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -259,14 +292,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     return out;
   }, [time, keepSegments]);
   const activeScene = scenes.find((s) => time >= s.start && time < s.end) || scenes[scenes.length - 1] || null;
+  useEffect(() => {
+    // Playback-e panel scene strip-er sathei egobe (pichiye thakbe na)
+    if (playing && activeScene && selectedId !== activeScene.id) setSelectedId(activeScene.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, activeScene?.id]);
 
   const applyStyle = useCallback((s: StyleConfig) => {
     setStyleId(s.id);
     setAccent(s.colors.accent);
-    setFraming((f) => ({ ...f, mode: s.layout.videoMode, ringSize: s.layout.ringSize }));
+    setFraming((f) => ({ ...f, mode: s.layout.videoMode }));
     setEntrance(s.animation.entrance); setSceneMs(s.animation.sceneMs); setWordPop(s.animation.wordPop);
     setSfxVol(s.sound.sfxVol); setMusicVol(s.sound.musicVol);
-    setFontFamily(s.font.display);
   }, []);
 
   const applySavedState = useCallback((saved: any, id: string) => {
@@ -290,6 +327,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (Array.isArray(saved?.overlays)) setOverlays(saved.overlays.filter((o: any) => o && o.kind === 'text'));
     if (typeof saved?.textScale === 'number') setTextScale(saved.textScale);
     if (saved?.fontFamily) setFontFamily(saved.fontFamily);
+    if (saved?.headlineFont) setHeadlineFont(saved.headlineFont);
     if (saved?.bgOverride != null) setBgOverride(saved.bgOverride);
     if (typeof saved?.sfxVol === 'number') setSfxVol(saved.sfxVol);
     if (typeof saved?.musicVol === 'number') setMusicVol(saved.musicVol);
@@ -411,7 +449,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme,
       providerId: provider.id,
       overlays: overlays.filter((o) => o.kind === 'text').map(({ img, ...rest }) => rest),
-      textScale, fontFamily, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId,
+      textScale, fontFamily, headlineFont, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId,
       atHome: false,
       fileName: file.name, time: videoRef.current?.currentTime || time,
     };
@@ -423,7 +461,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       if (projectId) void saveSavedProject(projectId, file, latestStateRef.current || state).then(setSavedProjects);
     }, 800);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme, provider, overlays, textScale, fontFamily, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId]);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme, provider, overlays, textScale, fontFamily, headlineFont, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId]);
   // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e pura state save
   useEffect(() => {
     const saveNow = () => {
@@ -544,11 +582,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const finishScenes = useCallback((rawNext: ResolvedScene[], timed: TimedCutWord[], warns: string[], msg: string) => {
     // Majhari change: beshir bhag full, majhe ring, majhe majhe
     // mobile frame-e choto (5 scene-e 1 bar, full type-ei).
-    const next = rawNext.map((sc, i) => i === 0 ? sc
+    const next = rawNext.map((sc, i) => sc.layoutName ? sc // JSON layout hubuhu thakbe
+      : i === 0 ? sc
       : i % 5 === 4 && sc.type === 'full' ? { ...sc, layout: 'mobile' as const, layoutName: 'reels-screen' }
       : i % 5 === 2 ? { ...sc, layout: 'ring' as const, layoutName: undefined,
           payload: i % 10 === 7 ? { ...sc.payload, position: 'top' as const } : sc.payload }
-      : { ...sc, layout: 'full' as const, layoutName: sc.layoutName === 'reels-screen' ? undefined : sc.layoutName });
+      : { ...sc, layout: 'full' as const, layoutName: undefined });
     setScenes(next); setWords(timed); setWarnings(warns);
     setSelectedId(next[0]?.id || null); setStep(2); setTime(0);
     if (videoRef.current) videoRef.current.currentTime = 0;
@@ -560,6 +599,38 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setNote(msg);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loadSample = useCallback(async () => {
+    try {
+      setBusy('Sample load hocche...');
+      const res = await fetch('/sample.mp4');
+      const blob = await res.blob();
+      const f = new File([blob], 'sample.mp4', { type: 'video/mp4' });
+      acceptFile(f, false, true);
+      const words36 = 'এটলাসে পঁচিশটা ফ্রি মডেল টেস্ট আছে কেমিস্ট্রি বায়োলজি ফিজিক্স মিক্সড থাকবে প্রথমে পড়ো তারপর পরীক্ষা দাও ফলাফল বাড়বে প্রতিদিন অনুশীলন করো সঠিক উত্তর শিখো ভুল কমবে সবার জন্য ফ্রি'.split(' ');
+      const sampleJson = JSON.stringify({
+        style: 'reel', lang: 'bn', title: 'Sample reel', topic: 'ফ্রি মডেল টেস্ট',
+        words: words36.map((w, i) => [i, w, Math.min(5, Math.floor(i / 8) + 1)]),
+        remove: [],
+        scenes: [
+          { type: 'full', at: 0, lines: [{ t: 'ফ্রি মডেল টেস্ট', k: 'x' }] },
+          { type: 'number', at: 'w6', from: 0, to: 25, lines: [{ t: '২৫টা টেস্ট', k: 'x' }] },
+          { type: 'steps', at: 'w12', count: 3, lines: [{ t: 'প্রথমে পড়ো' }, { t: 'পরীক্ষা দাও' }, { t: 'ফলাফল দেখো' }] },
+          { type: 'chart', at: 'w18', dir: 'up', lines: [{ t: 'ফলাফল বাড়বে', k: 'x' }] },
+          { type: 'message', at: 'w24', messages: [{ t: 'সঠিক উত্তর শিখো' }], lines: [{ t: 'সঠিক উত্তর', k: 'x' }] },
+          { type: 'icon', at: 'w30', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'সবার জন্য ফ্রি', k: 'x' }] },
+        ],
+      });
+      setJsonText(sampleJson);
+      const parsed = parseCutJson(sampleJson);
+      if (parsed.ok) {
+        const resolved = resolveScenes(parsed.script, splitParts(12, []), 12, []);
+        setProjectTitle('Sample reel'); setTopic('ফ্রি মডেল টেস্ট');
+        finishScenes(resolved.scenes, resolved.timedWords, [], 'Sample editor khullo');
+      }
+    } catch { setNote('Sample load hoyni — nijer video din'); }
+    finally { setBusy(''); }
+  }, [acceptFile, finishScenes]);
 
   const applyAiJson = useCallback((raw: string) => {
     const parsed = parseCutJson(raw);
@@ -601,6 +672,19 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     // Prompt text share-e hariye jay (Gemini app) — tai prompt.txt
     // file hishebeo audio-r sathe jabe, text-o thakbe.
     const promptFile = new File([prompt], 'prompt.txt', { type: 'text/plain' });
+    const httpsUrlDirect = pr.id === 'chatgpt' ? `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`
+      : pr.id === 'claude' ? `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
+      : pr.id === 'gemini' ? `https://gemini.google.com/app?q=${encodeURIComponent(prompt)}`
+      : `https://aistudio.google.com/prompts/new_chat?prompt=${encodeURIComponent(prompt)}`;
+    if (/Android/i.test(navigator.userAgent)) {
+      // Direct oi app-ei dhukbe — share chooser ashbe na. Audio
+      // download-e ready thakbe attach-er jonno, prompt EXTRA_TEXT
+      // + clipboard-e. App na thakle web fallback prompt shoho.
+      downloadAudio();
+      const pkg = PROVIDER_PACKAGES[pr.id];
+      window.location.href = pkg ? androidSendIntent(pkg, prompt, httpsUrlDirect) : httpsUrlDirect;
+      return;
+    }
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [audioFile] })) {
       try {
@@ -764,10 +848,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
         accent: st.accent, framing: framingLiveRef.current, words: st.words, // ek screen ek style
-        showSubtitle: st.showSubtitle, topic: st.topic, classTheme: st.classTheme, textScale: st.textScale, fontFamily: st.fontFamily,
+        showSubtitle: st.showSubtitle, topic: st.topic, classTheme: st.classTheme, textScale: st.textScale, fontFamily: st.fontFamily, headlineFont: st.headlineFont,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
-        overlays: overlaysLiveRef.current.length ? overlaysLiveRef.current : st.overlays, poster: st.poster,
+        overlays: overlaysLiveRef.current.length ? overlaysLiveRef.current : st.overlays, poster: st.poster, logoImg: st.logoImg, logoIconImg: st.logoIconImg,
         subtitleOffset: (st.voiceSync || 0) / 100,
         framingGuide: st.step === 0 && !!st.poster,
       });
@@ -881,7 +965,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     renderStartRef.current = Date.now();
     try {
       const audio = ensureAudio();
-      // ATLAS quality: Full HD 1080x1920 default, HD 720x1280 option.
+      // Default HD 720x1280 (file choto), Full HD 1080x1920 option.
       const scale = exportRes === '1080' ? 1.5 : 1;
       const outCanvas = document.createElement('canvas');
       outCanvas.width = STAGE_W * scale; outCanvas.height = STAGE_H * scale;
@@ -914,7 +998,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       const mime = mimes.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m));
       if (!mime) throw new Error('এই ব্রাউজারে video render support নেই');
       const isMp4 = mime.startsWith('video/mp4');
-      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: exportRes === '1080' ? 14_000_000 : 8_000_000, audioBitsPerSecond: 192_000 });
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: exportRes === '1080' ? 6_000_000 : 2_800_000, audioBitsPerSecond: 128_000 });
       recorderRef.current = rec;
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -947,7 +1031,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       const renderSec = Math.round((Date.now() - renderStartRef.current) / 1000);
       setRenderDone({ sec: renderSec, size: blob.size, res: exportRes === '1080' ? '1080×1920 Full HD' : '720×1280 HD' });
       setNote(`Download তৈরি: ${name} (${(blob.size / 1048576).toFixed(1)} MB)${isMp4 ? '' : ' — WebM, MP4 না (ব্রাউজার limit)'}`);
-      props.onAdd('CutMaster Make MP4: ' + name);
+      props.onAdd('Make MP4: ' + name);
     } catch (e: any) {
       setNote('Render হয়নি: ' + (e?.message || e));
     } finally {
@@ -977,6 +1061,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.22, 'rgba(0,0,0,0)');
       grad.addColorStop(0.68, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.6)');
       ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      if (logoImg && logoImg.complete && logoImg.naturalWidth) {
+        const lh = h * 0.11, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight);
+        ctx.drawImage(logoImg, w * 0.05, h * 0.04, lw, lh);
+      }
       if (headline) {
         // Safe zone: 8% margin each side, headline in lower-middle band.
         const marginX = w * 0.08;
@@ -1004,7 +1092,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       return cv.toDataURL('image/png');
     };
     setThumbs({ fb: render(1080, 1080), yt: render(1080, 1920) });
-  }, [poster, thumbHeadline, style.font.display]);
+  }, [poster, logoImg, thumbHeadline, style.font.display]);
 
   const pushHistory = useCallback(() => {
     setHistory((h) => [...h.slice(-19), scenes]);
@@ -1357,12 +1445,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       drawSceneFrame(ctx, {
         video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
         duration, scene: sc, style, accent: sc.accent || accent, framing,
-        words, showSubtitle: false, topic, classTheme, textScale, fontFamily,
+        words, showSubtitle: false, topic, classTheme, textScale, fontFamily, headlineFont, logoImg, logoIconImg,
         bgOverride: bgOverride || undefined, progress: 0, overlays: [],
       });
       ctx.restore();
     });
-  }, [scenes, poster, style, accent, framing, words, topic, classTheme, textScale, fontFamily, bgOverride, duration, step]);
+  }, [scenes, poster, logoImg, logoIconImg, style, accent, framing, words, topic, classTheme, textScale, fontFamily, headlineFont, fontsTick, bgOverride, duration, step]);
   const sceneStrip = scenes.length > 0 && (
     <div className="cm-strip-wrap cm-segment">
       <div className="cm-strip" ref={stripRef} aria-label="Scenes">
@@ -1432,10 +1520,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <button key={sh} type="button" aria-pressed={framing.frameShape === sh || (!framing.frameShape && sh === 'circular')} className="cm-shape-btn"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, frameShape: sh })); }}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
+      <label className="block text-sm font-bold">Ring size · {Math.round(framing.ringSize)}
+        <input className="w-full" type="range" min={10} max={60} step={1} value={framing.ringSize}
+          aria-label="Ring size"
+          onChange={(e) => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Number(e.target.value) })); }} />
+      </label>
       <div className="flex items-center gap-2">
         <button type="button" className="btn2 min-h-[48px] flex-1 text-lg" aria-label="Frame choto"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Math.max(10, f.ringSize - 4) })); }}>− Choto</button>
-        <span className="min-w-[44px] text-center font-bold">{framing.ringSize}</span>
+        <span className="min-w-[44px] text-center font-bold">{Math.round(framing.ringSize)}</span>
         <button type="button" className="btn2 min-h-[48px] flex-1 text-lg" aria-label="Frame boro"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Math.min(60, f.ringSize + 4) })); }}>+ Boro</button>
       </div>
@@ -1459,15 +1552,24 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {tab === 'Animation' && (
               <div className="space-y-3">
                 <p className="label">{(() => { const t = scenes.find((x) => x.id === selectedId) || activeScene; return t ? `${layoutsForScene(t).length} fit this scene. Press one to change it.` : 'No scene'; })()}</p>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Scene layout">
                   {(() => {
                     const target = scenes.find((s) => s.id === selectedId) || activeScene;
                     if (!target) return <span className="muted text-sm">No scene</span>;
+                    const currentId = currentLayoutId(target);
                     return layoutsForScene(target).map((def) => (
-                      <button key={def.id}
-                        className={target.layoutName === def.id ? 'btn' : 'btn2'}
-                        onClick={() => { pushHistory(); patchScene(target.id, applySceneLayout(target, def)); }}>
-                        {def.label}
+                      <button key={def.id} type="button" role="radio"
+                        aria-checked={currentId === def.id}
+                        className={currentId === def.id ? 'btn' : 'btn2'}
+                        onClick={() => {
+                          pushHistory();
+                          patchScene(target.id, applySceneLayout(target, def));
+                          setSelectedId(target.id);
+                          // Scene-er majhe seek: layout content clear
+                          // visible obosthay preview-te dekhabe
+                          seek(target.start + Math.min(0.65, (target.end - target.start) * 0.45));
+                        }}>
+                        {currentId === def.id ? '✓ ' : ''}{def.label}
                       </button>
                     ));
                   })()}
@@ -1478,11 +1580,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {tab === 'Text' && (
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <p className="label">Font style{isClassShorts ? ' (topic + subtitle)' : ''}</p>
+                  <p className="label">Text font (subtitle + steps)</p>
                   <div className="flex flex-wrap gap-1">
                     {FONTS.map(([name, fam]) => (
                       <button key={name} className={fontFamily === fam ? 'btn' : 'btn2'}
-                        style={{ fontFamily: fam }} onClick={() => setFontFamily(fam)}>{name}</button>
+                        style={{ fontFamily: fam }} onClick={() => pickFont(fam)}>{name}</button>
+                    ))}
+                  </div>
+                  <p className="label">Headline font</p>
+                  <div className="flex flex-wrap gap-1">
+                    {FONTS.map(([name, fam]) => (
+                      <button key={name} className={headlineFont === fam ? 'btn' : 'btn2'}
+                        style={{ fontFamily: fam }} onClick={() => pickFont(fam, true)}>{name}</button>
                     ))}
                   </div>
                   <label className="block text-xs">Text size · {Math.round(textScale * 100)}%
@@ -1504,18 +1613,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <button className={overlayScope === 'scene' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('scene')}>This scene</button>
                     <button className={overlayScope === 'whole' ? 'btn' : 'btn2'} onClick={() => setOverlayScope('whole')}>Whole video</button>
                     <button className="btn" disabled={!overlayText.trim()} onClick={() => {
-                      setOverlays((o) => [...o, { id: 'ov-' + Date.now(), kind: 'text', text: overlayText.trim(), scope: overlayScope, sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id, x: 0.5, y: 0.42, size: 1, color: '#FFFFFF', back: 'rgba(0,0,0,0.55)' }]);
+                      setOverlays((o) => [...o, { id: 'ov-' + Date.now(), kind: 'text', text: overlayText.trim(), scope: overlayScope, sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id, x: 0.5, y: 0.42, size: 1, color: '#FFFFFF', back: '#1F5BFF' }]);
                       setOverlayText('');
                     }}>Add new text</button>
                   </div>
                   {overlays.filter((o) => o.kind === 'text').map((o) => (
                     <div key={o.id} className="flex flex-wrap items-center gap-2 text-xs">
-                      <b>{o.text}</b><span className="muted">{o.scope === 'whole' ? 'Whole video' : 'This scene'}</span>
-                      <input type="range" min={0.5} max={2} step={0.1} value={o.size} aria-label="Text size"
-                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) } : x))} />
+                      <b>{o.text}</b>
+                      <button className={o.scope === 'scene' ? 'btn cm-btn-sm' : 'btn2 cm-btn-sm'}
+                        onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, scope: 'scene', sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id } : x))}>This scene</button>
+                      <button className={o.scope === 'whole' ? 'btn cm-btn-sm' : 'btn2 cm-btn-sm'}
+                        onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, scope: 'whole' } : x))}>Whole video</button>
+                      <label>Size {Math.round(o.size * 100)} <input type="range" min={20} max={300} step={5} value={Math.round(o.size * 100)} aria-label="Text size"
+                        onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, size: Number(e.target.value) / 100 } : x))} /></label>
                       <input type="color" value={o.color || '#FFFFFF'} aria-label="Text colour"
                         onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, color: e.target.value } : x))} />
-                      <input type="color" value="#000000" aria-label="Back colour"
+                      <input type="color" value={o.back && o.back.startsWith('#') ? o.back : '#1F5BFF'} aria-label="Back colour"
                         onChange={(e) => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: e.target.value } : x))} />
                       <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === o.id ? { ...x, back: null } : x))}>Remove back</button>
                       <button className="btn2" onClick={() => setOverlays((list) => list.filter((x) => x.id !== o.id))}>Delete</button>
@@ -1689,7 +1802,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             setTime(e.currentTarget.currentTime); restoreTimeRef.current = 0;
           }
         }} />
-      <ol className="cm-steps" aria-label="CutMaster steps">
+      <ol className="cm-steps" aria-label="Edit steps">
         {STEPS.map((label, i) => (
           <li key={label}>
             <button className="cm-step"
@@ -1703,6 +1816,24 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       </ol>
       {/* habijabi toast lekha bad (user) */}
       {busy && <p className="text-[13px] muted">{busy}</p>}
+      {menuOpen && <div className="cm-drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />}
+      <aside className={menuOpen ? 'cm-drawer cm-drawer-open' : 'cm-drawer'} aria-hidden={!menuOpen} aria-label="Menu">
+        <div className="cm-drawer-head">
+          <b>ATLAS Video Editor</b>
+          <button type="button" className="btn2 cm-drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
+        </div>
+        <nav className="space-y-1" aria-label="Main menu">
+          <button type="button" className="btn2 w-full text-left" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent('atlas-editor-home')); }}>Home</button>
+          <button type="button" className="btn2 w-full text-left" onClick={() => { setMenuOpen(false); setStep(0); void listSavedProjects().then(setSavedProjects); setTimeout(() => document.getElementById('cm-saved')?.scrollIntoView({ behavior: 'smooth' }), 60); }}>My videos</button>
+          <details className="px-1 py-1"><summary className="cursor-pointer font-semibold">How to use</summary>
+            <p className="mt-1 text-sm">Template choose → video upload → frame thik → model choose kore Send → AI answer paste → Open in editor → Make MP4.</p></details>
+          <details className="px-1 py-1"><summary className="cursor-pointer font-semibold">Support</summary>
+            <p className="mt-1 text-sm">Problem hole ATLAS page-e message korun. Sob style FREE, video browser-ei thake, upload hoy na.</p></details>
+        </nav>
+        {step === 2 && scenes.length > 0 && (
+          <div className="mt-3 border-t pt-3">{editControls('drawer')}</div>
+        )}
+      </aside>
 
       {step === 0 && (
         <div className="space-y-3">
@@ -1754,6 +1885,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <input type="file" accept="video/*" className="hidden"
                 onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
+            {!file && (
+              <button type="button" className="btn2 min-h-[52px] w-full text-base" onClick={() => void loadSample()}>
+                Try a sample video
+              </button>
+            )}
             {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
             {file && (
               <>
@@ -1776,7 +1912,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             )}
           </section>
 
-          <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
+          <section id="cm-saved" className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
             <h3 className="section-title">Saved</h3>
             {savedProjects.length === 0 ? (
               <p className="muted text-sm">Saved kaj nai.</p>
@@ -1971,14 +2107,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 <button className="btn2" onClick={() => setElementId(null)}>Let go</button>
                 <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: 0.5, y: 0.5, size: x.kind === 'text' ? 2 : 2.4 } : x))}>Take whole box</button>
                 <button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, hidden: !x.hidden } : x))}>{el.hidden ? 'Bring back' : 'Hide'}</button>
-                <label className="text-xs">Size <input type="range" min={0.2} max={3} step={0.05} value={el.size} aria-label="Element size"
-                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, size: Number(e.target.value) } : x))} /></label>
+                <button className={el.scope === 'scene' ? 'btn cm-btn-sm' : 'btn2 cm-btn-sm'}
+                  onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, scope: 'scene', sceneId: (scenes.find((s) => s.id === selectedId) || activeScene)?.id } : x))}>This scene</button>
+                <button className={el.scope === 'whole' ? 'btn cm-btn-sm' : 'btn2 cm-btn-sm'}
+                  onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, scope: 'whole' } : x))}>Whole video</button>
+                <label className="text-xs">Size {Math.round(el.size * 100)} <input type="range" min={20} max={300} step={5} value={Math.round(el.size * 100)} aria-label="Element size"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, size: Number(e.target.value) / 100 } : x))} /></label>
                 <label className="text-xs">Left–right <input type="range" min={0.03} max={0.97} step={0.01} value={el.x} aria-label="Element left right position"
                   onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: Number(e.target.value) } : x))} /></label>
                 <label className="text-xs">Up–down <input type="range" min={0.03} max={0.97} step={0.01} value={el.y} aria-label="Element up down position"
                   onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, y: Number(e.target.value) } : x))} /></label>
                 {el.kind === 'text' && (<label className="text-xs">Colour <input type="color" value={el.color || '#FFFFFF'} aria-label="Element colour"
                   onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, color: e.target.value } : x))} /></label>)}
+                {el.kind === 'text' && (<label className="text-xs">Back <input type="color" value={el.back && el.back.startsWith('#') ? el.back : '#1F5BFF'} aria-label="Element back colour"
+                  onChange={(e) => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, back: e.target.value } : x))} /></label>)}
+                {el.kind === 'text' && (<button className="btn2" onClick={() => setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, back: null } : x))}>Remove back</button>)}
+                <button className="btn2" onClick={() => { setOverlays((list) => list.filter((x) => x.id !== el.id)); setElementId(null); }}>Delete</button>
               </div> ); })()}
           </div>
 
@@ -1987,15 +2131,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           <div className="card cm-segment space-y-3 p-4 cm-below-controls" aria-label="Edit options">
             {editControls('below')}
           </div>
-
-          {menuOpen && <div className="cm-drawer-backdrop" onClick={() => setMenuOpen(false)} aria-hidden />}
-          <aside className={menuOpen ? 'cm-drawer cm-drawer-open' : 'cm-drawer'} aria-hidden={!menuOpen} aria-label="Edit sidebar">
-            <div className="cm-drawer-head">
-              <b>Edit</b>
-              <button type="button" className="btn2 cm-drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
-            </div>
-            {editControls('drawer')}
-          </aside>
 
          </div>
           <div className="space-y-1" aria-label="Scene list">
@@ -2013,10 +2148,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     style={{ background: `linear-gradient(${style.gradient.angle}deg, ${style.gradient.from}, ${style.gradient.to})`, color: style.colors.fg, outline: `1.5px solid ${s.accent || accent}` }}>
                     {s.index + 1}
                   </span>
-                  <b className="cm-scene-type">{CUT_SCENE_LABEL[s.type]}</b>
+                  <b className="cm-scene-type">{sceneStripLabel(s)}</b>
                   <span className="muted cm-scene-time">{fmt(s.start)}–{fmt(s.end)}</span>
-                  <span className="cm-scene-preview" style={{ fontFamily }} title={s.transcript || ''}>
-                    {s.transcript || s.lines.map((l) => l.words.map((w) => w.t).join(' ')).join(' ')}
+                  <span className="cm-scene-preview" style={{ fontFamily }}
+                    title={s.lines.map((l) => l.words.map((w) => w.t).join(' ')).join(' ') || s.transcript}>
+                    {s.lines.map((l) => l.words.map((w) => w.t).join(' ')).join(' ') || s.transcript}
                   </span>
                   <button className="btn2 cm-btn-sm" onClick={(e) => { e.stopPropagation(); setEditingId(editingId === s.id ? null : s.id); }}>Edit</button>
                   <button className="btn2 cm-btn-sm" onClick={(e) => { e.stopPropagation(); patchScene(s.id, { hidden: !s.hidden }); }}>

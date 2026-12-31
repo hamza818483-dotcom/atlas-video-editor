@@ -47,6 +47,8 @@ export interface CutScene {
   rows?: { text: string; ok: boolean }[];
   crowd?: 'wave' | 'vanish';
   text?: string; send?: string;
+  /** Animation-tab layout id (JSON alias thekeo ashte pare). */
+  layoutName?: string;
   [key: string]: unknown;
 }
 
@@ -312,6 +314,40 @@ function normalizeScene(s: any): any {
   return out;
 }
 
+/** JSON scene type alias: Animation-tab nam -> asol type + layout. */
+export const SCENE_TYPE_ALIASES: Record<string, { type: CutSceneType; layoutName: string; patch?: Partial<CutScene> }> = {
+  number: { type: 'counter', layoutName: 'number' },
+  message: { type: 'chat', layoutName: 'message' },
+  icon: { type: 'network', layoutName: 'icon', patch: { iconMode: true } },
+  list: { type: 'steps', layoutName: 'list', patch: { list: true } },
+  switch: { type: 'toggle', layoutName: 'switch' },
+  tick: { type: 'checks', layoutName: 'tick-list' },
+  'tick-list': { type: 'checks', layoutName: 'tick-list' },
+  'right-or-wrong': { type: 'checks', layoutName: 'right-wrong', patch: { rightWrong: true } },
+  'right-wrong': { type: 'checks', layoutName: 'right-wrong', patch: { rightWrong: true } },
+  'before-after': { type: 'toggle', layoutName: 'before-after', patch: { beforeAfter: true } },
+  'before / after': { type: 'toggle', layoutName: 'before-after', patch: { beforeAfter: true } },
+  'going-up': { type: 'chart', layoutName: 'going-up', patch: { direction: 'up', lineChart: true } },
+  'going-down': { type: 'chart', layoutName: 'going-down', patch: { direction: 'down', lineChart: true } },
+  'floating-message': { type: 'chat', layoutName: 'floating-message', patch: { floating: true } },
+  floating: { type: 'chat', layoutName: 'floating-message', patch: { floating: true } },
+  'voice-message': { type: 'chat', layoutName: 'voice-message', patch: { voice: true } },
+  voice: { type: 'chat', layoutName: 'voice-message', patch: { voice: true } },
+  'two-way-chat': { type: 'chat', layoutName: 'two-way-chat', patch: { twoWay: true } },
+  'write-and-send': { type: 'compose', layoutName: 'write-send' },
+  write: { type: 'compose', layoutName: 'write-send' },
+  zoom: { type: 'full', layoutName: 'zoom-in', patch: { zoom: true } },
+  'zoom-in': { type: 'full', layoutName: 'zoom-in', patch: { zoom: true } },
+  'text-top': { type: 'full', layoutName: 'text-top', patch: { position: 'top' } },
+  'text-on-top': { type: 'full', layoutName: 'text-top', patch: { position: 'top' } },
+  'text-middle': { type: 'full', layoutName: 'text-middle', patch: { position: 'middle' } },
+  'text-in-middle': { type: 'full', layoutName: 'text-middle', patch: { position: 'middle' } },
+  reels: { type: 'full', layoutName: 'reels-screen' },
+  'reels-screen': { type: 'full', layoutName: 'reels-screen' },
+  'full-screen': { type: 'full', layoutName: 'full-screen' },
+  'crowd-thins': { type: 'crowd', layoutName: 'crowd-thins', patch: { crowd: 'vanish' } },
+};
+
 export function parseCutJson(raw: string): CutParseResult {
   const warnings: string[] = [];
   const jsonText = extractJsonText(raw || '');
@@ -346,9 +382,22 @@ export function parseCutJson(raw: string): CutParseResult {
   else {
     data.scenes.forEach((s: any, i: number) => {
       if (!s || typeof s !== 'object') { warnings.push(`scenes[${i}] ভুল shape, বাদ`); return; }
-      const type = CUT_SCENE_TYPES.includes(s.type) ? s.type as CutSceneType : null;
+      // Animation-tab nam JSON type hishebe ashle coerce kore
+      // Full/Reels banano jabe na — sothik type+layout-e map hobe
+      // (number/message/icon scene JSON diyei banano jabe).
+      const alias = SCENE_TYPE_ALIASES[String(s.type || '').toLowerCase()];
+      const type = CUT_SCENE_TYPES.includes(s.type) ? s.type as CutSceneType : alias?.type || null;
       if (!type) { warnings.push(`scenes[${i}] type "${s.type}" অজানা — full করা হলো`); }
-      scenes.push({ ...normalizeScene(s), type: type || 'full', at: s.at ?? (i === 0 ? 0 : 'w0'), lines: parseLines(s.lines) });
+      const scene: CutScene = { ...normalizeScene(s), type: type || 'full', at: s.at ?? (i === 0 ? 0 : 'w0'), lines: parseLines(s.lines) };
+      if (alias) {
+        Object.assign(scene, alias.patch || {});
+        scene.layoutName = alias.layoutName;
+        if (alias.type === 'counter' && typeof scene.to !== 'number') {
+          const n = bnNumber(JSON.stringify(s.lines || '') + ' ' + (s.text || ''));
+          if (n !== null) { scene.from = scene.from ?? 0; scene.to = n; }
+        }
+      }
+      scenes.push(scene);
     });
   }
   if (errors.length) return { ok: false, errors, warnings };
@@ -490,7 +539,9 @@ export function resolveScenes(
       // Auto scene: video full screen thake, graphic content screen-er
       // upore overlay hoy — ghono ghono box-e choto/boro hoy na.
       // User Animation tab theke ring layout nile tokhoni box hobe.
-      layout: 'full',
+      // JSON-e layout nam thakle shetai thakbe (coerce na).
+      layout: s.layoutName ? (LAYOUT_VIDEO_MODE[s.layoutName] || 'full') : 'full',
+      layoutName: s.layoutName,
       payload: s,
     };
   });
@@ -598,7 +649,7 @@ export function scenesFromSpeech(
 }
 
 /* ------------------------------------------------------------------ */
-/* 17 scene layouts (Animation tab) + conditional Number/Chart/Switch  */
+/* 23 scene layouts (Animation tab, per-scene filtered 11-15)          */
 /* ------------------------------------------------------------------ */
 
 export interface SceneLayoutDef {
@@ -608,16 +659,16 @@ export interface SceneLayoutDef {
   layout?: ResolvedScene['layout'];
   /** Payload patch applied when the layout is chosen. */
   patch?: Partial<CutScene>;
-  /** Only offered when the scene content fits (count varies 15–19). */
-  needs?: 'number' | 'chart' | 'switch';
 }
 
+/** CutMaster Animation union (23) — order hubuhu picker-er moto. */
 export const SCENE_LAYOUTS: SceneLayoutDef[] = [
   { id: 'full-screen', label: 'Full screen', type: 'full', layout: 'full' },
   { id: 'message', label: 'Message', type: 'chat', layout: 'ring' },
   { id: 'write-send', label: 'Write and send', type: 'compose', layout: 'ring' },
   { id: 'crowd', label: 'Crowd', type: 'crowd', layout: 'ring', patch: { crowd: 'wave' } },
-  { id: 'icon', label: 'Icon', type: 'network', layout: 'ring' },
+  { id: 'crowd-thins', label: 'Crowd thins out', type: 'crowd', layout: 'ring', patch: { crowd: 'vanish' } },
+  { id: 'icon', label: 'Icon', type: 'network', layout: 'ring', patch: { iconMode: true } },
   { id: 'text-top', label: 'Text on top', type: 'full', layout: 'full', patch: { position: 'top' } },
   { id: 'text-middle', label: 'Text in middle', type: 'full', layout: 'ring', patch: { position: 'middle' } },
   { id: 'zoom-in', label: 'Zoom in', type: 'full', layout: 'full', patch: { zoom: true } },
@@ -625,55 +676,147 @@ export const SCENE_LAYOUTS: SceneLayoutDef[] = [
   { id: 'voice-message', label: 'Voice message', type: 'chat', layout: 'ring', patch: { voice: true } },
   { id: 'two-way-chat', label: 'Two-way chat', type: 'chat', layout: 'ring', patch: { twoWay: true } },
   { id: 'tick-list', label: 'Tick list', type: 'checks', layout: 'ring' },
-  { id: 'steps', label: 'Steps', type: 'steps', layout: 'ring' },
-  { id: 'going-up', label: 'Going up', type: 'chart', layout: 'ring', patch: { direction: 'up' } },
-  { id: 'going-down', label: 'Going down', type: 'chart', layout: 'ring', patch: { direction: 'down' } },
-  { id: 'crowd-thins', label: 'Crowd thins out', type: 'crowd', layout: 'ring', patch: { crowd: 'vanish' } },
+  { id: 'list', label: 'List', type: 'steps', layout: 'ring', patch: { list: true } },
+  { id: 'before-after', label: 'Before / after', type: 'toggle', layout: 'ring', patch: { beforeAfter: true } },
+  { id: 'going-up', label: 'Going up', type: 'chart', layout: 'ring', patch: { direction: 'up', lineChart: true } },
+  { id: 'going-down', label: 'Going down', type: 'chart', layout: 'ring', patch: { direction: 'down', lineChart: true } },
   { id: 'reels-screen', label: 'Reels screen', type: 'full', layout: 'mobile' },
-  { id: 'number', label: 'Number', type: 'counter', layout: 'ring', needs: 'number' },
-  { id: 'chart', label: 'Chart', type: 'chart', layout: 'ring', needs: 'chart' },
-  { id: 'switch', label: 'Switch', type: 'toggle', layout: 'ring', needs: 'switch' },
+  { id: 'number', label: 'Number', type: 'counter', layout: 'ring' },
+  { id: 'steps', label: 'Steps', type: 'steps', layout: 'ring' },
+  { id: 'chart', label: 'Chart', type: 'chart', layout: 'ring' },
+  { id: 'right-wrong', label: 'Right or wrong', type: 'checks', layout: 'ring', patch: { rightWrong: true } },
+  { id: 'switch', label: 'Switch', type: 'toggle', layout: 'ring' },
 ];
 
-/** Layouts that fit this scene's content (17 base, +Number/Chart/Switch). */
+export const LAYOUT_VIDEO_MODE: Record<string, ResolvedScene['layout']> =
+  Object.fromEntries(SCENE_LAYOUTS.map((l) => [l.id, l.layout || 'full']));
+
+/** Per-scene content onujayi filter (CutMaster moto 11-15, fixed 17 na,
+ *  duplicate na). Current layout list-e thakbei (highlight-er jonno). */
+const LAYOUT_SETS: Record<CutSceneType, string[]> = {
+  full: ['full-screen', 'message', 'write-send', 'crowd', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'before-after', 'reels-screen'],
+  chat: ['full-screen', 'message', 'write-send', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'tick-list', 'steps', 'reels-screen'],
+  compose: ['full-screen', 'message', 'write-send', 'icon', 'text-top', 'zoom-in', 'floating-message', 'voice-message', 'two-way-chat', 'steps', 'reels-screen'],
+  counter: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'going-up', 'going-down', 'chart', 'number', 'reels-screen'],
+  chart: ['full-screen', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'steps', 'list', 'going-up', 'going-down', 'chart', 'before-after', 'reels-screen'],
+  toggle: ['full-screen', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'before-after', 'switch', 'right-wrong'],
+  steps: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'list', 'steps', 'number', 'chart', 'reels-screen'],
+  network: ['full-screen', 'message', 'crowd', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'reels-screen'],
+  checks: ['full-screen', 'message', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'tick-list', 'steps', 'list', 'before-after', 'right-wrong', 'reels-screen'],
+  crowd: ['full-screen', 'message', 'crowd', 'crowd-thins', 'icon', 'text-top', 'text-middle', 'zoom-in', 'floating-message', 'voice-message', 'tick-list', 'steps', 'reels-screen'],
+};
+
 export function layoutsForScene(scene: ResolvedScene): SceneLayoutDef[] {
-  // Animation list CutMaster moto 17ta — Number/Chart/Switch extra na
-  // (counter/chart/toggle scene JSON theke render hoy, picker-e na)
-  void scene;
-  return SCENE_LAYOUTS.filter((l) => !l.needs);
+  const ids = [...(LAYOUT_SETS[scene.type] || LAYOUT_SETS.full)];
+  // Kothay number thakle Number option ashbe (15-er beshi na kore)
+  const hasNumber = bnNumber(scene.transcript + ' ' + scene.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ')) !== null;
+  if (hasNumber && !ids.includes('number')) {
+    if (ids.length < 15) ids.push('number');
+    else ids[ids.indexOf('crowd') >= 0 ? ids.indexOf('crowd') : ids.length - 1] = 'number';
+  }
+  const current = currentLayoutId(scene);
+  if (!ids.includes(current)) {
+    if (ids.length < 15) ids.push(current);
+    else ids[ids.length - 1] = current;
+  }
+  const wanted = new Set(ids);
+  return SCENE_LAYOUTS.filter((l) => wanted.has(l.id));
 }
 
-/** Apply an Animation-tab layout to a scene (pure — returns new scene). */
+/** Scene-er current layout id — layoutName na thakle type/payload
+ *  theke bujhe ney, jate picker-e checked/highlight sobsomoy thake
+ *  ar strip/list label stale na hoy. */
+export function currentLayoutId(scene: ResolvedScene): string {
+  if (scene.layoutName && SCENE_LAYOUTS.some((l) => l.id === scene.layoutName)) return scene.layoutName;
+  const pay = scene.payload || ({} as CutScene);
+  switch (scene.type) {
+    case 'chat': return pay.voice ? 'voice-message' : pay.twoWay ? 'two-way-chat' : pay.floating ? 'floating-message' : 'message';
+    case 'compose': return 'write-send';
+    case 'crowd': return pay.crowd === 'vanish' ? 'crowd-thins' : 'crowd';
+    case 'network': return 'icon';
+    case 'checks': return pay.rightWrong ? 'right-wrong' : 'tick-list';
+    case 'steps': return pay.list ? 'list' : 'steps';
+    case 'chart': return pay.lineChart ? (pay.direction === 'down' ? 'going-down' : 'going-up') : 'chart';
+    case 'counter': return 'number';
+    case 'toggle': return pay.beforeAfter ? 'before-after' : 'switch';
+    default:
+      if (scene.layout === 'mobile') return 'reels-screen';
+      if (pay.position === 'top') return 'text-top';
+      if (pay.position === 'middle') return 'text-middle';
+      if (pay.zoom) return 'zoom-in';
+      return 'full-screen';
+  }
+}
+
+const PLATFORM_NODE_ICON: Record<string, string> = {
+  facebook: 'facebook', youtube: 'youtube', whatsapp: 'whatsapp', instagram: 'instagram',
+  telegram: 'telegram', tiktok: 'tiktok', google: 'google',
+  'ফেসবুক': 'facebook', 'ইউটিউব': 'youtube', 'টেলিগ্রাম': 'telegram', 'হোয়াটসঅ্যাপ': 'whatsapp',
+};
+
+/** Apply an Animation-tab layout to a scene (pure — returns new scene).
+ *  Prottek layout-er content payload-e ready kore dey, jate click
+ *  korlei preview-te clear visible change ashe (faint/khali na). */
 export function applySceneLayout(scene: ResolvedScene, def: SceneLayoutDef): ResolvedScene {
   const payload: CutScene = { ...scene.payload, type: def.type, ...(def.patch || {}) };
-  if (!def.patch?.position) delete payload.position;
-  if (!def.patch?.zoom) delete payload.zoom;
-  if (!def.patch?.floating) delete payload.floating;
-  if (!def.patch?.voice) delete payload.voice;
-  if (!def.patch?.twoWay) delete payload.twoWay;
-  if (def.type === 'counter' && typeof payload.to !== 'number') {
-    const n = bnNumber(scene.transcript);
-    if (n !== null) { payload.from = 0; payload.to = n; }
+  for (const flag of ['position', 'zoom', 'floating', 'voice', 'twoWay', 'list', 'beforeAfter', 'rightWrong', 'iconMode', 'lineChart'] as const) {
+    if (!(def.patch as any)?.[flag]) delete payload[flag];
   }
-  if (def.type === 'chat' && def.patch?.twoWay) {
-    const words = scene.transcript.split(/\s+/).filter(Boolean);
-    const half = Math.ceil(words.length / 2);
-    payload.messages = [
-      { text: words.slice(0, half).join(' ') || scene.transcript, side: 'left' },
-      { text: words.slice(half).join(' ') || 'ঠিক আছে', side: 'right' },
+  const lineText = scene.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ');
+  const spoken = scene.transcript || lineText;
+  if (def.type === 'counter') {
+    if (typeof payload.to !== 'number') {
+      const n = bnNumber(spoken);
+      payload.from = 0; payload.to = n !== null ? n : 100;
+      if (n === null && !payload.suffix) payload.suffix = '%';
+    }
+    if (typeof payload.from !== 'number') payload.from = 0;
+  }
+  if (def.type === 'chat') {
+    if (def.patch?.twoWay) {
+      const words = spoken.split(/\s+/).filter(Boolean);
+      const half = Math.max(1, Math.ceil(words.length / 2));
+      payload.messages = [
+        { text: words.slice(0, half).join(' ') || spoken || 'হ্যালো', side: 'left' },
+        { text: words.slice(half).join(' ') || 'ঠিক আছে', side: 'right' },
+      ];
+    } else if (!payload.messages?.length) {
+      payload.messages = [{ text: spoken || 'হ্যালো', side: 'left' }];
+    }
+  }
+  if (def.type === 'compose' && !payload.text) payload.text = spoken;
+  if (def.type === 'checks') {
+    if (def.patch?.rightWrong) {
+      const rows = (payload.rows || []).filter((r) => r.text);
+      payload.rows = rows.length >= 2 ? rows
+        : [{ text: rows[0]?.text || spoken || 'সঠিক উত্তর', ok: true }, { text: 'ভুল উত্তর', ok: false }];
+    } else if (!payload.rows?.length) {
+      payload.rows = [{ text: spoken || 'সঠিক', ok: !/ভুল/.test(spoken) }];
+    }
+  }
+  if (def.type === 'steps' && !payload.count) {
+    payload.count = Math.min(4, Math.max(2, scene.lines.length || 3));
+  }
+  if (def.type === 'toggle') {
+    if (def.patch?.beforeAfter) { payload.off = payload.off || 'আগে'; payload.on = payload.on || 'এখন'; }
+    else { payload.off = payload.off || 'বন্ধ'; payload.on = payload.on || 'চালু'; }
+  }
+  if (def.type === 'chart' && !payload.bars?.length) {
+    const down = payload.direction === 'down';
+    payload.bars = [
+      { label: 'আগে', value: down ? 85 : 30 },
+      { label: 'এখন', value: down ? 30 : 90 },
     ];
   }
-  if (def.type === 'chat' && !payload.messages?.length) {
-    payload.messages = [{ text: scene.transcript || '...', side: 'left' }];
-  }
-  if (def.type === 'compose' && !payload.text) payload.text = scene.transcript;
-  if (def.type === 'checks' && !payload.rows?.length) {
-    payload.rows = [{ text: scene.transcript || 'সঠিক', ok: !/ভুল/.test(scene.transcript) }];
-  }
   if (def.type === 'network' && !payload.nodes?.length) {
-    payload.nodes = scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4)
-      .map((label) => ({ icon: 'star', label }));
+    const words = spoken.split(/\s+/).filter(Boolean);
+    const picked = (words.filter((w) => w.length > 3).length ? words.filter((w) => w.length > 3) : words).slice(0, 4);
+    payload.nodes = (picked.length ? picked : ['ATLAS']).map((label) => ({
+      icon: PLATFORM_NODE_ICON[label.toLowerCase()] || 'star', label,
+    }));
   }
+  if (def.type === 'crowd' && !payload.crowd) payload.crowd = 'wave';
+  payload.layoutName = def.id;
   return { ...scene, type: def.type, layout: def.layout, layoutName: def.id, payload };
 }
 
@@ -685,4 +828,30 @@ export function removeRanges(
     start: markToSeconds(a, timed, duration),
     end: Math.max(markToSeconds(a, timed, duration), markToSeconds(b, timed, duration)),
   })).filter((r) => r.end > r.start);
+}
+
+/* ------------------------------------------------------------------ */
+/* Android direct-app Send (chooser chara)                             */
+/* ------------------------------------------------------------------ */
+
+/** Model app package (AI Studio-r app nai — web fallback). */
+export const PROVIDER_PACKAGES: Record<string, string> = {
+  gemini: 'com.google.android.apps.bard',
+  chatgpt: 'com.openai.chatgpt',
+  claude: 'com.anthropic.claude',
+};
+
+/**
+ * Targeted SEND intent: nirdishto package-ei jabe, share chooser
+ * ashbe na. Prompt EXTRA_TEXT-e, app na thakle browser_fallback_url
+ * (web version prompt shoho). Audio stream URI web theke deya jay
+ * na (blob URI onno app porte pare na) — tai audio download kore
+ * rakha hoy attach-er jonno, prompt clipboard-eo thake.
+ */
+export function androidSendIntent(pkg: string, prompt: string, fallbackUrl: string): string {
+  return 'intent://send#Intent;action=android.intent.action.SEND;type=text/plain'
+    + `;package=${pkg}`
+    + `;S.android.intent.extra.TEXT=${encodeURIComponent(prompt)}`
+    + `;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)}`
+    + ';end';
 }

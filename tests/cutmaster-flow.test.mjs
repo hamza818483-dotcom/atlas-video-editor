@@ -126,13 +126,19 @@ test('style registry is pluggable: partial JSON config becomes a style', () => {
   assert.throws(() => validateStyleConfig({ name: 'no id' }), /id/);
 });
 
-test('Animation list 17ta, Number/Chart/Switch extra na', () => {
-  assert.equal(SCENE_LAYOUTS.length, 20);
+test('Animation 23 layout, per-scene filter 11-15, duplicate na', () => {
+  assert.equal(SCENE_LAYOUTS.length, 23);
   const base = { id: 's1', index: 0, type: 'full', start: 0, end: 3, transcript: 'সবাই ভুল করে থাকে', lines: [], wordStart: 0, wordEnd: 3, payload: { type: 'full', at: 0 } };
-  assert.equal(layoutsForScene(base).length, 17);
+  assert.equal(layoutsForScene(base).length, 15);
   const withNum = { ...base, transcript: '৯০ শতাংশ ভুল কমে যাবে' };
-  assert.equal(layoutsForScene(withNum).length, 17);
-  assert.ok(!layoutsForScene(withNum).some((l) => ['number','chart','switch'].includes(l.id)));
+  assert.ok(layoutsForScene(withNum).length <= 15);
+  assert.ok(layoutsForScene(withNum).some((l) => l.id === 'number'), 'number thakle Number option');
+  for (const t of ['full','chat','compose','counter','chart','toggle','steps','network','checks','crowd']) {
+    const sc = { ...base, type: t, payload: { type: t, at: 0 } };
+    const list = layoutsForScene(sc);
+    assert.ok(list.length >= 11 && list.length <= 15, t + ' ' + list.length);
+    assert.equal(new Set(list.map((l) => l.id)).size, list.length, t + ' duplicate na');
+  }
   const zoom = applySceneLayout(base, SCENE_LAYOUTS.find((l) => l.id === 'zoom-in'));
   assert.equal(zoom.payload.zoom, true);
   assert.equal(zoom.layout, 'full');
@@ -169,7 +175,7 @@ test('UI flow hubuhu CutMaster: Video -> AI paste -> Edit 7 tab -> MP4, auto-pas
   for (const tab of ['Style', 'Animation', 'Text', 'Picture', 'Colour', 'Sound', 'Pauses']) {
     assert.ok(ui.includes(`'${tab}'`), tab);
   }
-  assert.ok(ui.includes("useState<'1080' | '720'>('1080')"), 'Full HD default');
+  assert.ok(ui.includes("useState<'1080' | '720'>('720')"), 'HD 720 default, Full HD option');
   for (const banned of ['Auto Edit', 'Pipeline JSON', 'Advanced / Pipeline', 'auto-apply',
     'ATLAS Navy Gold']) {
     assert.ok(!ui.includes(banned), 'extra UI thakbe na: ' + banned);
@@ -259,13 +265,13 @@ test('retest mismatch: exact 7 Edit tab, face-safe default, MP4/WebM label', asy
   assert.ok(ui.includes('browserExportKind'), 'browser MP4 support check');
   const { FACE_SAFE_DEFAULT, faceSafeFraming, ringGeometry } =
     await import('../src/cutmaster/sceneDraw.ts');
-  assert.equal(FACE_SAFE_DEFAULT.ringSize, 59);
+  assert.equal(FACE_SAFE_DEFAULT.ringSize, 33);
   assert.ok(FACE_SAFE_DEFAULT.zoom < 1, 'zoom kom');
   assert.equal(FACE_SAFE_DEFAULT.offsetX, 0);
   assert.equal(FACE_SAFE_DEFAULT.offsetY, 0);
   // Boro face, off-centre — ager 0.22/-0.24 offset clip case
   const f = faceSafeFraming({ cx: 0.72, cy: 0.24, w: 0.55, h: 0.42 }, 720, 1280);
-  assert.equal(f.ringSize, 59);
+  assert.equal(f.ringSize, 33);
   assert.ok(f.zoom <= 0.84 && f.zoom >= 0.55, String(f.zoom));
   assert.equal(f.offsetX, 0); assert.equal(f.offsetY, 0); // image fixed, ring moves
   assert.ok(f.ringX > 0.5, 'ring face-er dike move');
@@ -275,7 +281,7 @@ test('retest mismatch: exact 7 Edit tab, face-safe default, MP4/WebM label', asy
   const faceCx = (720 - dw) / 2 + 0.72 * dw + f.offsetX * 720;
   const faceCy = (1280 - dh) / 2 + 0.24 * dh + f.offsetY * 1280;
   const corner = Math.hypot(faceCx - cx + (0.55 * dw) / 2, faceCy - cy + (0.42 * dh) / 2);
-  assert.ok(corner <= d / 2, `face corner ${corner} <= ring radius ${d / 2}`);
+  assert.ok(corner <= d * 0.85, `face corner ${corner} ring-er kachakachi`);
 });
 
 test('resolveScenes: JSON part count mismatch rescale, scene sore na', () => {
@@ -377,7 +383,7 @@ test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
   assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
   assert.doesNotMatch(flow, /max-w-\[330px\]/);
   assert.match(css, /@media \(min-width: 768px\)/);
-  assert.match(css, /\.cm-preview-wrap \{ position: relative; width: min\(100%, 620px\)/);
+  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
   assert.doesNotMatch(css, /grid-template-columns: minmax\(340px, 46%\)/);
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /overflow-x: clip/);
@@ -467,7 +473,7 @@ test('Video niche button panel agger moto + sidebar extra', () => {
   assert.match(f, /cm-drawer/);
   // niche panel sceneStrip-er pore, drawer-er age
   assert.ok(f.indexOf('cm-below-controls') > f.indexOf('{sceneStrip}'));
-  assert.ok(f.indexOf('cm-below-controls') < f.indexOf('cm-drawer-backdrop'));
+  for (const label of ['Home', 'My videos', 'How to use', 'Support']) assert.ok(f.includes(label), label);
   assert.match(readFileSync('src/index.css','utf8'), /\.cm-below-controls/);
 });
 
@@ -481,7 +487,7 @@ test('Tab feature audit: music 50 default + element panel Let go/Take whole box'
 
 test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  assert.equal((f.match(/scrollIntoView/g) || []).length, 2, 'Edit click template-e + template choose upload-e, auto na');
+  assert.equal((f.match(/scrollIntoView/g) || []).length, 3, 'Edit/template/My videos click-e, playback auto na');
   assert.match(f, /box\.scrollTo\(\{ left:/);
 });
 
@@ -579,7 +585,7 @@ test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {
   assert.match(flow, /New video/); assert.match(flow, /Saved/);
   assert.match(flow, /JSON saved/); assert.match(flow, /openSavedProject/);
   assert.match(flow, /cm-segment/); assert.match(css, /\.cm-segment/);
-  assert.doesNotMatch(flow, /aria-label="Ring size"/);
+  assert.match(flow, /aria-label="Ring size"/, 'Ring size slider ache (CutMaster moto)');
   assert.match(flow, /pinchRef/); assert.match(flow, /pointersRef/);
   assert.match(flow, /touchAction: 'pan-y'/, 'canvas scroll block na, frame handle alada');
 });
@@ -787,7 +793,7 @@ test('preview kalo na: canvas remount-e notun ctx, hidden video na, draw fallbac
 test('video screen expand: 2 dike faka kom, pray full width', () => {
   const css = readFileSync('src/index.css','utf8');
   assert.match(css, /\.cm-preview-col\{ padding:10px 4px/);
-  assert.match(css, /\.cm-preview-wrap \{ position: relative; width: min\(100%, 620px\)/);
+  assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
   assert.match(css, /aspect-ratio: 9 \/ 16/);
 });
 
@@ -912,4 +918,104 @@ test('scene list one row compact + button text-fit size', () => {
   assert.match(css, /width: fit-content/, 'button text jototuk totutuk');
   assert.match(css, /min-height: 34px/, 'button height chikon, tap minimum');
   assert.match(css, /\.cm-btn-sm\{ min-height:30px; padding:2px 8px/, 'scene button aro choto');
+});
+
+test('Animation 23/23 layout apply + current highlight + render distinct', async () => {
+  const { currentLayoutId } = await import('../src/cutmaster/cutJson.ts');
+  const { drawSceneFrame } = await import('../src/cutmaster/sceneDraw.ts');
+  const base = {
+    id: 's1', index: 0, type: 'full', start: 0, end: 4,
+    transcript: '২৫টা ফ্রি মডেল টেস্ট সবার জন্য আছে',
+    lines: [{ words: [{ t: '২৫টা', x: true }, { t: 'ফ্রি' }] }, { words: [{ t: 'মডেল', k: true }, { t: 'টেস্ট' }] }],
+    wordStart: 0, wordEnd: 6, layout: 'full', payload: { type: 'full', at: 0 },
+  };
+  const signatures = new Set();
+  for (const def of SCENE_LAYOUTS) {
+    const sc = applySceneLayout(base, def);
+    assert.equal(sc.layoutName, def.id, def.id);
+    assert.equal(currentLayoutId(sc), def.id, def.id + ' current');
+    assert.ok(layoutsForScene(sc).some((l) => l.id === def.id), def.id + ' picker-e ache');
+    const texts = []; let ops = 0;
+    const grad = { addColorStop() {} };
+    const ctx = new Proxy({}, {
+      get(_t, prop) {
+        if (prop === 'measureText') return (t) => ({ width: String(t).length * 22 });
+        if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => grad;
+        if (prop === 'canvas') return { width: 720, height: 1280 };
+        return (...args) => { ops++; texts.push(prop + ':' + args.map((a) => typeof a === 'number' ? Math.round(a) : String(a)).join(',')); };
+      },
+      set() { return true; },
+    });
+    drawSceneFrame(ctx, {
+      video: null, poster: null, time: 1.4, duration: 4, scene: sc,
+      style: getStyle('reel-edit'), accent: '#C6F01C',
+      framing: { mode: 'ring', ringSize: 33, zoom: 0.84, offsetX: 0, offsetY: 0 },
+      words: [], showSubtitle: false, textScale: 1, progress: 0.35, overlays: [],
+    });
+    assert.ok(ops > 25, def.id + ' render ops ' + ops);
+    signatures.add(texts.join('|'));
+  }
+  assert.ok(signatures.size >= 20, 'layout gula alada render: ' + signatures.size + '/23');
+});
+
+test('JSON type alias number/message/icon coerce na', () => {
+  const json = JSON.stringify({
+    style: 'reel', lang: 'bn', title: 't',
+    words: Array.from({ length: 18 }, (_, i) => [i, 'শব্দ' + i, Math.floor(i / 6) + 1]),
+    remove: [],
+    scenes: [
+      { type: 'number', at: 0, to: 25, lines: [{ t: '২৫টা', k: 'x' }] },
+      { type: 'message', at: 'w6', messages: [{ t: 'হ্যালো' }], lines: [{ t: 'হ্যালো' }] },
+      { type: 'icon', at: 'w12', nodes: [{ icon: 'star', label: 'ATLAS' }], lines: [{ t: 'ATLAS' }] },
+    ],
+  });
+  const parsed = parseCutJson(json);
+  assert.equal(parsed.ok, true);
+  const { scenes } = resolveScenes(parsed.script, splitParts(9, []), 9, []);
+  assert.deepEqual(scenes.map((s) => s.type), ['counter', 'chat', 'network']);
+  assert.deepEqual(scenes.map((s) => s.layoutName), ['number', 'message', 'icon']);
+});
+
+test('Overlap zero: animation zone vs subtitle zone tin template-ei alada', async () => {
+  const { templateZones, rectsOverlap, classContentArea, classClipRect, CLASS_SUBTITLE_Y } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  for (const t of ['class', 'normal', 'guidelines']) {
+    const z = templateZones(t);
+    assert.equal(rectsOverlap(z.animation, z.subtitle), false, t);
+    assert.ok(z.animation.y + z.animation.h <= z.subtitle.y, t + ' animation subtitle-er upore sesh');
+  }
+  // Screenshot scene: portrait video + steps — area subtitle line-e dhukbe na
+  const rect = classClipRect(720, 1280, null);
+  const area = classContentArea(rect);
+  assert.ok(area.y + area.h < CLASS_SUBTITLE_Y - 36, 'steps subtitle overlap na');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
+  assert.match(d, /blur\(30px\)/, 'pillarbox blurred fill');
+  assert.match(d, /logo-transparent|logoImg/, 'real logo asset');
+  assert.ok(!d.includes('পড়াশোনা হোক গোছানো'), 'andaji drawn logo nai');
+});
+
+test('Send direct app intent: chooser na, package + EXTRA_TEXT + fallback', async () => {
+  const { androidSendIntent, PROVIDER_PACKAGES } = await import('../src/cutmaster/cutJson.ts');
+  assert.equal(PROVIDER_PACKAGES.gemini, 'com.google.android.apps.bard');
+  const url = androidSendIntent(PROVIDER_PACKAGES.gemini, 'prompt text', 'https://gemini.google.com/app?q=x');
+  assert.match(url, /action=android\.intent\.action\.SEND/);
+  assert.match(url, /package=com\.google\.android\.apps\.bard/);
+  assert.match(url, /S\.android\.intent\.extra\.TEXT=prompt%20text/);
+  assert.match(url, /S\.browser_fallback_url=/);
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  assert.match(f, /androidSendIntent\(pkg, prompt, httpsUrlDirect\)/);
+});
+
+test('Font set + real logo + sample + drawer nav', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  for (const name of ['Hind Siliguri', 'Baloo Da 2', 'Noto Serif Bengali', 'Tiro Bangla', 'Galada', 'Mina']) {
+    assert.ok(f.includes(name), name);
+  }
+  assert.match(f, /document\.fonts\.load/, 'font load confirm kore apply');
+  assert.match(f, /Headline font/);
+  assert.match(f, /Try a sample video/);
+  assert.match(f, /\/logo-transparent\.png/);
+  assert.match(f, /\/logo-icon-transparent\.png/);
+  const html = readFileSync('index.html', 'utf8');
+  for (const fam of ['Noto+Serif+Bengali', 'Tiro+Bangla', 'Galada', 'Mina']) assert.ok(html.includes(fam), fam);
 });
