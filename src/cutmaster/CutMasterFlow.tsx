@@ -1297,10 +1297,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             };
             const up = () => {
               window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+              window.removeEventListener('pointercancel', up);
               setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: nx, y: ny } : x));
               overlaysLiveRef.current = [];
             };
             window.addEventListener('pointermove', move, { passive: true }); window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
           }}>
           {el.kind === 'text' && (
             <input value={el.text || ''} aria-label="Edit text on screen" autoFocus
@@ -1314,8 +1316,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               const wrapW = (e.currentTarget.parentElement?.parentElement as HTMLElement)?.getBoundingClientRect().width || 360;
               const move = (ev: PointerEvent) => setOverlays((list) => list.map((x) => x.id === el.id
                 ? { ...x, size: Math.min(3, Math.max(0.2, startSize + (ev.clientX - startX) / wrapW * 2.4)) } : x));
-              const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+              const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
               window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+              window.addEventListener('pointercancel', up);
             }} />
         </div> ); })()}
     </div>
