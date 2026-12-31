@@ -41,6 +41,13 @@ export interface DrawState {
   showSubtitle: boolean;
   /** Class Shorts: uporer box-e topic name. */
   topic?: string;
+  /** Class Shorts changeable: upore/nicher box colour + font colour.
+   *  Khali thakle example default (banner palette vary, sada/yellow). */
+  classTheme?: {
+    topColor?: string; bottomColor?: string;
+    topicColor?: string; keywordColor?: string;
+    subColor?: string; subHighlightColor?: string;
+  };
   textScale: number;
   fontFamily?: string;
   bgOverride?: string;
@@ -116,6 +123,12 @@ export function balancedContentArea(scene: ResolvedScene) {
   return { x: 48, y: 452, w: STAGE_W - 96, h: 360 };
 }
 
+/** Hex colour halka/garo (banner gradient-er ditiyo pranto). */
+export function shadeHex(color: string, k: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+  const ch = [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(color.slice(i, i + 2), 16) * k)));
+  return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -332,32 +345,70 @@ export function sceneVideoMode(scene: ResolvedScene | null, framing: Framing): V
 }
 const modeOf = sceneVideoMode;
 
-/* ---------- Class Shorts asol format (etodin-er daily Shorts) ----------
- * Class video (landscape/smartboard) majhkhane, charpashe faint/blur
- * background (V4: blur + saturation kom + brightness kom + plum/navy
- * overlay). UPORE topic box, NICHE kotha box safe zone-e (V4 pill
- * y1568/1920 = 1045/1280, bottom edge-e na). Speaker full-screen
- * CutMaster style eta na. */
+/* ---------- Class Shorts asol format (user confirm 2026-12-31) ----------
+ * Example: dec30_reel1.mp4 frame miliye — UPORE solid colour banner
+ * (bame ATLAS logo, majhe boro Topic headline 2 line, keyword yellow,
+ * red underline), MAJHIKHANE class video pura width, NICHE solid dark
+ * strip-e kotha onujayi subtitle (sada, current word yellow), majhe
+ * majhe "মনে রাখো"/"গুরুত্বপূর্ণ!" badge pill. Blur bg + box na. */
+/** Section ratio example mepe (1080x1080: banner 0-215 ~20%,
+ *  video 215-825 ~56.5%, strip 825-1080 ~23.5%) — 9:16-teo eki. */
+export const CLASS_BANNER_H = Math.round(STAGE_H * 0.20); // 256
+export const CLASS_VIDEO_H = Math.round(STAGE_H * 0.565); // 723
+export const CLASS_STRIP_Y = CLASS_BANNER_H + CLASS_VIDEO_H; // 979
 export const CLASS_TOPIC_Y = 64;
-export const CLASS_SUBTITLE_Y = 1045; // V4 1568 * 1280/1920
-/** Class video rect: pura smartboard dekha jabe (contain), majhkhane.
- *  Animated scene-e video ektu choto upore, niche animated element-er
- *  jayga; full scene-e video boro. Scene change-e morph hoy. */
+export const CLASS_SUBTITLE_Y = CLASS_STRIP_Y + Math.round((STAGE_H - CLASS_STRIP_Y) / 2); // strip majhe
+/** Banner/strip colour prottek video-te vary (topic hash): green,
+ *  teal, purple, navy, maroon — example reel1 green, reel2 teal,
+ *  reel3 purple. Bottom strip sobsomoy dark. */
+export const CLASS_PALETTES = [
+  { bannerFrom: '#0E6B34', bannerTo: '#084D24', strip: '#063F3A' },
+  { bannerFrom: '#0B6E6E', bannerTo: '#074F52', strip: '#063F3A' },
+  { bannerFrom: '#5B21B6', bannerTo: '#3B1478', strip: '#063F3A' },
+  { bannerFrom: '#123A7A', bannerTo: '#0A2550', strip: '#06283F' },
+  { bannerFrom: '#7A1E2B', bannerTo: '#52121D', strip: '#2E0E14' },
+] as const;
+export function classBannerPalette(topic?: string) {
+  const t = (topic || '').trim();
+  let hash = 0;
+  for (let i = 0; i < t.length; i++) hash = (hash * 31 + t.charCodeAt(i)) >>> 0;
+  return CLASS_PALETTES[t ? hash % CLASS_PALETTES.length : 0];
+}
+/** Topic headline 2 line-e vag: lomba hole majhkhan theke, ditiyo
+ *  line quote shoho (example: "উর্বর না কেন?"). Choto topic 1 line. */
+export function classHeadlineLines(topic?: string): string[] {
+  const words = (topic || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 2) return words.length ? [words.join(' ')] : [];
+  const cut = Math.ceil(words.length / 2);
+  return [words.slice(0, cut).join(' '), `“${words.slice(cut).join(' ')}”`];
+}
+/** Relevant word-e badge pill (example: মনে রাখো / গুরুত্বপূর্ণ!). */
+export function classBadgeText(word?: string): string | null {
+  const w = (word || '').replace(/[।,?!ঃ]/g, '');
+  if (/মনে|রাখো|রাখবা/.test(w)) return 'মনে রাখো';
+  if (/গুরুত্বপূর্ণ|ইম্পর্ট্যান্ট|important/i.test(w)) return 'গুরুত্বপূর্ণ!';
+  if (/সাবধান|ভুল/.test(w)) return 'সাবধান!';
+  if (/পরীক্ষা|exam/i.test(w)) return 'পরীক্ষায় আসে!';
+  return null;
+}
+/** Class video rect: banner-er niche pura width, kata na (contain).
+ *  Animated scene-eo eki jayga, element strip area-te asbe. */
 export function classClipRect(vw: number, vh: number, scene?: ResolvedScene | null) {
+  void scene;
   const aspect = (vw || 16) / (vh || 9);
-  const animated = !!scene && scene.type !== 'full';
-  const maxW = animated ? 632 : 664;
-  const maxH = animated ? 560 : 640;
+  const maxW = STAGE_W;
+  const maxH = CLASS_VIDEO_H;
   let w = maxW, h = w / aspect;
   if (h > maxH) { h = maxH; w = h * aspect; }
-  const top = animated ? 196 : 216;
-  return { x: (STAGE_W - w) / 2, y: top, w, h, r: 24 };
+  // Video section-er (56.5%) majhe, kata na contain
+  return { x: (STAGE_W - w) / 2, y: CLASS_BANNER_H + (CLASS_VIDEO_H - h) / 2, w, h, r: 0 };
 }
-/** Animated element / key line area: video-r niche, kotha box-er upore. */
+/** Animated element area: video-r niche dark strip area-te,
+ *  subtitle-er upore. */
 export function classContentArea(rect: { y: number; h: number }) {
-  const y = rect.y + rect.h + 26;
-  const bottom = CLASS_SUBTITLE_Y - 78;
-  return { x: 48, y, w: STAGE_W - 96, h: Math.max(120, bottom - y) };
+  const y = rect.y + rect.h + 18;
+  const bottom = CLASS_SUBTITLE_Y - 64;
+  return { x: 48, y, w: STAGE_W - 96, h: Math.max(110, bottom - y) };
 }
 /** Top/bottom box design prottek video-te ektu vary: topic theke
  *  deterministic variant (0 gold pill, 1 navy glass accent-bar,
@@ -407,6 +458,68 @@ function backgroundCanvas(s: DrawState): HTMLCanvasElement | null {
   return cv;
 }
 
+/** ATLAS logo icon shoho banner-er bame (example: sobuj A icon +
+ *  ATLAS lekha + choto tagline). Canvas-e aka, image lage na. */
+export function drawAtlasLogo(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.fillStyle = '#39D353';
+  // Chhad (roof) + A akriti
+  ctx.beginPath(); ctx.moveTo(4, 26); ctx.quadraticCurveTo(34, -6, 64, 26); ctx.lineTo(56, 26);
+  ctx.quadraticCurveTo(34, 6, 12, 26); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(34, 22); ctx.lineTo(58, 66); ctx.lineTo(46, 66); ctx.lineTo(40, 52);
+  ctx.lineTo(28, 52); ctx.lineTo(22, 66); ctx.lineTo(10, 66); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 34px Manrope,"Hind Siliguri",sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('ATLAS', 72, 34);
+  ctx.font = '600 13px "Hind Siliguri",sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText('পড়াশোনা হোক গোছানো', 74, 60);
+  ctx.restore();
+}
+function drawClassBanner(ctx: CanvasRenderingContext2D, s: DrawState, font: string) {
+  const { style } = s;
+  drawAtlasLogo(ctx, 22, 34, 0.92);
+  const lines = classHeadlineLines(s.topic);
+  if (!lines.length) return;
+  const topicColor = s.classTheme?.topicColor || '#FFFFFF';
+  const keywordColor = s.classTheme?.keywordColor || '#FFD400';
+  const cx = 448; // logo-r dane headline area-r majh
+  const maxW = 512;
+  let size = (lines.length > 1 ? 56 : 64) * s.textScale;
+  const fit = () => {
+    ctx.font = `${style.font.weight} ${size}px ${font}`;
+    return Math.max(...lines.map((l) => ctx.measureText(l).width));
+  };
+  while (fit() > maxW && size > 26) size -= 2;
+  ctx.textBaseline = 'middle';
+  const lineH = size * 1.32;
+  const totalH = lineH * lines.length + 16;
+  let y = (CLASS_BANNER_H - totalH) / 2 + lineH / 2;
+  lines.forEach((line, li) => {
+    const words = line.split(' ');
+    ctx.font = `${style.font.weight} ${size}px ${font}`;
+    const widths = words.map((w) => ctx.measureText(w).width + size * 0.28);
+    let x = cx - widths.reduce((a, b) => a + b, 0) / 2;
+    words.forEach((w, wi) => {
+      // Keyword: prothom line-er prothom word, ditiyo line-er sesh word
+      const kw = li === 0 ? wi === 0 : wi === words.length - 1;
+      ctx.fillStyle = kw ? keywordColor : topicColor;
+      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+      ctx.textAlign = 'left';
+      ctx.fillText(w, x, y);
+      x += widths[wi];
+    });
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    if (li === 0 && lines.length > 1) {
+      const lw = Math.min(maxW, ctx.measureText(line).width + 30);
+      ctx.fillStyle = '#FF3B30';
+      rr(ctx, cx - lw / 2, y + lineH / 2 - 2, lw, 6, 3); ctx.fill();
+    }
+    y += lineH + (li === 0 && lines.length > 1 ? 16 : 0);
+  });
+}
+
 export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): void {
   const { style, accent } = s;
   const c = style.colors;
@@ -414,28 +527,22 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   const bg = backgroundCanvas(s);
   if (bg) ctx.drawImage(bg, 0, 0);
   else { ctx.fillStyle = s.bgOverride || style.gradient.from; ctx.fillRect(0, 0, STAGE_W, STAGE_H); }
-  // Class Shorts: charpashe faint/blur background — class video-r-i
-  // blur version (V4: blur, saturation x0.45, brightness x0.58) +
-  // plum/navy overlay, halka parallax motion (static na).
-  const classSrc: FrameSource | null = style.classClip && !s.framingGuide
-    ? (s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null))
-    : null;
-  if (classSrc) {
-    const vw = srcW(classSrc), vh = srcH(classSrc);
-    const cover = Math.max(STAGE_W / vw, STAGE_H / vh) * 1.18;
-    const dw = vw * cover, dh = vh * cover;
-    const panX = Math.sin(s.time * 0.12) * 14;
-    ctx.save();
-    try { (ctx as any).filter = 'blur(22px) saturate(0.45) brightness(0.58) contrast(0.96)'; } catch { /* purano browser: overlay-i faint korbe */ }
-    ctx.drawImage(classSrc, (STAGE_W - dw) / 2 + panX, (STAGE_H - dh) / 2, dw, dh);
-    try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
+  // Class Shorts example format: upore solid banner, niche solid
+  // dark strip, majhe video. Blur background na.
+  if (style.classClip && !s.framingGuide) {
+    const pal = classBannerPalette(s.topic);
+    ctx.fillStyle = s.classTheme?.bottomColor || pal.strip; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    ctx.fillStyle = shadeHex(s.classTheme?.bottomColor || pal.strip, 0.55);
+    ctx.fillRect(0, CLASS_BANNER_H, STAGE_W, CLASS_VIDEO_H);
+    const ban = ctx.createLinearGradient(0, 0, STAGE_W, CLASS_BANNER_H);
+    ban.addColorStop(0, s.classTheme?.topColor || pal.bannerFrom);
+    ban.addColorStop(1, s.classTheme?.topColor ? shadeHex(s.classTheme.topColor, 0.72) : pal.bannerTo);
+    ctx.fillStyle = ban; ctx.fillRect(0, 0, STAGE_W, CLASS_BANNER_H);
+    // Banner-e halka circle decoration (example-er moto faint)
+    ctx.save(); ctx.globalAlpha = 0.10; ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(STAGE_W - 60, 30, 130, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(120, CLASS_BANNER_H + 40, 110, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    const plum = ctx.createLinearGradient(0, 0, 0, STAGE_H);
-    plum.addColorStop(0, 'rgba(14,10,40,0.84)');
-    plum.addColorStop(0.22, 'rgba(16,12,44,0.48)');
-    plum.addColorStop(0.55, 'rgba(12,10,38,0.48)');
-    plum.addColorStop(1, 'rgba(10,8,32,0.93)');
-    ctx.fillStyle = plum; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
   }
 
   const mode = sceneVideoMode(s.scene, s.framing);
@@ -513,10 +620,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     }
     ctx.restore();
-    if (style.classClip) {
-      rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r);
-      ctx.strokeStyle = 'rgba(245,179,1,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
-    }
+    // Class Shorts: video pura width, border/rounded na (example).
     if (mode === 'ring' && rect.r >= 100) {
       ctx.beginPath(); ctx.arc(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, 0, Math.PI * 2);
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
@@ -603,40 +707,32 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     ctx.restore();
   }
 
-  // Class Shorts uporer box: topic name, black-glass gold pill,
-  // safe zone-e, face dhake na, lomba hole shrink kore 1 line.
-  if (style.topicBox && s.topic && s.topic.trim()) {
+  // Class Shorts uporer banner: bame ATLAS logo icon shoho, majhe
+  // boro Topic headline 2 line, keyword yellow, red underline
+  // (example dec30_reel1 frame). Font colour changeable.
+  if (style.classClip && !s.framingGuide) {
+    drawClassBanner(ctx, s, font);
+  } else if (style.topicBox && s.topic && s.topic.trim()) {
     const topic = s.topic.trim();
     let tSize = 40 * s.textScale;
     ctx.font = `${style.font.weight} ${tSize}px ${style.font.display}`;
     const maxTopicW = STAGE_W - 160;
     const tw = ctx.measureText(topic).width;
-    if (tw > maxTopicW) {
-      tSize = Math.max(22, tSize * (maxTopicW / tw));
-      ctx.font = `${style.font.weight} ${tSize}px ${style.font.display}`;
-    }
+    if (tw > maxTopicW) { tSize = Math.max(22, tSize * (maxTopicW / tw)); ctx.font = `${style.font.weight} ${tSize}px ${style.font.display}`; }
     const boxW = Math.min(STAGE_W - 72, ctx.measureText(topic).width + 64);
     const boxH = tSize + 34;
-    const boxX = (STAGE_W - boxW) / 2;
-    const boxY = style.classClip ? CLASS_TOPIC_Y : 44;
-    const variant = classBoxVariant(topic);
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-    // Prottek video-te design ektu vary (topic hash variant)
-    ctx.fillStyle = variant === 1 ? 'rgba(10,20,44,0.82)' : variant === 2 ? 'rgba(34,16,48,0.82)' : 'rgba(7,7,18,0.82)';
-    rr(ctx, boxX, boxY, boxW, boxH, variant === 1 ? 18 : boxH / 2); ctx.fill();
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = variant === 0 ? 'rgba(245,179,1,0.59)' : style.colors.border; ctx.lineWidth = 2; ctx.stroke();
-    if (variant === 1) { ctx.fillStyle = '#F5B301'; rr(ctx, boxX + 14, boxY + 14, 6, boxH - 28, 3); ctx.fill(); }
-    if (variant === 2) { ctx.fillStyle = '#793CD5'; rr(ctx, boxX + boxW / 2 - 36, boxY + boxH - 9, 72, 5, 3); ctx.fill(); }
+    ctx.fillStyle = 'rgba(7,7,18,0.82)';
+    rr(ctx, (STAGE_W - boxW) / 2, 44, boxW, boxH, boxH / 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(245,179,1,0.59)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = contrastTextColor('#0A0A1E', style.colors.hero);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(topic, STAGE_W / 2, boxY + boxH / 2 + 1);
+    ctx.fillText(topic, STAGE_W / 2, 44 + boxH / 2 + 1);
     ctx.restore();
   }
 
-  // Subtitle: full-width lower gradient scrim. Class Shorts-e niche
-  // black-glass box-e kotha onujayi lekha, current word purple box.
+  // Subtitle: Normal-e lower scrim. Class Shorts-e nicher solid
+  // strip-e sada lekha, current word yellow (example), box na.
   if (s.showSubtitle && s.words.length) {
     const subT = s.time + (s.subtitleOffset || 0);
     let idx = s.words.findIndex((w) => subT >= w.start && subT < w.end + 0.06);
@@ -649,28 +745,31 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const slice = style.subtitleOn
         ? s.words.slice(from, Math.min(s.words.length, idx + 4))
         : s.words.slice(from, Math.min(s.words.length, idx + 4)).filter((w) => !lineWords.has(w.word));
-      const scrimH = 300;
-      const scrim = ctx.createLinearGradient(0, STAGE_H - scrimH, 0, STAGE_H);
-      scrim.addColorStop(0, 'rgba(0,0,0,0)');
-      scrim.addColorStop(1, `rgba(0,0,0,${style.subtitle.scrimOpacity})`);
-      ctx.fillStyle = scrim; ctx.fillRect(0, STAGE_H - scrimH, STAGE_W, scrimH);
-      const size = 40 * style.subtitle.size * s.textScale;
-      ctx.font = `${style.font.weight} ${size}px ${style.font.subtitle}`;
+      if (!style.classClip) {
+        const scrimH = 300;
+        const scrim = ctx.createLinearGradient(0, STAGE_H - scrimH, 0, STAGE_H);
+        scrim.addColorStop(0, 'rgba(0,0,0,0)');
+        scrim.addColorStop(1, `rgba(0,0,0,${style.subtitle.scrimOpacity})`);
+        ctx.fillStyle = scrim; ctx.fillRect(0, STAGE_H - scrimH, STAGE_W, scrimH);
+      }
+      const size = (style.classClip ? 46 : 40 * style.subtitle.size) * s.textScale;
+      const subFont = style.classClip ? font : style.font.subtitle;
+      ctx.font = `${style.font.weight} ${size}px ${subFont}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       let widths = slice.map((w) => ctx.measureText(w.word).width + 16);
       let total = widths.reduce((a, b) => a + b, 0);
       const maxW = STAGE_W - 96;
       if (total > maxW) {
         const k = maxW / total;
-        ctx.font = `${style.font.weight} ${size * k}px ${style.font.subtitle}`;
+        ctx.font = `${style.font.weight} ${size * k}px ${subFont}`;
         widths = slice.map((w) => ctx.measureText(w.word).width + 16 * k);
         total = widths.reduce((a, b) => a + b, 0);
       }
       // Class Shorts-e kotha box beshi niche nambe na: V4 safe zone
       // (y1045/1280), bottom UI zone khali. Normal-e ager jayga.
       const subY = style.classClip ? CLASS_SUBTITLE_Y : STAGE_H - 92;
-      if (style.subtitleOn) {
-        // Nicher box: V4 black-glass pill, gold hairline, content
+      if (style.subtitleOn && !style.classClip && !style.guidelines) {
+        // Nicher box: black-glass pill, gold hairline, content
         // onujayi choto, 1 line. Design variant topic onujayi vary.
         const bw = Math.min(STAGE_W - 48, total + 56);
         const bh = size + 38;
@@ -688,21 +787,48 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       let x = STAGE_W / 2 - total / 2;
       slice.forEach((w, i) => {
         const current = from + i === idx;
-        if (current && style.subtitleOn) {
-          // Locked: current word purple #793CD5 box-e, lekha white.
+        if (current && style.subtitleOn && !style.classClip && !style.guidelines) {
+          // Normal subtitleOn: current word box-e.
           ctx.save();
           ctx.fillStyle = style.subtitle.currentColor;
           rr(ctx, x + 2, subY - size * 0.72, widths[i] - 4, size * 1.44, 12); ctx.fill();
           ctx.restore();
         }
-        ctx.fillStyle = current
+        ctx.fillStyle = style.guidelines
+          ? (current ? '#FFD400' : subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.72)')
+          : style.classClip
+          ? (current ? (s.classTheme?.subHighlightColor || '#FFD400')
+             : subT >= w.end ? (s.classTheme?.subColor || '#FFFFFF')
+             : 'rgba(255,255,255,0.72)')
+          : current
           ? (style.subtitleOn ? '#FFFFFF' : style.subtitle.currentColor)
           : (subT >= w.end ? '#FFFFFF' : 'rgba(255,255,255,0.55)');
-        ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = current && style.subtitleOn ? 0 : 10;
+        ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = current && style.subtitleOn && !style.classClip ? 0 : 8;
         ctx.fillText(w.word, x + widths[i] / 2, subY);
         x += widths[i];
       });
       ctx.shadowBlur = 0;
+      // Badge pill relevant word-e (মনে রাখো / গুরুত্বপূর্ণ!) strip-er upore
+      if (style.classClip) {
+        const badge = slice.map((w) => classBadgeText(w.word)).find(Boolean);
+        if (badge) {
+          const bSize = 34 * s.textScale;
+          ctx.font = `${style.font.weight} ${bSize}px ${font}`;
+          const bw = ctx.measureText(badge).width + 56;
+          const bx = STAGE_W - bw - 36, by = CLASS_STRIP_Y - 78;
+          const pop = easeOutBackSoft(Math.min(1, Math.max(0, (subT - s.words[idx].start) / 0.4)));
+          ctx.save();
+          ctx.translate(bx + bw / 2, by + 30); ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
+          ctx.translate(-(bx + bw / 2), -(by + 30));
+          ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = '#0E7A6B'; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(badge, bx + bw / 2, by + 31);
+          ctx.restore();
+        }
+      }
     }
   }
 
@@ -730,6 +856,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.drawImage(o.img, ox - w / 2, oy - h / 2, w, h);
     }
   }
+
+  // Guidelines: logo corner-e (upore bame, choto)
+  if (style.guidelines && !s.framingGuide) drawAtlasLogo(ctx, 24, 26, 0.78);
 
   // Thin progress bar.
   ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, STAGE_H - 6, STAGE_W, 6);
@@ -1241,13 +1370,16 @@ function drawSceneContent(
         drawLines(ctx, s, scene, hasAnim ? { ...area, h: area.h - wordAnimationRect(area).h - 12 } : area, local, font,
           hasAnim ? 6 : Math.max(8, (area.h - estH) / 2), hasAnim ? 1.05 : 1.3);
         if (active) drawWordAnimation(ctx, s, active, wordAnimationRect(area), local, font, false);
-      } else if (scene.layout === 'mobile' || scene.layout === 'ring' || scene.layout === 'square-left' || style.classClip) {
-        // Screen choto, khali jaygay lekha; portion thakle lekha upore,
-        // animation segment niche (Class Shorts kotha box-er upore).
+      } else if (style.classClip) {
+        // Class Shorts full scene: banner topic + strip subtitle-i
+        // lekha, lines abar na (double na). Shudhu word animation
+        // portion strip area-te asbe relevant word-e.
+        if (active) drawWordAnimation(ctx, s, active, wordAnimationRect(area), local, font, true);
+      } else if (scene.layout === 'mobile' || scene.layout === 'ring' || scene.layout === 'square-left') {
         const estH = Math.max(1, scene.lines.length) * 185;
         drawLines(ctx, s, scene, hasAnim ? { ...area, h: area.h - wordAnimationRect(area).h - 12 } : area, local, font,
           hasAnim ? 8 : Math.max(10, (area.h - estH) / 2), hasAnim ? 1.25 : 1.65);
-        if (active) drawWordAnimation(ctx, s, active, wordAnimationRect(area), local, font, !!style.classClip);
+        if (active) drawWordAnimation(ctx, s, active, wordAnimationRect(area), local, font, false);
       } else if (hasAnim) {
         // Full video: lekha buk level-e, portion tar niche, face khola.
         drawLines(ctx, s, scene, { x: 48, y: 730, w: STAGE_W - 96, h: 240 }, local, font, 0);

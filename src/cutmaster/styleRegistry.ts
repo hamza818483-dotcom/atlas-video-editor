@@ -37,6 +37,8 @@ export interface StyleConfig {
   /** Class clip format: landscape class video majhkhane, faint/blur bg,
    *  upore topic box, niche kotha box (speaker full-screen na). */
   classClip?: boolean;
+  /** Guidelines template: emotional premium, logo corner, saved bg music. */
+  guidelines?: boolean;
   /** Prompt variant id (cutJson buildCutPrompt). */
   promptVariant?: string;
   skills?: string[];

@@ -420,7 +420,7 @@ test('prompt 100% CutMaster structure + double kotha na', async () => {
 test('double lekha na: Normal-e subtitle off, Class Shorts-e niche box on', async () => {
   const fs = await import('node:fs');
   const flow = fs.readFileSync(new URL('../src/cutmaster/CutMasterFlow.tsx', import.meta.url), 'utf8');
-  assert.ok(flow.includes("const showSubtitle = isClassShorts;"));
+  assert.ok(flow.includes("const showSubtitle = isClassShorts || templateId === 'guidelines';"));
 });
 
 test('Template 2 Class Shorts: topic box upore, kotha box niche, class prompt', async () => {
@@ -429,7 +429,7 @@ test('Template 2 Class Shorts: topic box upore, kotha box niche, class prompt', 
   const cfg = TEMPLATE_CONFIGS.find((c) => c.id === 'class-shorts');
   assert.equal(cfg.subtitleOn, true); assert.equal(cfg.topicBox, true);
   assert.equal(cfg.promptVariant, 'class');
-  assert.equal(cfg.subtitle.currentColor, '#793CD5');
+  assert.equal(cfg.subtitle.currentColor, '#FFD400');
   assert.match(cfg.font.subtitle, /Hind Siliguri/);
   assert.equal(cfg.sound.musicVol, 50);
   const st = registerTemplates([cfg])[0];
@@ -443,9 +443,9 @@ test('Template 2 Class Shorts: topic box upore, kotha box niche, class prompt', 
     scenes:[{type:'full',at:0,lines:[{t:'কোষ বিভাজন',k:'x'}]}] }));
   assert.equal(parsed.ok, true); assert.equal(parsed.script.topic, 'কোষ বিভাজন');
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  assert.match(d, /style\.topicBox && s\.topic/);
-  assert.match(d, /Nicher box: V4 black-glass pill/);
-  assert.match(d, /purple #793CD5 box/);
+  assert.match(d, /drawClassBanner/);
+  assert.match(d, /solid banner, niche solid/);
+  assert.match(d, /current word yellow/);
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(flow, /Topic name for the top box/);
   assert.match(flow, /promptVariant: templateId === 'class-shorts'/);
@@ -722,25 +722,54 @@ test('refresh restore: home na, eki step/template/model/JSON/topic/time', () => 
   assert.match(flow, /saveProjectState\(state\);\s+const t = setTimeout/);
 });
 
-test('Class Shorts asol format: class video majhkhane, blur bg, topic upore, kotha safe zone', async () => {
-  const { classClipRect, classContentArea, classBoxVariant, classZoomFactor,
-    CLASS_SUBTITLE_Y, CLASS_TOPIC_Y } = await import('../src/cutmaster/sceneDraw.ts');
+test('Class Shorts example format: banner 20% video 56.5% strip 23.5%, logo+headline, strip subtitle', async () => {
+  const { classClipRect, classContentArea, classBoxVariant, classZoomFactor, classBannerPalette,
+    classHeadlineLines, classBadgeText, CLASS_BANNER_H, CLASS_VIDEO_H, CLASS_STRIP_Y,
+    CLASS_SUBTITLE_Y, STAGE_H } = await import('../src/cutmaster/sceneDraw.ts');
+  // Ratio example mepe: 20 / 56.5 / 23.5
+  assert.ok(Math.abs(CLASS_BANNER_H / STAGE_H - 0.20) < 0.01, 'top box ~20%');
+  assert.ok(Math.abs(CLASS_VIDEO_H / STAGE_H - 0.565) < 0.01, 'video ~56.5%');
+  assert.ok(Math.abs((STAGE_H - CLASS_STRIP_Y) / STAGE_H - 0.235) < 0.01, 'bottom box ~23.5%');
   const r = classClipRect(1920, 1080, { type: 'full' });
-  assert.ok(r.w >= 600 && Math.abs(r.w / r.h - 16 / 9) < 0.01, 'landscape pura screen majhkhane');
-  assert.ok(r.y > CLASS_TOPIC_Y + 60, 'topic box video-r upore');
-  assert.ok(r.y + r.h < CLASS_SUBTITLE_Y - 100, 'kotha box-er upore jayga');
-  const a = classClipRect(1920, 1080, { type: 'counter' });
-  assert.ok(a.w < r.w, 'animated scene-e video choto, element-er jayga');
-  const area = classContentArea(a);
-  assert.ok(area.y > a.y + a.h && area.y + area.h <= CLASS_SUBTITLE_Y, 'element video niche, kotha upore');
-  assert.ok(CLASS_SUBTITLE_Y <= 1280 - 180, 'kotha beshi niche na, safe zone');
+  assert.equal(r.w, 720, 'class video pura width');
+  assert.ok(Math.abs(r.w / r.h - 16 / 9) < 0.01, 'video kata na contain');
+  assert.ok(r.y >= CLASS_BANNER_H && r.y + r.h <= CLASS_STRIP_Y, 'video majher section-e');
+  const area = classContentArea(r);
+  assert.ok(area.y > r.y + r.h && area.y + area.h <= CLASS_SUBTITLE_Y, 'element video niche, subtitle upore');
+  assert.ok(CLASS_SUBTITLE_Y > CLASS_STRIP_Y && CLASS_SUBTITLE_Y < STAGE_H - 60, 'subtitle strip majhe safe zone');
+  assert.deepEqual(classHeadlineLines('লাইগার আর খচ্চর উর্বর না কেন?'),
+    ['লাইগার আর খচ্চর', '“উর্বর না কেন?”'], 'headline 2 line quote shoho');
+  assert.equal(classBadgeText('মনে'), 'মনে রাখো');
+  assert.equal(classBadgeText('গুরুত্বপূর্ণ'), 'গুরুত্বপূর্ণ!');
+  assert.ok(classBannerPalette('x').bannerFrom.startsWith('#'), 'banner colour vary palette');
   assert.equal(classBoxVariant('কোষ বিভাজন'), classBoxVariant('কোষ বিভাজন'), 'ek video ek variant');
   assert.ok(classZoomFactor({ type: 'counter' }, 0.5) > 1.1, 'relevant ongsho zoom');
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  assert.match(d, /blur\(22px\) saturate\(0\.45\) brightness\(0\.58\)/, 'V4 faint/blur bg');
-  assert.match(d, /classClip: true|style\.classClip/);
-  const tpl = readFileSync('src/cutmaster/templates/index.ts','utf8');
-  assert.match(tpl, /classClip: true/);
+  assert.match(d, /drawAtlasLogo/, 'logo icon shoho banner-e');
+  assert.match(d, /classTheme\?\.topColor/, 'top box colour changeable');
+  assert.match(d, /classTheme\?\.bottomColor/, 'bottom box colour changeable');
+  assert.match(d, /subHighlightColor/, 'subtitle highlight changeable');
+  assert.doesNotMatch(d, /blur\(22px\) saturate/, 'blur bg na, solid banner/strip');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /Top box colour/); assert.match(flow, /Bottom box colour/);
+  assert.match(flow, /Topic font colour/); assert.match(flow, /Subtitle highlight colour/);
+  assert.match(flow, /classTheme/, 'theme save/refresh preserve');
+});
+
+test('Template 3 Guidelines: serial 3, saved bg music default, ducking', async () => {
+  const { EDIT_TEMPLATES, TEMPLATE_CONFIGS, SAVED_MUSIC } =
+    await import('../src/cutmaster/templates/index.ts');
+  assert.deepEqual(EDIT_TEMPLATES[2], { serial: 3, id: 'guidelines', name: 'Guidelines' });
+  const cfg = TEMPLATE_CONFIGS.find((c) => c.id === 'guidelines');
+  assert.equal(cfg.guidelines, true);
+  assert.ok(SAVED_MUSIC.length >= 5, 'saved music list');
+  assert.ok(SAVED_MUSIC.every((m) => m.src.startsWith('/music/')), 'saved track src');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /setMusicMode\('saved'\)/, 'Guidelines-e saved music default');
+  assert.match(flow, /Saved music/, 'Sound tab-e saved music select');
+  assert.match(flow, /musicVol \/ 100\) \* 0\.25/, 'voice niche ducking');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /style\.guidelines/, 'logo corner + subtitle highlight');
 });
 
 test('preview kalo na: canvas remount-e notun ctx, hidden video na, draw fallback', () => {

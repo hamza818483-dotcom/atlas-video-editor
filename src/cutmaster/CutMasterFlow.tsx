@@ -25,7 +25,7 @@ import {
   getStyle, listUiStyles, loadCustomStyles, registerTemplates,
   type Entrance, type StyleConfig, type VideoMode,
 } from './styleRegistry';
-import { EDIT_TEMPLATES, TEMPLATE_CONFIGS } from './templates';
+import { EDIT_TEMPLATES, SAVED_MUSIC, TEMPLATE_CONFIGS } from './templates';
 import { sfxSchedule, type SfxKind } from './sfx';
 import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, ringGeometry, type Framing, type SceneOverlay } from './sceneDraw';
@@ -109,7 +109,11 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const drawStyle: StyleConfig = templateId === 'class-shorts'
     ? { ...style, subtitleOn: true, topicBox: true, classClip: true,
         font: { ...style.font, subtitle: '"Hind Siliguri",sans-serif' },
-        subtitle: { ...style.subtitle, currentColor: '#793CD5', scrimOpacity: Math.min(style.subtitle.scrimOpacity, 0.45) } }
+        subtitle: { ...style.subtitle, currentColor: '#FFD400' } }
+    : templateId === 'guidelines'
+    ? { ...style, subtitleOn: true, guidelines: true,
+        font: { ...style.font, subtitle: '"Hind Siliguri",sans-serif', heroScale: Math.max(style.font.heroScale, 1.12) },
+        subtitle: { ...style.subtitle, currentColor: '#FFD400' } }
     : style;
   const [accent, setAccent] = useState(style.colors.accent);
   const [framing, setFraming] = useState<Framing>(FACE_SAFE_DEFAULT);
@@ -144,8 +148,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   // Normal-e subtitle off (lines ekbar); Class Shorts template-e
   // niche box-e kotha onujayi lekha on.
   const [topic, setTopic] = useState(''); // Class Shorts uporer box
+  // Class Shorts changeable: upore/nicher box colour + font colour
+  const [classTheme, setClassTheme] = useState<{ topColor?: string; bottomColor?: string; topicColor?: string; keywordColor?: string; subColor?: string; subHighlightColor?: string }>({});
   const isClassShorts = templateId === 'class-shorts';
-  const showSubtitle = isClassShorts;
+  const showSubtitle = isClassShorts || templateId === 'guidelines';
   const [bgOverride, setBgOverride] = useState('');
   const [sfxVol, setSfxVol] = useState(style.sound.sfxVol);
   const [musicVol, setMusicVol] = useState(style.sound.musicVol);
@@ -163,7 +169,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [elementId, setElementId] = useState<string | null>(null); // double-click element panel
   const [textEditId, setTextEditId] = useState<string | null>(null); // video text click edit
   const [voiceSync, setVoiceSync] = useState(0); // -50..50
-  const [musicMode, setMusicMode] = useState<'none' | 'soft' | 'own'>('none');
+  const [musicMode, setMusicMode] = useState<'none' | 'soft' | 'own' | 'saved'>('none');
+  const [musicTrack, setMusicTrack] = useState(SAVED_MUSIC[0].id); // saved bg music
   const [cleanedVoice, setCleanedVoice] = useState(false);
   const [exportRes, setExportRes] = useState<'1080' | '720'>('1080'); // ATLAS default Full HD
   const exportKind = browserExportKind();
@@ -180,6 +187,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const pendingSavedRef = useRef<SavedProjectMeta | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
+  const musicGainRef = useRef<GainNode | null>(null);
+  const musicSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
   const softTimerRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const renderStartRef = useRef(0);
@@ -208,7 +217,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const keepSegmentsRef = useRef<KeepSegment[]>([]);
   const stateRef = useRef<any>({});
   if (!framingDragRef.current) framingLiveRef.current = framing;
-  stateRef.current = { step, poster, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
+  stateRef.current = { step, poster, scenes, style: drawStyle, accent, framing, words, showSubtitle, topic, classTheme, textScale, fontFamily, bgOverride, entrance, sceneMs, wordPop, duration, keepWhole, silence, sfxOn, sfxVol, overlays, voiceSync, removeCut };
 
   const keepSegments: KeepSegment[] = useMemo(() => {
     const base: { start: number; end: number }[] = keepWhole || !silence
@@ -271,6 +280,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setProjectTitle(saved?.projectTitle || '');
     if (saved?.templateId) setTemplateId(saved.templateId);
     setTopic(saved?.topic || '');
+    setClassTheme(saved?.classTheme && typeof saved.classTheme === 'object' ? saved.classTheme : {});
     setRemoveCut(Array.isArray(saved?.removeCut) ? saved.removeCut : []);
     if (saved?.tab) setTab(saved.tab);
     setKeepWhole(!!saved?.keepWhole);
@@ -283,6 +293,8 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (saved?.bgOverride != null) setBgOverride(saved.bgOverride);
     if (typeof saved?.sfxVol === 'number') setSfxVol(saved.sfxVol);
     if (typeof saved?.musicVol === 'number') setMusicVol(saved.musicVol);
+    if (saved?.musicMode) setMusicMode(saved.musicMode);
+    if (saved?.musicTrack) setMusicTrack(saved.musicTrack);
     if (typeof saved?.voiceSync === 'number') setVoiceSync(saved.voiceSync);
     if (saved?.selectedId) setSelectedId(saved.selectedId);
     if (typeof saved?.time === 'number' && saved.time > 0) { restoreTimeRef.current = saved.time; setTime(saved.time); }
@@ -396,10 +408,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (!restoredRef.current || !file) return;
     const state = {
       step, tab, styleId, accent, framing, scenes, words, jsonText,
-      projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic,
+      projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme,
       providerId: provider.id,
       overlays: overlays.filter((o) => o.kind === 'text').map(({ img, ...rest }) => rest),
-      textScale, fontFamily, bgOverride, sfxVol, musicVol, voiceSync, selectedId,
+      textScale, fontFamily, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId,
       atHome: false,
       fileName: file.name, time: videoRef.current?.currentTime || time,
     };
@@ -411,7 +423,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       if (projectId) void saveSavedProject(projectId, file, latestStateRef.current || state).then(setSavedProjects);
     }, 800);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, provider, overlays, textScale, fontFamily, bgOverride, sfxVol, musicVol, voiceSync, selectedId]);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, classTheme, provider, overlays, textScale, fontFamily, bgOverride, sfxVol, musicVol, musicMode, musicTrack, voiceSync, selectedId]);
   // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e pura state save
   useEffect(() => {
     const saveNow = () => {
@@ -752,7 +764,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         video: v, time: t, duration: st.duration || v.duration || 0,
         scene, prevScene: sceneIdx > 0 ? st.scenes[sceneIdx - 1] : null, style: { ...st.style, animation: { ...st.style.animation, entrance: st.entrance, sceneMs: st.sceneMs, wordPop: st.wordPop } },
         accent: st.accent, framing: framingLiveRef.current, words: st.words, // ek screen ek style
-        showSubtitle: st.showSubtitle, topic: st.topic, textScale: st.textScale, fontFamily: st.fontFamily,
+        showSubtitle: st.showSubtitle, topic: st.topic, classTheme: st.classTheme, textScale: st.textScale, fontFamily: st.fontFamily,
         bgOverride: st.bgOverride || undefined,
         progress: outDur > 0 ? outT / outDur : 0,
         overlays: overlaysLiveRef.current.length ? overlaysLiveRef.current : st.overlays, poster: st.poster,
@@ -796,6 +808,33 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   const startMusic = useCallback((dest?: MediaStreamAudioDestinationNode) => {
     stopMusic();
+    if (musicMode === 'saved') {
+      // Saved bg music: voice-er niche ducking (musicVol-er 25%),
+      // preview + MP4 export duitatei (dest-e route).
+      try {
+        const track = SAVED_MUSIC.find((m) => m.id === musicTrack) || SAVED_MUSIC[0];
+        musicAudioRef.current ??= new Audio();
+        const el = musicAudioRef.current;
+        if (!el.src.endsWith(track.src)) el.src = track.src;
+        el.loop = true; el.crossOrigin = 'anonymous';
+        audioCtxRef.current ??= new AudioContext();
+        const ctx = audioCtxRef.current;
+        void ctx.resume().catch(() => {});
+        if (!musicSrcRef.current) {
+          musicSrcRef.current = ctx.createMediaElementSource(el);
+          musicGainRef.current = ctx.createGain();
+          musicSrcRef.current.connect(musicGainRef.current);
+          musicGainRef.current.connect(ctx.destination);
+        }
+        if (musicGainRef.current) {
+          musicGainRef.current.gain.setValueAtTime((musicVol / 100) * 0.25, ctx.currentTime);
+          if (dest) { try { musicGainRef.current.connect(dest); } catch { /* already */ } }
+        }
+        el.currentTime = 0;
+        void el.play().catch(() => {});
+      } catch { /* music optional */ }
+      return;
+    }
     if (musicMode === 'own' && musicAudioRef.current) {
       musicAudioRef.current.volume = Math.min(1, musicVol / 100);
       musicAudioRef.current.currentTime = 0;
@@ -821,11 +860,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       softTimerRef.current = window.setInterval(tick, 480);
     } catch { /* music optional */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [musicMode, musicVol]);
+  }, [musicMode, musicVol, musicTrack]);
   const stopMusic = useCallback(() => {
     if (softTimerRef.current) { clearInterval(softTimerRef.current); softTimerRef.current = null; }
     musicAudioRef.current?.pause();
   }, []);
+  // Preview play-e bg music, pause-e bondho (render-e alada start)
+  useEffect(() => {
+    if (rendering) return;
+    if (playing && musicMode !== 'none') startMusic();
+    else if (!playing) stopMusic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, musicMode, musicTrack]);
 
   /* ---------- Make MP4: browser render + download, sound shoho ---------- */
   const makeMp4 = useCallback(async () => {
@@ -1308,12 +1354,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       drawSceneFrame(ctx, {
         video: null, poster, time: sc.start + Math.min(0.4, (sc.end - sc.start) / 2),
         duration, scene: sc, style, accent: sc.accent || accent, framing,
-        words, showSubtitle: false, textScale, fontFamily,
+        words, showSubtitle: false, topic, classTheme, textScale, fontFamily,
         bgOverride: bgOverride || undefined, progress: 0, overlays: [],
       });
       ctx.restore();
     });
-  }, [scenes, poster, style, accent, framing, words, textScale, fontFamily, bgOverride, duration, step]);
+  }, [scenes, poster, style, accent, framing, words, topic, classTheme, textScale, fontFamily, bgOverride, duration, step]);
   const sceneStrip = scenes.length > 0 && (
     <div className="cm-strip-wrap cm-segment">
       <div className="cm-strip" ref={stripRef} aria-label="Scenes">
@@ -1428,6 +1474,19 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             )}
             {tab === 'Text' && (
               <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="label">Font style{isClassShorts ? ' (topic + subtitle)' : ''}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {FONTS.map(([name, fam]) => (
+                      <button key={name} className={fontFamily === fam ? 'btn' : 'btn2'}
+                        style={{ fontFamily: fam }} onClick={() => setFontFamily(fam)}>{name}</button>
+                    ))}
+                  </div>
+                  <label className="block text-xs">Text size · {Math.round(textScale * 100)}%
+                    <input className="w-full" type="range" min={0.7} max={1.4} step={0.05} value={textScale}
+                      onChange={(e) => setTextScale(Number(e.target.value))} />
+                  </label>
+                </div>
                 <label className="block text-xs">Voice sync · {voiceSync}
                   <span className="muted block">If the captions run early or late against the voice, drag this.</span>
                   <input className="w-full" type="range" min={-50} max={50} step={1} value={voiceSync}
@@ -1503,6 +1562,26 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                   <span className="text-xs">{accent}</span>
                   <button className="btn2" onClick={() => setAccent(style.colors.accent)}>Keep the style's own colour</button>
                 </div>
+                {isClassShorts && (
+                  <div className="space-y-2 border-t pt-2">
+                    <p className="label">Class Shorts box + font colour</p>
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <label>Top box <input type="color" value={classTheme.topColor || '#0E6B34'} aria-label="Top box colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, topColor: e.target.value }))} /></label>
+                      <label>Bottom box <input type="color" value={classTheme.bottomColor || '#063F3A'} aria-label="Bottom box colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, bottomColor: e.target.value }))} /></label>
+                      <label>Topic font <input type="color" value={classTheme.topicColor || '#FFFFFF'} aria-label="Topic font colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, topicColor: e.target.value }))} /></label>
+                      <label>Keyword <input type="color" value={classTheme.keywordColor || '#FFD400'} aria-label="Keyword colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, keywordColor: e.target.value }))} /></label>
+                      <label>Subtitle font <input type="color" value={classTheme.subColor || '#FFFFFF'} aria-label="Subtitle font colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, subColor: e.target.value }))} /></label>
+                      <label>Highlight <input type="color" value={classTheme.subHighlightColor || '#FFD400'} aria-label="Subtitle highlight colour"
+                        onChange={(e) => setClassTheme((c) => ({ ...c, subHighlightColor: e.target.value }))} /></label>
+                      <button className="btn2" onClick={() => setClassTheme({})}>Example colour</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {tab === 'Sound' && (
@@ -1513,7 +1592,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </label>
                 <p className="label">Music</p>
                 <div className="flex flex-wrap gap-1" role="group" aria-label="Music">
-                  {([['none', 'None'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
+                  {([['none', 'None'], ['saved', 'Saved music'], ['soft', 'Soft tune'], ['own', 'Your own song']] as const).map(([m, label]) => (
                     <button key={m} className={musicMode === m ? 'btn' : 'btn2'} onClick={() => setMusicMode(m)}>{label}</button>
                   ))}
                 </div>
@@ -1522,6 +1601,14 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <input className="w-full" type="range" min={0} max={100} value={musicVol}
                       onChange={(e) => setMusicVol(Number(e.target.value))} />
                   </label>
+                )}
+                {musicMode === 'saved' && (
+                  <div className="flex flex-wrap gap-1" role="group" aria-label="Saved music">
+                    {SAVED_MUSIC.map((m) => (
+                      <button key={m.id} className={musicTrack === m.id ? 'btn' : 'btn2'}
+                        title={m.mood} onClick={() => setMusicTrack(m.id)}>{m.name}</button>
+                    ))}
+                  </div>
                 )}
                 {musicMode === 'own' && (
                   <label className="btn2 cursor-pointer">Choose your song
@@ -1638,6 +1725,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     setTemplateId(t.id);
                     const s = styles.find((x) => x.id === (t.id === 'normal' ? 'reel-edit' : t.id));
                     if (s) applyStyle(s);
+                    if (t.id === 'guidelines') { setMusicMode('saved'); setMusicTrack(SAVED_MUSIC[0].id); setMusicVol(50); }
                     document.getElementById('cm-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}>
                   <span className="cm-style-preview" style={{ background: `linear-gradient(${ts.gradient.angle}deg, ${ts.gradient.from}, ${ts.gradient.to})`, fontFamily: ts.font.display }}>
