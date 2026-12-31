@@ -13,6 +13,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,6 +24,7 @@ import android.database.Cursor;
 import android.provider.MediaStore.Files;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -67,6 +69,10 @@ public class MainActivity extends Activity {
     private Uri cameraUri;
     private String pendingUpdateUrl = null;
     private boolean awaitingInstallPermission = false;
+    private LinearLayout pullIndicator;
+    private TextView pullText;
+    private float pullStartX, pullStartY;
+    private boolean pullTracking = false, pullRefreshing = false;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -84,7 +90,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.4");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.7");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -96,6 +102,36 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-1, dp(3));
         pp.gravity = Gravity.TOP;
         root.addView(progress, pp);
+
+        // Pull-to-refresh (user 2026-12-31): screen-er upor theke
+        // niche tan dile refresh. Shudhu page scroll top-e thakle +
+        // touch ekdom uporer header zone theke shuru hole — editor-e
+        // video/frame drag-er sathe conflict hobe na. Refresh-e
+        // Saved/state localStorage theke restore hoy, kaj hare na.
+        pullIndicator = new LinearLayout(this);
+        pullIndicator.setOrientation(LinearLayout.HORIZONTAL);
+        pullIndicator.setGravity(Gravity.CENTER);
+        pullIndicator.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(Color.WHITE);
+        pill.setCornerRadius(dp(999));
+        pill.setStroke(dp(1), Color.rgb(229, 231, 235));
+        pullIndicator.setBackground(pill);
+        pullIndicator.setElevation(dp(6));
+        ProgressBar spin = new ProgressBar(this);
+        pullIndicator.addView(spin, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        pullText = new TextView(this);
+        pullText.setText("Niche tanun refresh-er jonno");
+        pullText.setTextSize(13);
+        pullText.setTextColor(Color.rgb(17, 24, 39));
+        pullText.setPadding(dp(8), 0, 0, 0);
+        pullIndicator.addView(pullText);
+        pullIndicator.setVisibility(View.GONE);
+        FrameLayout.LayoutParams pullLp = new FrameLayout.LayoutParams(-2, -2);
+        pullLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        pullLp.topMargin = dp(10);
+        root.addView(pullIndicator, pullLp);
+        web.setOnTouchListener(this::onPullTouch);
 
         errorView = buildErrorView();
         errorView.setVisibility(View.GONE);
@@ -247,6 +283,52 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException e) { toast("Download khula jay ni"); }
     }
 
+    private boolean onPullTouch(View v, MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pullTracking = !pullRefreshing && web.getScrollY() <= 0
+                        && e.getY() < dp(80);
+                pullStartX = e.getX(); pullStartY = e.getY();
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (pullTracking) {
+                    float dy = e.getY() - pullStartY;
+                    float dx = Math.abs(e.getX() - pullStartX);
+                    if (dy > dp(24) && dy > dx * 1.5f) {
+                        pullIndicator.setVisibility(View.VISIBLE);
+                        pullIndicator.setTranslationY(Math.min(dy * 0.45f, dp(64)));
+                        pullIndicator.setAlpha(Math.min(1f, dy / dp(72)));
+                        pullText.setText(dy > dp(88)
+                                ? "Chere din — refresh hobe"
+                                : "Niche tanun refresh-er jonno");
+                    } else if (dy < 0) {
+                        pullIndicator.setVisibility(View.GONE);
+                    }
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                if (pullTracking && e.getY() - pullStartY > dp(88)
+                        && Math.abs(e.getX() - pullStartX) < (e.getY() - pullStartY) / 1.5f) {
+                    pullRefreshing = true;
+                    pullText.setText("Refresh hocche...");
+                    pullIndicator.setVisibility(View.VISIBLE);
+                    pullIndicator.setAlpha(1f);
+                    pullIndicator.setTranslationY(dp(24));
+                    web.reload();
+                } else {
+                    pullIndicator.setVisibility(View.GONE);
+                }
+                pullTracking = false;
+                break;
+            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                pullTracking = false;
+                if (!pullRefreshing) pullIndicator.setVisibility(View.GONE);
+                break;
+        }
+        return false; // page-er nijer touch/scroll/drag cholbei
+    }
+
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
     private LinearLayout buildErrorView() {
@@ -303,6 +385,11 @@ public class MainActivity extends Activity {
                 return true;
             }
             return false;
+        }
+
+        @Override public void onPageFinished(WebView view, String url) {
+            pullRefreshing = false;
+            if (pullIndicator != null) pullIndicator.setVisibility(View.GONE);
         }
 
         @Override public void onReceivedError(WebView view, WebResourceRequest req,
