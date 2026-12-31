@@ -6,6 +6,7 @@
  */
 import type { ResolvedScene, TimedCutWord } from './cutJson';
 import type { StyleConfig, VideoMode } from './styleRegistry';
+import { drawAi } from './aiAssets.ts';
 
 export interface Framing { mode: VideoMode; ringSize: number; zoom: number; offsetX: number; offsetY: number; ringX?: number; ringY?: number; frameShape?: 'circular' | 'rectangular' }
 
@@ -1036,8 +1037,10 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const label = `${toBnDigits(scene.index + 1)}/${toBnDigits(total)}`;
       ctx.font = `800 24px ${font}`;
       const cw = ctx.measureText(label).width + 30;
-      ctx.fillStyle = '#F5B301';
-      rr(ctx, STAGE_W / 2 - cw / 2, 30, cw, 38, 10); ctx.fill();
+      if (!drawAi(ctx, 'pill-yellow', STAGE_W / 2 - cw / 2 - 6, 24, cw + 12, 50)) {
+        ctx.fillStyle = '#F5B301';
+        rr(ctx, STAGE_W / 2 - cw / 2, 30, cw, 38, 10); ctx.fill();
+      }
       ctx.fillStyle = '#1A1200'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label, STAGE_W / 2, 50);
     }
@@ -1051,11 +1054,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const qh = qSize + 30;
       const qx = STAGE_W / 2 - qw / 2, qy = total > 1 ? 82 : 44;
       ctx.save();
-      ctx.translate(STAGE_W / 2, qy + qh / 2); ctx.transform(1, 0, -0.12, 1, 0, 0); ctx.translate(-STAGE_W / 2, -(qy + qh / 2));
       ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-      const pill = ctx.createLinearGradient(qx, qy, qx + qw, qy + qh);
-      pill.addColorStop(0, '#EF4444'); pill.addColorStop(1, '#B91C1C');
-      ctx.fillStyle = pill; rr(ctx, qx, qy, qw, qh, 14); ctx.fill();
+      if (!drawAi(ctx, 'pill-red', qx - 14, qy - qh * 0.22, qw + 28, qh * 1.44)) {
+        ctx.translate(STAGE_W / 2, qy + qh / 2); ctx.transform(1, 0, -0.12, 1, 0, 0); ctx.translate(-STAGE_W / 2, -(qy + qh / 2));
+        const pill = ctx.createLinearGradient(qx, qy, qx + qw, qy + qh);
+        pill.addColorStop(0, '#EF4444'); pill.addColorStop(1, '#B91C1C');
+        ctx.fillStyle = pill; rr(ctx, qx, qy, qw, qh, 14); ctx.fill();
+      }
       ctx.restore();
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 6;
@@ -1193,10 +1198,11 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
           ctx.translate(bx + bw / 2, by + 30); ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
           ctx.translate(-(bx + bw / 2), -(by + 30));
           ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-          ctx.fillStyle = '#0E7A6B'; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
+          const aiBadge = drawAi(ctx, 'pill-gold', bx - 6, by - 8, bw + 12, 76);
+          if (!aiBadge) { ctx.fillStyle = '#0E7A6B'; rr(ctx, bx, by, bw, 60, 30); ctx.fill(); }
           ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
-          ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          if (!aiBadge) { ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke(); }
+          ctx.fillStyle = aiBadge ? '#3A2400' : '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(badge, bx + bw / 2, by + 31);
           ctx.restore();
         }
@@ -1346,8 +1352,10 @@ function drawLines(
         if (normalT && bare === 'না') {
           const bw = widths[i] * fit * 0.92, bh = size * 1.05;
           ctx.shadowBlur = 0;
-          ctx.fillStyle = '#F5B301';
-          rr(ctx, textCx - bw / 2, y + (1 - fade) * 24 - bh / 2, bw, bh, 8); ctx.fill();
+          if (!drawAi(ctx, 'pill-yellow', textCx - bw / 2 - 4, y + (1 - fade) * 24 - bh / 2 - 3, bw + 8, bh + 6)) {
+            ctx.fillStyle = '#F5B301';
+            rr(ctx, textCx - bw / 2, y + (1 - fade) * 24 - bh / 2, bw, bh, 8); ctx.fill();
+          }
           ctx.fillStyle = '#1A1200';
           ctx.fillText(w.t, textCx, y + (1 - fade) * 24);
         } else {
@@ -1357,27 +1365,22 @@ function drawLines(
         // Rapid-fire hero chip: formula/heart/ball hero word-er upore
         if (normalT && w.x) {
           const chip = heroChip(w.t);
-          if (chip === 'heart') {
-            ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = '#FFFFFF';
-            const hx = textCx + widths[i] * fit * 0.42, hy = y - size * 0.42, hr = size * 0.20;
-            ctx.beginPath();
-            ctx.moveTo(hx, hy + hr * 0.9);
-            ctx.bezierCurveTo(hx - hr * 1.4, hy - hr * 0.2, hx - hr * 0.7, hy - hr * 1.2, hx, hy - hr * 0.35);
-            ctx.bezierCurveTo(hx + hr * 0.7, hy - hr * 1.2, hx + hr * 1.4, hy - hr * 0.2, hx, hy + hr * 0.9);
-            ctx.fill(); ctx.restore();
-          } else if (chip === 'ball') {
-            ctx.save(); ctx.shadowBlur = 0;
-            const bx = textCx, by = y - size * 0.78, br = size * 0.16;
-            ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.arc(bx - br * 0.45, by, br * 0.75, -1.1, 1.1); ctx.stroke();
-            ctx.beginPath(); ctx.arc(bx + br * 0.45, by, br * 0.75, Math.PI - 1.1, Math.PI + 1.1); ctx.stroke();
-            ctx.restore();
+          if (chip === 'heart' || chip === 'ball') {
+            const is = size * 0.52;
+            if (!drawAi(ctx, chip, textCx - is / 2, y - size * 1.08, is, is)) {
+              ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = chip === 'heart' ? '#FFFFFF' : '#DC2626';
+              ctx.beginPath(); ctx.arc(textCx, y - size * 0.82, size * 0.16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            }
           } else if (chip) {
             ctx.save(); ctx.shadowBlur = 0;
-            ctx.font = `700 ${Math.max(22, size * 0.30)}px ${font}`;
-            ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center';
-            ctx.fillText(chip, textCx, y - size * 0.72);
+            const chipSize = Math.max(22, size * 0.30);
+            ctx.font = `700 ${chipSize}px ${font}`;
+            const chipW = ctx.measureText(chip).width + 44;
+            const chipAsset = chip === 'DNA' ? 'dna' : null;
+            if (chipAsset) drawAi(ctx, chipAsset, textCx - size * 0.22, y - size * 1.22, size * 0.44, size * 0.62);
+            else drawAi(ctx, 'pill-gold', textCx - chipW / 2, y - size * 0.72 - chipSize * 0.85, chipW, chipSize * 1.7);
+            ctx.fillStyle = chipAsset ? 'rgba(255,255,255,0.92)' : '#3A2400'; ctx.textAlign = 'center';
+            if (!chipAsset) ctx.fillText(chip, textCx, y - size * 0.72 + chipSize * 0.34);
             ctx.restore();
           }
           // Negation strikethrough: hero-r pore "na" thakle lal dag
