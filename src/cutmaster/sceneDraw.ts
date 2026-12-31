@@ -977,7 +977,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
           ctx.translate(bx + bw / 2, by + 30); ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
           ctx.translate(-(bx + bw / 2), -(by + 30));
           ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-          ctx.fillStyle = '#0E7A6B'; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
+          const badgeGrad = ctx.createLinearGradient(bx, by, bx, by + 60);
+          badgeGrad.addColorStop(0, '#13947F'); badgeGrad.addColorStop(1, '#0A5F52');
+          ctx.fillStyle = badgeGrad; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
           ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
           ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
           ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1645,7 +1647,12 @@ function drawSceneContent(
       const pop = 0.92 + 0.08 * easeOutBackSoft(local / 0.5);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-      const crad = Math.max(64, Math.min(130, (area.h - counterHeadH - 14) / 2, area.w / 2 - 20)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2; ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
+      const crad = Math.max(64, Math.min(130, (area.h - counterHeadH - 14) / 2, area.w / 2 - 20)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2;
+      // Flat disc chilo — ekhon subtle radial gradient (upore halka
+      // highlight, niche gaฐo) tai britta-ta flat na, premium glossy.
+      const cGrad = ctx.createRadialGradient(cx - crad * 0.3, ccy2 - crad * 0.35, crad * 0.1, cx, ccy2, crad * 1.1);
+      cGrad.addColorStop(0, 'rgba(255,255,255,0.14)'); cGrad.addColorStop(0.45, c.surface); cGrad.addColorStop(1, c.surface);
+      ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
@@ -1871,7 +1878,9 @@ function drawSceneContent(
         const r = nodeR * Math.min(1.06, Math.max(0.01, appear));
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
         ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-        ctx.fillStyle = c.surface;
+        const nGrad = ctx.createRadialGradient(pts[i].x - r * 0.3, pts[i].y - r * 0.35, r * 0.1, pts[i].x, pts[i].y, r * 1.1);
+        nGrad.addColorStop(0, 'rgba(255,255,255,0.16)'); nGrad.addColorStop(0.5, c.surface); nGrad.addColorStop(1, c.surface);
+        ctx.fillStyle = nGrad;
         ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, r, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
@@ -1881,7 +1890,10 @@ function drawSceneContent(
         const base = lay.labels[i];
         const lx = Math.min(Math.max(10, base.x + (base.w - lw) / 2), STAGE_W - lw - 10);
         const ly = base.y;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
         ctx.fillStyle = c.surface; rr(ctx, lx, ly, lw, lh, 16); ctx.fill();
+        ctx.restore();
         ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
         drawNodeIcon(ctx, icon, lx + 25, ly + lh / 2, 13, accent, font);
         labelFont(node.label);
@@ -1890,7 +1902,9 @@ function drawSceneContent(
         ctx.restore();
       });
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
-      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(ncx, cy, centreR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const hubGrad = ctx.createRadialGradient(ncx - centreR * 0.3, cy - centreR * 0.35, centreR * 0.1, ncx, cy, centreR * 1.1);
+      hubGrad.addColorStop(0, 'rgba(255,255,255,0.3)'); hubGrad.addColorStop(0.55, accent); hubGrad.addColorStop(1, accent);
+      ctx.fillStyle = hubGrad; ctx.beginPath(); ctx.arc(ncx, cy, centreR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       drawNodeIcon(ctx, 'star', ncx, cy, 16, style.colors.onAccent, font);
       break;
     }
