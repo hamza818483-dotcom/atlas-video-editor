@@ -187,3 +187,6 @@ input[type=number].field::-webkit-inner-spin-button, input[type=number].field::-
 .cm-saved-main b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-saved-main span{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-strip-wrap.cm-segment{padding:10px;background:var(--surface);border:1px solid var(--border-subtle)}
+
+.cm-answer{caret-color:var(--accent)}
+.cm-answer:focus{outline:2px solid var(--accent);outline-offset:1px}

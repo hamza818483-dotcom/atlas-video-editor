@@ -919,7 +919,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         onPointerDown={(e) => {
           downPosRef.current = { x: e.clientX, y: e.clientY };
           // Frame hat diye: ek angul drag = place, dui angul pinch = choto/boro. Slider nai.
-          if (step === 0 && framing.mode !== 'full') {
+          if (step === 0) {
             framingLockedRef.current = true;
             const rect = e.currentTarget.getBoundingClientRect();
             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -967,7 +967,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           const apply = (ev: PointerEvent) => {
             const nx = Math.min(0.97, Math.max(0.03, (ev.clientX - rect.left) / rect.width));
             const ny = Math.min(0.97, Math.max(0.03, (ev.clientY - rect.top) / rect.height));
-            if (step === 0 && framing.mode !== 'full') {
+            if (step === 0) {
               setFraming((fr) => ({ ...fr, ringX: Math.min(0.9, Math.max(0.1, nx)), ringY: Math.min(0.85, Math.max(0.08, ny)) }));
             } else if (hit) {
               setOverlays((list) => list.map((x) => x.id === hit.id ? { ...x, x: nx, y: ny } : x));
@@ -1141,6 +1141,13 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, frameShape: sh })); }}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
       <p className="muted text-[13px]">Drag kore boshan. Pinch kore choto-boro.</p>
+      <div className="flex items-center gap-2">
+        <button type="button" className="btn2 min-h-[48px] flex-1 text-lg" aria-label="Frame choto"
+          onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Math.max(10, f.ringSize - 4) })); }}>− Choto</button>
+        <span className="min-w-[44px] text-center font-bold">{framing.ringSize}</span>
+        <button type="button" className="btn2 min-h-[48px] flex-1 text-lg" aria-label="Frame boro"
+          onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, ringSize: Math.min(60, f.ringSize + 4) })); }}>+ Boro</button>
+      </div>
     </div>
   );
 
@@ -1447,7 +1454,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           )}
           <label className="block">
             <span className="label">The AI's answer</span>
-            <textarea className="field mt-1 w-full font-mono text-[11px]" rows={8} value={jsonText}
+            <textarea autoFocus className="field cm-answer mt-1 w-full font-mono text-[11px]" rows={8} value={jsonText}
               onChange={(e) => { setJsonText(e.target.value); setWarnings([]); }}
               placeholder='{"style":"reel","lang":"bn","title":"২৫টা ফ্রি মডেল টেস্ট","words":[[0,"এটলাসে",1],[1,"২৫টা",1],[2,"ফ্রি",1],[3,"মডেল",1],[4,"টেস্ট",1],[5,"আছে",1]],"remove":[],"scenes":[{"type":"full","at":0,"lines":[{"t":"২৫টা ফ্রি","k":"x"},{"t":"মডেল টেস্ট","k":"b"}]}]}'
               aria-label="The AI's answer" />
