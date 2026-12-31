@@ -76,16 +76,6 @@ export const easeInOutCubic = (v: number) => { const x = clamp01(v); return x < 
 /** Smootherstep: du-prantei velocity 0 — box morph jhatka chara shuru/shesh. */
 export const easeInOutSmoother = (v: number) => { const x = clamp01(v); return x * x * x * (x * (x * 6 - 15) + 10); };
 export const MORPH_SEC = 0.55;
-/** Auto scene-transition variety: deterministic per scene index (stable
- *  on scrub/re-render, no flicker) so consecutive cuts don't all read
- *  the same — slide alternates direction, pop punches in, cross-fade
- *  stays calm, lift rises. Picked from scene.index, skipping immediate
- *  repeats so two scenes in a row never share a transition. */
-export type SceneTransitionKind = 'slide-l' | 'slide-r' | 'pop' | 'lift' | 'cross';
-const TRANSITION_CYCLE: SceneTransitionKind[] = ['slide-l', 'pop', 'slide-r', 'lift', 'cross'];
-export function pickSceneTransition(index: number): SceneTransitionKind {
-  return TRANSITION_CYCLE[((index % TRANSITION_CYCLE.length) + TRANSITION_CYCLE.length) % TRANSITION_CYCLE.length];
-}
 export const easeOutBackSoft = (v: number) => { const c = 1.2; const x = clamp01(v) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 const easeOut = easeOutQuint;
 const easeBack = easeOutBackSoft;
@@ -469,6 +459,46 @@ export function classZoomFactor(scene?: ResolvedScene | null, sceneP = 0): numbe
   return 1;
 }
 
+/* ---------- Template 1 (Normal) reference styles (user 2026-12-31) ----------
+ * 3 = Sabbir punch zoom: emphasis/hero word-er moment-e hothat smooth
+ *     punch zoom in, face centre, tarpor aste aste back.
+ * 4 = Mohai card wipe: notun point/scene change-e card side theke
+ *     wipe hoye eshe content area dhake, point card-er sathei ashe.
+ * Shudhu Normal template-e (classClip/guidelines-e na). */
+export const isNormalTemplate = (style: StyleConfig) => !style.classClip && !style.guidelines;
+/** Emphasis moment (scene local sec): hero (x) word bola-r somoy,
+ *  na thakle counter/chart/toggle-er hit moment, na hole null. */
+export function punchMoment(scene: ResolvedScene | null, words: TimedCutWord[] = []): number | null {
+  if (!scene) return null;
+  const hero = scene.lines.flatMap((l) => l.words).find((w) => w.x);
+  if (hero) {
+    const hit = words.find((w) => w.n >= scene.wordStart && w.n <= scene.wordEnd
+      && w.word.replace(/[।,?!ঃ]/g, '') === hero.t.replace(/[।,?!ঃ]/g, ''));
+    if (hit) return Math.max(0, hit.start - scene.start);
+    return Math.max(0.25, (scene.end - scene.start) * 0.35);
+  }
+  if (scene.type === 'counter' || scene.type === 'chart') return (scene.end - scene.start) * 0.7;
+  if (scene.type === 'toggle') return (scene.end - scene.start) * 0.42;
+  return null;
+}
+/** Punch zoom factor: 0.16s-e 1.16 porjonto uthe, ektu dhore,
+ *  0.9s-e smooth back — jhatka na, speech moment sync. */
+export function punchZoomFactor(scene: ResolvedScene | null, local: number, words: TimedCutWord[] = []): number {
+  const at = punchMoment(scene, words);
+  if (at == null) return 1;
+  const d = local - at;
+  if (d < 0 || d > 0.95) return 1;
+  const up = easeOutQuint(d / 0.16);
+  const down = d < 0.45 ? 1 : 1 - easeInOutSmoother((d - 0.45) / 0.5);
+  return 1 + 0.16 * up * down;
+}
+/** Card wipe progress 0..1 (scene change-er prothom 0.55s). */
+export const CARD_WIPE_SEC = 0.55;
+export function cardWipeProgress(hasPrev: boolean, local: number): number {
+  if (!hasPrev) return 1;
+  return easeInOutSmoother(local / CARD_WIPE_SEC);
+}
+
 // Background gradient + ambient accent glow + vignette proti frame-e notun kore banale
 // phone-e canvas lag kore, box morph jhakuni dey. Ekbar offscreen-e
 // baniye cache: proti frame shudhu drawImage.
@@ -652,8 +682,11 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     };
     // Slow continuous zoom: global time dhore, scene change-e reset
     // pop na. Payload zoom scene-er majhe uthe neme ashe (sin).
-    const slowZoom = 1.02 + 0.018 * Math.sin(s.time * 0.4)
-      + (s.scene?.payload?.zoom ? 0.1 * Math.sin(Math.PI * sceneP) : 0);
+    const slowZoom = (1.02 + 0.018 * Math.sin(s.time * 0.4)
+      + (s.scene?.payload?.zoom ? 0.1 * Math.sin(Math.PI * sceneP) : 0))
+      // Sabbir punch zoom (Template 1 Normal): hero word moment-e
+      // face centre dhore punch in-out, subtitle nichei thake.
+      * (isNormalTemplate(style) ? punchZoomFactor(s.scene, local0, s.words) : 1);
     if (mode === 'mobile' && morphT >= 1) {
       ctx.fillStyle = '#0A0A0C'; rr(ctx, rect.x - 10, rect.y - 10, rect.w + 20, rect.h + 20, 44); ctx.fill();
     }
@@ -730,29 +763,14 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         } else drawNodeIcon(ctx, icon, rx, ay, 17, '#FFFFFF', font);
         ctx.restore();
       });
-      // Niche caption bar (scene-er kotha) + lal progress line.
-      // Age icon column-er upor diye lekha chole jeto (bar + icon
-      // overlap) — ekhon bar-er width icon column clear kore kome,
-      // r lekha clip kore fit kora hoy, bar chhapiye jay na.
-      const cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || '').trim();
-      const iconColRight = rx - 30 - 14; // icon circle + safety gap
-      const barX = rect.x + 16, barW = Math.max(60, iconColRight - barX);
+      // Niche caption bar (scene-er kotha) + lal progress line
+      const cap = (s.scene?.lines.flatMap((l) => l.words.map((w) => w.t)).join(' ') || s.scene?.transcript || '').slice(0, 42);
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-      ctx.fillStyle = 'rgba(10,10,18,0.6)';
-      rr(ctx, barX, rect.y + rect.h - 96, barW, 56, 16); ctx.fill();
-      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      // Ellipsis/cut na — lekha jototuku-i hok, font choto hoye
-      // perfectly bar-er vitore fit kore jabe (shrink-to-fit).
+      ctx.fillStyle = 'rgba(10,10,18,0.55)';
+      rr(ctx, rect.x + 16, rect.y + rect.h - 96, rect.w - 110, 56, 16); ctx.fill();
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      const capFit = cap || 'ATLAS';
-      const capAvailW = barW - 36;
-      let capSize = 25;
-      ctx.font = `700 ${capSize}px ${font}`;
-      const capW0 = ctx.measureText(capFit).width;
-      if (capW0 > capAvailW) capSize = Math.max(13, Math.floor(capSize * capAvailW / capW0));
-      ctx.font = `700 ${capSize}px ${font}`;
-      ctx.fillText(capFit, barX + 18, rect.y + rect.h - 67);
+      ctx.font = `700 25px ${font}`;
+      ctx.fillText(cap || 'ATLAS', rect.x + 34, rect.y + rect.h - 67);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       rr(ctx, rect.x + 16, rect.y + rect.h - 26, rect.w - 32, 6, 3); ctx.fill();
       ctx.fillStyle = '#FF2E4D';
@@ -775,11 +793,6 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // Content entrance: soft fade + rise, quint easing.
     const enter = easeOutQuint((local * 1000) / Math.max(1, style.animation.sceneMs));
     const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutSmoother(local / MORPH_SEC) : 1;
-    // Auto transition variety: a different, eye-catching screen-change
-    // feel per scene (slide left/right, pop, lift, cross-fade) instead
-    // of the same fade every cut — stable per scene.index, no flicker.
-    const trans = pickSceneTransition(scene.index);
-    const transOutT = Math.max(0, 1 - morphT2 / 0.7);
     if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
       const prevMode2 = modeOf(s.prevScene, s.framing);
       const prevArea = style.classClip
@@ -788,14 +801,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ? balancedContentArea(s.prevScene)
           : prevMode2 === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
           : sceneArea(prevMode2, ringSize, s.prevScene);
-      ctx.save(); ctx.globalAlpha = transOutT;
-      const outDx = trans === 'slide-l' ? -60 * (1 - transOutT) : trans === 'slide-r' ? 60 * (1 - transOutT) : 0;
-      const outDy = trans === 'lift' ? -46 * (1 - transOutT) : 0;
-      const outScale = trans === 'pop' ? 1 + 0.18 * (1 - transOutT) : 1;
-      if (outDx || outDy || outScale !== 1) {
-        const ocx = STAGE_W / 2, ocy = prevArea.y + prevArea.h / 2;
-        ctx.translate(ocx + outDx, ocy + outDy); ctx.scale(outScale, outScale); ctx.translate(-ocx, -ocy);
-      }
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
       drawSceneContent(ctx, s, s.prevScene, prevArea, 1, Math.max(0, s.prevScene.end - s.prevScene.start - 0.01), font);
       ctx.restore();
     }
@@ -810,20 +816,35 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const scaleAmt = ent === 'fade-rise' ? 0 : ent === 'word-stagger' ? 0.015 : 0.04;
     const popOvershoot = ent === 'pop' ? easeOutBackSoft((local * 1000) / Math.max(1, style.animation.sceneMs)) : enter;
     const scaleT = ent === 'pop' ? popOvershoot : enter;
-    // Incoming side of the auto transition (mirrors the outgoing one):
-    // slide/lift enters from the opposite direction, pop starts small.
-    const inT = morphT2 < 1 ? morphT2 : 1;
-    const inDx = trans === 'slide-l' ? 60 * (1 - inT) : trans === 'slide-r' ? -60 * (1 - inT) : 0;
-    const inDy = trans === 'lift' ? 46 * (1 - inT) : 0;
-    const inScale = trans === 'pop' ? 0.86 + 0.14 * inT : 1;
     ctx.globalAlpha = entAlpha * (morphT2 < 1 ? Math.max(0.5, morphT2) : 1);
-    ctx.translate(STAGE_W / 2 + inDx, area.y + area.h / 2 + inDy);
-    ctx.scale((1 - scaleAmt + scaleAmt * scaleT) * inScale, (1 - scaleAmt + scaleAmt * scaleT) * inScale);
-    ctx.translate(-STAGE_W / 2, -(area.y + area.h / 2) + (1 - enter) * riseAmt);
+    ctx.translate(STAGE_W / 2, area.y + area.h / 2); ctx.scale(1 - scaleAmt + scaleAmt * scaleT, 1 - scaleAmt + scaleAmt * scaleT); ctx.translate(-STAGE_W / 2, -(area.y + area.h / 2) + (1 - enter) * riseAmt);
     // Premium realistic overlay: full video-r upore glass sheet,
     // content niche alada box-e na. Soft shadow + inner highlight +
     // accent hairline — flat card na.
     const overlay = !style.classClip && mode === 'full' && scene.type !== 'full' && !scene.payload?.position;
+    // Mohai card wipe (Template 1 Normal): notun point-e card dan
+    // side theke wipe hoye content area dhake, lekha card-er
+    // sathei reveal hoy. Face/subtitle dhake na (content area-i).
+    const wipeP = isNormalTemplate(style)
+      ? cardWipeProgress(!!s.prevScene && s.prevScene.id !== scene.id, local) : 1;
+    const wipeOff = (1 - wipeP) * (area.w + 120);
+    if (wipeP < 1 && scene.type !== 'full') {
+      const wx = area.x - 10 + wipeOff, wy = area.y - 12, ww = area.w + 20, wh = area.h + 22;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.52)'; ctx.shadowBlur = 26; ctx.shadowOffsetX = -14; ctx.shadowOffsetY = 12;
+      const card = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
+      card.addColorStop(0, 'rgba(24,28,54,0.92)');
+      card.addColorStop(0.55, 'rgba(12,14,34,0.88)');
+      card.addColorStop(1, 'rgba(6,7,20,0.94)');
+      ctx.fillStyle = card; rr(ctx, wx, wy, ww, wh, 28); ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = accent; rr(ctx, wx, wy + 26, 6, wh - 52, 3); ctx.fill();
+      const sheen2 = ctx.createLinearGradient(wx, wy, wx + ww * 0.6, wy + wh);
+      sheen2.addColorStop(0, 'rgba(255,255,255,0.16)'); sheen2.addColorStop(0.5, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheen2; rr(ctx, wx, wy, ww, wh, 28); ctx.fill();
+      ctx.restore();
+    }
     if (overlay) {
       const gx = area.x - 10, gy = area.y - 12, gw = area.w + 20, gh = area.h + 22;
       ctx.save();
@@ -859,7 +880,15 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ...s,
       style: { ...style, colors: { ...style.colors, fg: '#FFFFFF', muted: 'rgba(255,255,255,0.68)', surface: 'rgba(255,255,255,0.10)', border: 'rgba(255,255,255,0.20)' } },
     } : s;
-    drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
+    if (wipeP < 1 && scene.type !== 'full') {
+      // Lekha card-er baire dekhabe na — card joto dhukbe, point toto reveal.
+      ctx.save();
+      rr(ctx, drawArea.x - 10 + wipeOff, drawArea.y - 12, drawArea.w + 20, drawArea.h + 22, 28);
+      ctx.clip();
+      ctx.translate(wipeOff * 0.35, 0);
+      drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
+      ctx.restore();
+    } else drawSceneContent(ctx, contentState, scene, drawArea, p, local, font);
     ctx.restore();
   }
 
@@ -992,9 +1021,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
           ctx.translate(bx + bw / 2, by + 30); ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
           ctx.translate(-(bx + bw / 2), -(by + 30));
           ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-          const badgeGrad = ctx.createLinearGradient(bx, by, bx, by + 60);
-          badgeGrad.addColorStop(0, '#13947F'); badgeGrad.addColorStop(1, '#0A5F52');
-          ctx.fillStyle = badgeGrad; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
+          ctx.fillStyle = '#0E7A6B'; rr(ctx, bx, by, bw, 60, 30); ctx.fill();
           ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
           ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
           ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1662,12 +1689,7 @@ function drawSceneContent(
       const pop = 0.92 + 0.08 * easeOutBackSoft(local / 0.5);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-      const crad = Math.max(64, Math.min(130, (area.h - counterHeadH - 14) / 2, area.w / 2 - 20)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2;
-      // Flat disc chilo — ekhon subtle radial gradient (upore halka
-      // highlight, niche gaฐo) tai britta-ta flat na, premium glossy.
-      const cGrad = ctx.createRadialGradient(cx - crad * 0.3, ccy2 - crad * 0.35, crad * 0.1, cx, ccy2, crad * 1.1);
-      cGrad.addColorStop(0, 'rgba(255,255,255,0.14)'); cGrad.addColorStop(0.45, c.surface); cGrad.addColorStop(1, c.surface);
-      ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
+      const crad = Math.max(64, Math.min(130, (area.h - counterHeadH - 14) / 2, area.w / 2 - 20)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2; ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
@@ -1893,9 +1915,7 @@ function drawSceneContent(
         const r = nodeR * Math.min(1.06, Math.max(0.01, appear));
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
         ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-        const nGrad = ctx.createRadialGradient(pts[i].x - r * 0.3, pts[i].y - r * 0.35, r * 0.1, pts[i].x, pts[i].y, r * 1.1);
-        nGrad.addColorStop(0, 'rgba(255,255,255,0.16)'); nGrad.addColorStop(0.5, c.surface); nGrad.addColorStop(1, c.surface);
-        ctx.fillStyle = nGrad;
+        ctx.fillStyle = c.surface;
         ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, r, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
@@ -1905,10 +1925,7 @@ function drawSceneContent(
         const base = lay.labels[i];
         const lx = Math.min(Math.max(10, base.x + (base.w - lw) / 2), STAGE_W - lw - 10);
         const ly = base.y;
-        ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
         ctx.fillStyle = c.surface; rr(ctx, lx, ly, lw, lh, 16); ctx.fill();
-        ctx.restore();
         ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
         drawNodeIcon(ctx, icon, lx + 25, ly + lh / 2, 13, accent, font);
         labelFont(node.label);
@@ -1917,9 +1934,7 @@ function drawSceneContent(
         ctx.restore();
       });
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
-      const hubGrad = ctx.createRadialGradient(ncx - centreR * 0.3, cy - centreR * 0.35, centreR * 0.1, ncx, cy, centreR * 1.1);
-      hubGrad.addColorStop(0, 'rgba(255,255,255,0.3)'); hubGrad.addColorStop(0.55, accent); hubGrad.addColorStop(1, accent);
-      ctx.fillStyle = hubGrad; ctx.beginPath(); ctx.arc(ncx, cy, centreR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(ncx, cy, centreR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       drawNodeIcon(ctx, 'star', ncx, cy, 16, style.colors.onAccent, font);
       break;
     }

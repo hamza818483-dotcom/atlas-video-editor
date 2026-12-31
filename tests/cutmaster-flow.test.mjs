@@ -563,10 +563,10 @@ test('SFX type onujayi alada, sob whoosh na', async () => {
   const kinds = {};
   for (const t of ['full','chat','counter','chart','toggle','steps','checks','network','crowd','compose'])
     kinds[t] = [...new Set(sfxForScene(mk(t,{messages:[1,2],rows:[{ok:true}],nodes:[1,2,3]}),false).map(e=>e.kind))];
-  assert.deepEqual(kinds.chat,['bubble']); assert.deepEqual(kinds.network,['chime']);
-  assert.deepEqual(kinds.crowd,['cheer']); assert.ok(kinds.compose.includes('type')&&kinds.compose.includes('send'));
+  assert.deepEqual(kinds.chat,['sweep','bubble']); assert.deepEqual(kinds.network,['sweep','chime']); // sweep = card wipe
+  assert.deepEqual(kinds.crowd,['sweep','cheer']); assert.ok(kinds.compose.includes('type')&&kinds.compose.includes('send'));
   assert.ok(!kinds.chat.includes('whoosh')&&!kinds.network.includes('whoosh'));
-  const steps=sfxForScene(mk('steps',{count:3}),false); assert.ok(steps[2].pitch>steps[0].pitch,'pitch bare');
+  const steps=sfxForScene(mk('steps',{count:3}),false).filter(e=>e.kind==='tick'); assert.ok(steps[2].pitch>steps[0].pitch,'pitch bare');
 });
 
 test('full beshi box kom: auto scene overlay, manual ring thake', async () => {
@@ -1096,11 +1096,11 @@ test('APK update smooth banner: version check + close chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 7);
+  assert.equal(v.latestVersionCode, 8);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="7"/);
-  assert.match(manifest, /android:versionName="1\.6"/);
+  assert.match(manifest, /android:versionCode="8"/);
+  assert.match(manifest, /android:versionName="1\.7"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   // Native blocking popup nai — smooth web banner-i ekmatro (2026-12-31)
   assert.doesNotMatch(java, /checkForUpdate/);
@@ -1110,8 +1110,59 @@ test('APK update smooth banner: version check + close chup', async () => {
   assert.match(java, /Primary: ACTION_SEND_MULTIPLE audio \+ prompt\.txt/);
   assert.match(java, /streams\.add\(uri\); streams\.add\(puri\);/);
   assert.match(java, /appVersionCode\(\)/);
+  // Pull-to-refresh: upor theke tan, scroll top + header zone shudhu
+  assert.match(java, /onPullTouch/); assert.match(java, /getScrollY\(\) <= 0/);
+  assert.match(java, /web\.reload\(\)/); assert.match(java, /Refresh hocche/);
   const app = readFileSync('src/App.tsx', 'utf8');
   assert.match(app, /app-version\.json/);
   assert.match(app, /shouldShowAppUpdate/);
   assert.match(app, /atlas-update-dismissed-code/); assert.match(app, /cm-update-banner/); assert.doesNotMatch(app, /role="dialog" aria-label="App update"/); assert.match(app, /visibilitychange/); assert.match(app, /atlas-check-update/);
+});
+
+test('Template 1 Normal: Sabbir punch zoom + Mohai card wipe', async () => {
+  const { punchMoment, punchZoomFactor, cardWipeProgress, isNormalTemplate } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const scene = { id: 's1', index: 0, type: 'full', start: 10, end: 14, transcript: 'x',
+    wordStart: 0, wordEnd: 2, payload: {},
+    lines: [{ words: [{ t: 'মাত্র' }, { t: '২৫টা', x: true }] }] };
+  const words = [{ n: 0, word: 'মাত্র', start: 10.2, end: 10.6 },
+    { n: 1, word: '২৫টা', start: 11.0, end: 11.5 }];
+  // Hero word bola-r moment-ei punch
+  assert.equal(punchMoment(scene, words), 1.0);
+  assert.equal(punchZoomFactor(scene, 0.5, words), 1);
+  assert.ok(punchZoomFactor(scene, 1.2, words) > 1.12);
+  assert.equal(punchZoomFactor(scene, 2.2, words), 1);
+  // Hero nai + full scene = punch nai
+  assert.equal(punchMoment({ ...scene, lines: [{ words: [{ t: 'a' }] }] }, words), null);
+  // Card wipe: prev thakle 0 theke 1, na thakle direct 1
+  assert.equal(cardWipeProgress(false, 0), 1);
+  assert.equal(cardWipeProgress(true, 0), 0);
+  assert.ok(cardWipeProgress(true, 0.27) > 0.3 && cardWipeProgress(true, 0.27) < 0.7);
+  assert.equal(cardWipeProgress(true, 0.6), 1);
+  // Shudhu Normal template-e
+  assert.equal(isNormalTemplate({}), true);
+  assert.equal(isNormalTemplate({ classClip: true }), false);
+  assert.equal(isNormalTemplate({ guidelines: true }), false);
+  const draw = readFileSync('src/cutmaster/sceneDraw.ts', 'utf8');
+  assert.match(draw, /Sabbir punch zoom/); assert.match(draw, /Mohai card wipe/);
+  const sfx = readFileSync('src/cutmaster/sfx.ts', 'utf8');
+  assert.match(sfx, /card wipe SFX/); assert.match(sfx, /punch zoom SFX/);
+});
+
+test('Fresh video: notun upload-e ager JSON/scene carry na, Saved-e purono', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx', 'utf8');
+  // Eki video abar dileo duplicate bole atke thakbe na — fresh steps
+  assert.doesNotMatch(flow, /duplicate copy বানানো হয়নি/);
+  assert.match(flow, /Notun video dile fresh steps/);
+  // Fresh branch-e sob edit state reset
+  for (const s of ["setScenes([])", "setWords([])", "setJsonText('')", "setClassTheme({})",
+    "setHistory([])", "setStep(0)", "setFraming(FACE_SAFE_DEFAULT)"]) {
+    assert.ok(flow.includes(s), s);
+  }
+  // Saved theke Edit / pending holei shudhu purono kaj
+  assert.match(flow, /applySavedState\(pending\.state, pending\.id\)/);
+  assert.match(flow, /openSavedProject/);
+  // Sample readymade alada: sample JSON boshe editor khule
+  assert.match(flow, /loadSample/);
+  assert.match(flow, /setJsonText\(sampleJson\)/);
 });

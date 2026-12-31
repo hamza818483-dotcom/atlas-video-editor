@@ -2,7 +2,7 @@
  *  sob scene-e eki whoosh na. Pitch sequence-e bare, tai porpor
  *  tick/pop-o eki lagbe na. */
 import type { ResolvedScene, TimedCutWord } from './cutJson';
-import { wordAnimations } from './sceneDraw.ts';
+import { wordAnimations, punchMoment } from './sceneDraw.ts';
 export type SfxKind = 'whoosh'|'pop'|'ding'|'tick'|'click'|'send'|'riser'|'chime'|'cheer'|'thump'|'sweep'|'bubble'|'type';
 export interface SfxEvent { at: number; kind: SfxKind; gain: number; pitch?: number }
 export function sfxForScene(scene: ResolvedScene, isFirst: boolean, words: TimedCutWord[] = []): SfxEvent[] {
@@ -10,6 +10,11 @@ export function sfxForScene(scene: ResolvedScene, isFirst: boolean, words: Timed
   const span = Math.max(0.3, scene.end - scene.start);
   const p = scene.payload || {};
   const at = (f: number) => scene.start + span * f;
+  // Mohai card wipe SFX (Template 1): notun point-e card dhokar sweep.
+  if (!isFirst && scene.type !== 'full') ev.push({ at: scene.start, kind: 'sweep', gain: 0.5 });
+  // Sabbir punch zoom SFX: emphasis moment-e halka thump.
+  const punch = punchMoment(scene, words);
+  if (punch != null) ev.push({ at: scene.start + punch, kind: 'thump', gain: 0.45 });
   switch (scene.type) {
     case 'full':
       ev.push({ at: scene.start, kind: 'whoosh', gain: isFirst ? 0.3 : 0.6 });
