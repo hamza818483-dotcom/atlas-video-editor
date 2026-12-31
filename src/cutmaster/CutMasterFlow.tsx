@@ -374,7 +374,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (!f.type.startsWith('video/') && !f.type.startsWith('audio/')) { setNote('শুধু ভিডিও ফাইল দিন'); return; }
     const key = `${f.name}:${f.size}:${f.lastModified}`;
     const pending = pendingSavedRef.current;
-    if (!pending && !forceNew && key === fileKeyRef.current) { setNote('এই ভিডিওটাই আছে — duplicate copy বানানো হয়নি'); return; }
+    // Notun video dile fresh steps (user 2026-12-31): eki video
+    // abar dileo ager JSON/scene/edit carry hobe na. Shudhu Saved
+    // theke Edit (pending) hole purono kaj khulbe.
+    void forceNew;
     fileKeyRef.current = key;
     analyzedKeyRef.current = '';
     void clearLegacyProjectFile(); // duplicate copy na — cache cap
@@ -388,8 +391,16 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       setNote('Saved edit fire elo — JSON shoho');
     } else {
       framingLockedRef.current = false;
+      restoreTimeRef.current = 0;
       setProjectId('project-' + Date.now().toString(36));
+      // Fresh project: ager video-r JSON/scene/edit kichui carry na.
+      // Template/style/model choice thakbe (upload-er age choose kora).
       setScenes([]); setWords([]); setJsonText(''); setProjectTitle(''); setTopic(''); setRemoveCut([]);
+      setClassTheme({}); setWarnings([]); setHistory([]); setSpeech([]);
+      setElementId(null); setTextEditId(null); setEditingId(null); setTab('Style');
+      setTextScale(1); setBgOverride(''); setVoiceSync(0); setReshuffle(0);
+      setThumbs(null); setThumbHeadline(''); setRenderDone(null); setPromptFallback(false);
+      setPauseMode('short');
       setTime(0); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
       setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
       setStep(0);
