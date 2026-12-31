@@ -3,6 +3,8 @@ package com.atlas.videoeditor;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.webkit.MimeTypeMap;
@@ -38,6 +40,8 @@ public class ShareProvider extends ContentProvider {
         if (name != null) {
             int dot = name.lastIndexOf('.');
             if (dot > 0) {
+                if (name.toLowerCase().endsWith(".wav")) return "audio/wav";
+                if (name.toLowerCase().endsWith(".txt")) return "text/plain";
                 String mime = MimeTypeMap.getSingleton()
                         .getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase());
                 if (mime != null) return mime;
@@ -46,7 +50,18 @@ public class ShareProvider extends ContentProvider {
         return "application/octet-stream";
     }
 
-    @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
+    @Override public Cursor query(Uri uri, String[] projection, String sel,
+                                  String[] args, String order) {
+        // Gemini/ChatGPT file-er naam+size query kore — null dile
+        // attachment fele dite pare, tai proper cursor.
+        File f = fileFor(uri);
+        MatrixCursor c = new MatrixCursor(new String[]{
+                OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, "mime_type"});
+        if (f != null && f.exists()) {
+            c.addRow(new Object[]{f.getName(), f.length(), getType(uri)});
+        }
+        return c;
+    }
     @Override public Uri insert(Uri u, ContentValues v) { return null; }
     @Override public int delete(Uri u, String s, String[] a) { return 0; }
     @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }

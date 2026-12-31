@@ -1060,6 +1060,13 @@ test('APK native bridge: Send direct app-e audio+prompt', async () => {
   assert.match(java, /Intent\.EXTRA_TEXT/);
   assert.match(java, /i\.setPackage\(pkg\)/);
   assert.match(java, /FLAG_GRANT_READ_URI_PERMISSION/);
+  assert.match(java, /ACTION_SEND_MULTIPLE/);
+  assert.match(java, /setClipData\(clip\)/);
+  assert.match(java, /grantUriPermission\(pkg, uri/);
+  assert.match(java, /prompt\.txt/);
+  const provider = readFileSync('android/app/src/main/java/com/atlas/videoeditor/ShareProvider.java', 'utf8');
+  assert.match(provider, /MatrixCursor/);
+  assert.match(provider, /DISPLAY_NAME/);
   assert.match(java, /addJavascriptInterface\(new Bridge\(\), "AtlasNative"\)/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
   assert.match(manifest, /package="com\.atlas\.videoeditor"/);
@@ -1085,11 +1092,11 @@ test('APK in-app update popup: version check + Pore chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 2);
+  assert.equal(v.latestVersionCode, 3);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="2"/);
-  assert.match(manifest, /android:versionName="1\.1"/);
+  assert.match(manifest, /android:versionCode="3"/);
+  assert.match(manifest, /android:versionName="1\.2"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   assert.match(java, /app-version\.json/);
   assert.match(java, /New update ache/);

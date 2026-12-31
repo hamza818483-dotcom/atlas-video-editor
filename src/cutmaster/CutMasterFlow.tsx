@@ -682,9 +682,30 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (native && nativePkg) {
       // APK-te achi: direct oi app-e audio attached + prompt lekha
       // obosthay jabe, user shudhu Send chapbe.
-      const ok = native.sendToApp(nativePkg, prompt, bytesToBase64(bytes),
-        'atlas-reel-audio.wav', 'audio/wav');
-      if (ok) { setNote(`${pr.name} khulche — audio attached, prompt lekha ache, Send chapben`); return; }
+      try {
+        // Chunked bridge: boro base64 ekbare dile call atke jay,
+        // app khule na — tukro kore pathai.
+        const nb = native as typeof native & {
+          sendStart?: (p: string, t: string, f: string, m: string) => boolean;
+          sendChunk?: (b: string) => boolean;
+          sendEnd?: () => boolean;
+        };
+        let ok = false;
+        if (nb.sendStart && nb.sendChunk && nb.sendEnd) {
+          ok = nb.sendStart(nativePkg, prompt, 'atlas-reel-audio.wav', 'audio/wav');
+          for (let i = 0; ok && i < bytes.length; i += 262143) {
+            ok = nb.sendChunk(bytesToBase64(bytes.subarray(i, i + 262143)));
+          }
+          if (ok) ok = nb.sendEnd();
+        } else {
+          ok = native.sendToApp(nativePkg, prompt, bytesToBase64(bytes),
+            'atlas-reel-audio.wav', 'audio/wav');
+        }
+        if (ok) { setNote(`${pr.name} khulche — audio + prompt.txt attached howar kotha, prompt copy-o ache (chat box-e na ashle long press paste), tarpor Send chapben`); return; }
+        setNote('App-e pathano jay ni — abar Send chapben, na hole app update korun');
+      } catch {
+        setNote('App-e pathano jay ni — abar Send chapben, na hole app update korun');
+      }
     }
     if (/Android/i.test(navigator.userAgent)) {
       // Direct oi app-ei dhukbe — share chooser ashbe na. Audio

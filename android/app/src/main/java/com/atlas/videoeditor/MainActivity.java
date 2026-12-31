@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -78,7 +80,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.2");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -345,7 +347,45 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public int appVersionCode() { return installedVersionCode(); }
 
-        /** Send: audio attached + prompt lekha, direct oi app-e. */
+        /** Send: audio attached + prompt lekha, direct oi app-e.
+         *  Gemini share payload majhe majhe fele dey (stream thakle
+         *  EXTRA_TEXT ignore, audio/wav filter-e na pora, ClipData
+         *  grant chara URI porte na para) — tai robust route:
+         *  ACTION_SEND_MULTIPLE generic type, audio + prompt.txt dui file,
+         *  EXTRA_TEXT/SUBJECT/TITLE prompt, ClipData-te dui URI +
+         *  explicit grantUriPermission, prompt clipboard-eo copy,
+         *  audio Downloads-eo save (app-er + diye attach fallback). */
+        private File sendFile; private String sendPkg, sendPrompt, sendMime;
+
+        /** Chunked send: boro audio base64 ekbare bridge-e dile call
+         *  atke jay (app khule na, shudhu clipboard copy hoy) — tai
+         *  tukro tukro kore file-e likhe sheshe launch. */
+        @JavascriptInterface public synchronized boolean sendStart(
+                String pkg, String prompt, String filename, String mime) {
+            try {
+                File dir = new File(getCacheDir(), "shared"); dir.mkdirs();
+                String safe = new File(filename == null ? "atlas-reel-audio.wav" : filename).getName();
+                sendFile = new File(dir, safe);
+                new FileOutputStream(sendFile).close();
+                sendPkg = pkg; sendPrompt = prompt; sendMime = mime;
+                toast("Audio pathano hocche...");
+                return true;
+            } catch (Exception e) { toast("Send shuru hoy ni"); return false; }
+        }
+
+        @JavascriptInterface public synchronized boolean sendChunk(String b64) {
+            if (sendFile == null) return false;
+            try (FileOutputStream out = new FileOutputStream(sendFile, true)) {
+                out.write(Base64.decode(b64, Base64.DEFAULT)); return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public synchronized boolean sendEnd() {
+            if (sendFile == null) { toast("Send hoy ni — abar try korun"); return false; }
+            File f = sendFile; sendFile = null;
+            return launchSend(sendPkg, sendPrompt, f, sendMime);
+        }
+
         @JavascriptInterface
         public boolean sendToApp(String pkg, String prompt, String audioBase64,
                                  String filename, String mime) {
@@ -355,33 +395,78 @@ public class MainActivity extends Activity {
                 dir.mkdirs();
                 String safe = new File(filename == null ? "atlas-reel-audio.wav" : filename).getName();
                 File f = new File(dir, safe);
-                try (FileOutputStream out = new FileOutputStream(f)) {
-                    out.write(Base64.decode(audioBase64, Base64.DEFAULT));
+                byte[] audio = Base64.decode(audioBase64, Base64.DEFAULT);
+                if (audio.length < 1000) { toast("Audio ready hoy ni — abar Send chapben"); return false; }
+                try (FileOutputStream out = new FileOutputStream(f)) { out.write(audio); }
+                return launchSend(pkg, prompt, f, mime);
+            } catch (Exception e) {
+                toast("Send hoy ni — abar try korun");
+                return false;
+            }
+        }
+
+        private boolean launchSend(String pkg, String prompt, File f, String mime) {
+            try {
+                if (f == null || f.length() < 1000) { toast("Audio ready hoy ni — abar Send chapben"); return false; }
+                File pf = new File(f.getParentFile(), "prompt.txt");
+                try (FileOutputStream out = new FileOutputStream(pf)) {
+                    out.write((prompt == null ? "" : prompt).getBytes("UTF-8"));
                 }
-                Uri uri = Uri.parse("content://com.atlas.videoeditor.share/" + safe);
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType(mime == null || mime.isEmpty() ? "audio/*" : mime);
-                i.putExtra(Intent.EXTRA_STREAM, uri);
-                i.putExtra(Intent.EXTRA_TEXT, prompt);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                if (pkg != null && !pkg.isEmpty()) i.setPackage(pkg);
+                Uri uri = Uri.parse("content://com.atlas.videoeditor.share/" + f.getName());
+                Uri puri = Uri.parse("content://com.atlas.videoeditor.share/prompt.txt");
                 runOnUiThread(() -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("ATLAS prompt", prompt));
+                });
+                saveToDownloads(f, mime == null || mime.isEmpty() ? "audio/wav" : mime);
+                java.util.ArrayList<Uri> streams = new java.util.ArrayList<>();
+                streams.add(uri); streams.add(puri);
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.setType("*/*");
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+                i.putExtra(Intent.EXTRA_TEXT, prompt);
+                i.putExtra(Intent.EXTRA_SUBJECT, prompt);
+                i.putExtra(Intent.EXTRA_TITLE, "ATLAS reel audio + prompt");
+                ClipData clip = new ClipData("ATLAS", new String[]{"*/*"}, new ClipData.Item(uri));
+                clip.addItem(new ClipData.Item(puri));
+                i.setClipData(clip);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (pkg != null && !pkg.isEmpty()) {
+                    i.setPackage(pkg);
                     try {
-                        startActivity(i);
-                    } catch (ActivityNotFoundException e) {
-                        // App nai — chooser diye onno app-e pathanor option
+                        grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        grantUriPermission(pkg, puri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (Exception ignored) { }
+                }
+                String mb = String.format(java.util.Locale.US, "%.1f", f.length() / 1048576.0);
+                runOnUiThread(() -> {
+                    toast("Audio (" + mb + " MB) + prompt pathano hocche — prompt copy-o ache");
+                    try { startActivity(i); }
+                    catch (ActivityNotFoundException e) {
                         try {
-                            Intent any = new Intent(i);
-                            any.setPackage(null);
-                            startActivity(Intent.createChooser(any, "Kon app-e pathaben?"));
+                            Intent single = new Intent(Intent.ACTION_SEND);
+                            single.setType("*/*");
+                            single.putExtra(Intent.EXTRA_STREAM, uri);
+                            single.putExtra(Intent.EXTRA_TEXT, prompt);
+                            single.setClipData(ClipData.newRawUri("ATLAS", uri));
+                            single.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            if (pkg != null && !pkg.isEmpty()) single.setPackage(pkg);
+                            startActivity(single);
                         } catch (ActivityNotFoundException e2) {
-                            toast("App ta phone-e nai — install kore abar try korun");
+                            try {
+                                Intent any = new Intent(i); any.setPackage(null);
+                                startActivity(Intent.createChooser(any, "Kon app-e pathaben?"));
+                            } catch (ActivityNotFoundException e3) {
+                                toast("App ta phone-e nai — install kore abar try korun");
+                            }
                         }
+                    } catch (Exception e) {
+                        toast("App khula jay ni: " + e.getClass().getSimpleName());
                     }
                 });
                 return true;
             } catch (Exception e) {
-                toast("Send hoy ni — abar try korun");
+                toast("Send hoy ni: " + e.getClass().getSimpleName());
                 return false;
             }
         }
