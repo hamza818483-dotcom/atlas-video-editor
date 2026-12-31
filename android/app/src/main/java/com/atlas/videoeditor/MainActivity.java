@@ -71,12 +71,13 @@ public class MainActivity extends Activity {
     private boolean awaitingInstallPermission = false;
     private LinearLayout pullIndicator;
     private TextView pullText;
-    private float pullStartX, pullStartY;
-    private boolean pullTracking = false, pullRefreshing = false;
+    private boolean pullRefreshing = false;
+    private volatile boolean pageAtTop = true;
+    private volatile float noPullL, noPullT, noPullR, noPullB; // px, video/canvas area
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        FrameLayout root = new FrameLayout(this);
+        PullLayout root = new PullLayout(this);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.7");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.8");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -103,11 +104,7 @@ public class MainActivity extends Activity {
         pp.gravity = Gravity.TOP;
         root.addView(progress, pp);
 
-        // Pull-to-refresh (user 2026-12-31): screen-er upor theke
-        // niche tan dile refresh. Shudhu page scroll top-e thakle +
-        // touch ekdom uporer header zone theke shuru hole — editor-e
-        // video/frame drag-er sathe conflict hobe na. Refresh-e
-        // Saved/state localStorage theke restore hoy, kaj hare na.
+        // Pull-to-refresh indicator pill (PullLayout niche).
         pullIndicator = new LinearLayout(this);
         pullIndicator.setOrientation(LinearLayout.HORIZONTAL);
         pullIndicator.setGravity(Gravity.CENTER);
@@ -131,7 +128,6 @@ public class MainActivity extends Activity {
         pullLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         pullLp.topMargin = dp(10);
         root.addView(pullIndicator, pullLp);
-        web.setOnTouchListener(this::onPullTouch);
 
         errorView = buildErrorView();
         errorView.setVisibility(View.GONE);
@@ -283,50 +279,89 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException e) { toast("Download khula jay ni"); }
     }
 
-    private boolean onPullTouch(View v, MotionEvent e) {
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                pullTracking = !pullRefreshing && web.getScrollY() <= 0
-                        && e.getY() < dp(80);
-                pullStartX = e.getX(); pullStartY = e.getY();
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if (pullTracking) {
-                    float dy = e.getY() - pullStartY;
-                    float dx = Math.abs(e.getX() - pullStartX);
-                    if (dy > dp(24) && dy > dx * 1.5f) {
+    /* Proper pull-to-refresh (user 2026-12-31 19:35: ager header-zone
+     * version phone-e kaj kore nai). SwipeRefreshLayout androidx chara
+     * nai, tai eki behaviour nijer layout-e: page scroll top-e thakle
+     * screen-er JE KONO jayga theke niche tan dile indicator + refresh.
+     * Shudhu video/canvas area theke tanle na (frame drag conflict) —
+     * web touchstart-e oi rect bridge diye pathay. Refresh-e state
+     * localStorage theke restore hoy, kaj hare na. */
+    private class PullLayout extends FrameLayout {
+        private float downX, downY;
+        private boolean canPull, pulling;
+        PullLayout(Context c) { super(c); }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX(); downY = e.getY(); pulling = false;
+                    canPull = !pullRefreshing
+                            && (pageAtTop || web.getScrollY() <= 1)
+                            && !inNoPull(e.getX(), e.getY());
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (canPull) {
+                        float dy = e.getY() - downY;
+                        float dx = Math.abs(e.getX() - downX);
+                        if (dy > dp(18) && dy > dx * 1.4f) {
+                            pulling = true;
+                            return true; // WebView CANCEL pabe, pull amader
+                        }
+                        if (dy < -dp(8) || dx > dp(24)) canPull = false;
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    canPull = false;
+                    break;
+            }
+            return false;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (!pulling) return super.onTouchEvent(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE: {
+                    float dy = Math.max(0, e.getY() - downY);
+                    float shift = Math.min(dy * 0.4f, dp(72));
+                    web.setTranslationY(shift);
+                    pullIndicator.setVisibility(View.VISIBLE);
+                    pullIndicator.setTranslationY(Math.min(dy * 0.5f, dp(80)));
+                    pullIndicator.setAlpha(Math.min(1f, dy / dp(64)));
+                    pullText.setText(dy > dp(72)
+                            ? "Chere din \u2014 refresh hobe"
+                            : "Niche tanun refresh-er jonno");
+                    return true;
+                }
+                case MotionEvent.ACTION_UP: {
+                    float dy = e.getY() - downY;
+                    pulling = false; canPull = false;
+                    web.setTranslationY(0);
+                    if (dy > dp(72)) {
+                        pullRefreshing = true;
+                        pullText.setText("Refresh hocche...");
                         pullIndicator.setVisibility(View.VISIBLE);
-                        pullIndicator.setTranslationY(Math.min(dy * 0.45f, dp(64)));
-                        pullIndicator.setAlpha(Math.min(1f, dy / dp(72)));
-                        pullText.setText(dy > dp(88)
-                                ? "Chere din — refresh hobe"
-                                : "Niche tanun refresh-er jonno");
-                    } else if (dy < 0) {
+                        pullIndicator.setAlpha(1f);
+                        pullIndicator.setTranslationY(dp(28));
+                        web.reload();
+                    } else {
                         pullIndicator.setVisibility(View.GONE);
                     }
+                    return true;
                 }
-                break;
-            case MotionEvent.ACTION_UP:
-                if (pullTracking && e.getY() - pullStartY > dp(88)
-                        && Math.abs(e.getX() - pullStartX) < (e.getY() - pullStartY) / 1.5f) {
-                    pullRefreshing = true;
-                    pullText.setText("Refresh hocche...");
-                    pullIndicator.setVisibility(View.VISIBLE);
-                    pullIndicator.setAlpha(1f);
-                    pullIndicator.setTranslationY(dp(24));
-                    web.reload();
-                } else {
-                    pullIndicator.setVisibility(View.GONE);
-                }
-                pullTracking = false;
-                break;
-            case MotionEvent.ACTION_CANCEL:
-            case MotionEvent.ACTION_POINTER_DOWN:
-                pullTracking = false;
-                if (!pullRefreshing) pullIndicator.setVisibility(View.GONE);
-                break;
+                default:
+                    pulling = false; canPull = false;
+                    web.setTranslationY(0);
+                    if (!pullRefreshing) pullIndicator.setVisibility(View.GONE);
+                    return true;
+            }
         }
-        return false; // page-er nijer touch/scroll/drag cholbei
+
+        private boolean inNoPull(float x, float y) {
+            return noPullR > noPullL && x >= noPullL && x <= noPullR
+                    && y >= noPullT && y <= noPullB;
+        }
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
@@ -525,6 +560,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isNative() { return true; }
 
         @JavascriptInterface public int appVersionCode() { return installedVersionCode(); }
+
+        /** Web scroll top-e ache kina — pull-to-refresh gate. */
+        @JavascriptInterface public void setPageAtTop(boolean top) { pageAtTop = top; }
+
+        /** Video/canvas rect (CSS px): oi area theke tanle refresh na,
+         *  frame drag cholbe. Baki screen jekhan thekei hobe. */
+        @JavascriptInterface public void setNoPullRect(
+                float l, float t, float r, float b) {
+            float d = getResources().getDisplayMetrics().density;
+            noPullL = l * d; noPullT = t * d; noPullR = r * d; noPullB = b * d;
+        }
 
         /** Website update popup-er Update button: native download +
          *  seshe install popup auto (plain browser download na). */
