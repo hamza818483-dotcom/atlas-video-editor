@@ -332,7 +332,9 @@ test('AI age model choose, pore Send share-e audio+prompt, direct app fallback',
   assert.match(f, /com\.openai\.chatgpt/);
   assert.match(f, /window\.location\.href = target/);
   assert.doesNotMatch(f, /window\.open\(url/);
-  assert.ok(f.indexOf('1. Choose model') < f.indexOf('2. Send audio + prompt'));
+  assert.ok(f.indexOf('1. Choose model') < f.indexOf('2. Send'));
+  assert.match(f, /Audio ready hocche/);
+  assert.match(f, /setTimeout\(r, 1200\)/);
   assert.doesNotMatch(f, />\s*Download audio\s*</);
   assert.doesNotMatch(f, />\s*Copy prompt\s*</);
 });

@@ -117,6 +117,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>(PROVIDERS[0]);
   const [jsonText, setJsonText] = useState('');
   const [promptFallback, setPromptFallback] = useState(false);
+  const [sendPreparing, setSendPreparing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   // scenes
   const [scenes, setScenes] = useState<ResolvedScene[]>([]);
@@ -516,8 +517,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const sendToProvider = useCallback(async (pr: typeof PROVIDERS[number]) => {
     setProvider(pr);
     if (!samples || !parts.length) { setNote('Audio ekhono toiri hoyni — ektu wait korun'); return; }
+    setSendPreparing(true);
+    setNote('Audio ready hocche...');
+    await new Promise((r) => window.setTimeout(r, 1200));
     const bytes = buildBeepWav(samples, parts);
     const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
+    setSendPreparing(false);
     try { void navigator.clipboard.writeText(prompt); } catch { /* share text-e prompt jabe */ }
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [audioFile] })) {
@@ -1127,7 +1132,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         <button key={sh} type="button" aria-pressed={framing.frameShape === sh || (!framing.frameShape && sh === 'circular')} className="cm-shape-btn"
           onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, frameShape: sh })); }}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
-      <p className="muted text-[13px]">Frame-e hat diye drag kore boshan. Dui angul pinch kore frame choto-boro korun — slider lagbe na.</p>
+      <p className="muted text-[13px]">Drag kore boshan. Pinch kore choto-boro.</p>
     </div>
   );
 
@@ -1351,7 +1356,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               <input ref={newVideoInputRef} type="file" accept="video/*" className="hidden" aria-label="New video file"
                 onChange={(e) => { acceptFile(e.target.files?.[0], false, true); e.target.value = ''; }} />
             </label>
-            <p className="muted text-[12px]">Notun kaj shuru hobe. Ager kaj niche Saved list-e JSON shoho thakbe. Site data cap {Math.round(MAX_SAVED_BYTES / 1048576)} MB.</p>
+            <p className="muted text-[12px]">Site data cap {Math.round(MAX_SAVED_BYTES / 1048576)} MB.</p>
           </section>
 
           <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
@@ -1388,7 +1393,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             {file && (
               <>
                 <h4 className="font-bold">Put the ring around the head</h4>
-                <p className="muted text-[12px]">Drag on the picture to place it. Pinch with two fingers to make the frame smaller or bigger. Everything from hair to chin should be inside.</p>
+                <p className="muted text-[12px]">Hair theke chin porjonto vitore rakhun.</p>
                 <div className="cm-frame-grid">
                   <div>{preview}</div>
                   <div className="space-y-3">{framingControls}</div>
@@ -1412,7 +1417,6 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 1 && (
         <section className="card cm-segment space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
-          <p className="muted text-sm">Age model choose korun, pore Send chaple audio + prompt ekshathe app-e jabe. Answer copy kore ekhane paste korun.</p>
           <div className="card cm-segment space-y-3 p-4" aria-label="Choose AI model">
             <p className="label">1. Choose model</p>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose AI model">
@@ -1424,20 +1428,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 </button>
               ))}
             </div>
-            <p className="muted text-sm">{provider.hint}</p>
           </div>
           <div className="card cm-segment space-y-3 p-4" aria-label="Send audio and prompt">
-            <p className="label">2. Send audio + prompt</p>
-            <button className="btn min-h-[60px] w-full text-lg" disabled={!samples || !!busy}
+            <p className="label">2. Send</p>
+            <button className="btn min-h-[60px] w-full text-lg" disabled={!samples || !!busy || sendPreparing}
               onClick={() => void sendToProvider(provider)}>
-              Send {provider.name}
+              {sendPreparing ? 'Audio ready hocche...' : `Send ${provider.name}`}
             </button>
-            <p className="muted text-[12px]">Send chaple audio + prompt ekshathe {provider.name}-e jabe. App select kore send chapben.</p>
           </div>
           {busy && <p className="muted text-sm">{busy}</p>}
-          {!busy && parts.length > 0 && (
-            <p className="muted text-[12px]">Audio {parts.length} part-এ beep দিয়ে ভাগ করা — prompt-এ part সংখ্যা দেওয়া আছে।</p>
-          )}
           {promptFallback && (
             <textarea className="field w-full font-mono text-[11px]" rows={8} readOnly value={prompt}
               aria-label="Prompt" onFocus={(e) => e.target.select()} />
