@@ -87,6 +87,35 @@ export function monotonicReveal(starts: number[]): number[] {
   return starts.map((v) => { last = Math.max(last, v); return last; });
 }
 
+/** Font color bg-er sathe match: halka bg-te dark font, dark bg-te
+ *  light font — lekha bg-te hariye jabe na (Studio mismatch fix). */
+export function colorLuminance(color: string): number {
+  const m = /^#([0-9a-f]{6})$/i.exec((color || '').trim());
+  if (!m) return 0;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  const f = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+export const isLightColor = (color: string) => colorLuminance(color) > 0.42;
+export function contrastTextColor(bg: string, preferred?: string): string {
+  if (preferred && Math.abs(colorLuminance(preferred) - colorLuminance(bg)) > 0.32) return preferred;
+  return isLightColor(bg) ? '#17181C' : '#FFFFFF';
+}
+/** Accent halka bg-te halka hole dark kore pora jay emon koro. */
+export function readableAccent(accent: string, bg: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return accent;
+  if (Math.abs(colorLuminance(accent) - colorLuminance(bg)) > 0.28) return accent;
+  const k = isLightColor(bg) ? 0.52 : 1.55;
+  const ch = [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(accent.slice(i, i + 2), 16) * k)));
+  return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+/** Balance: lekha upore + screen niche hole majhe bishal faka na —
+ *  content area ar video mile frame-er majhe balanced group. */
+export function balancedContentArea(scene: ResolvedScene) {
+  if (scene.payload?.position === 'top') return { x: 48, y: 248, w: STAGE_W - 96, h: 272 };
+  return { x: 48, y: 452, w: STAGE_W - 96, h: 360 };
+}
+
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -228,15 +257,16 @@ export function overlayArea(scene: ResolvedScene) {
   const pay = scene.payload || {};
   let h = linesH + 40, w = STAGE_W - 112;
   switch (scene.type) {
-    case 'chat': h = pay.voice ? linesH + 205 : Math.min(4, Math.max(1, pay.messages?.length || 1)) * 132 + 36; break;
-    case 'counter': h = linesH + 330; w = STAGE_W - 160; break;
-    case 'chart': h = linesH + 320; w = STAGE_W - 144; break;
-    case 'toggle': h = linesH + 290; w = STAGE_W - 160; break;
-    case 'steps': { const n = Math.min(5, Math.max(2, pay.count || scene.lines.length || 3)); h = n * 124 + (n - 1) * 16 + 20; break; }
-    case 'checks': { const n = Math.min(5, Math.max(1, pay.rows?.length || 1)); h = n * 124 + (n - 1) * 16 + 20; break; }
-    case 'network': h = linesH + 370; w = STAGE_W - 128; break;
-    case 'crowd': h = linesH + 350; w = STAGE_W - 144; break;
-    case 'compose': h = linesH + 225; w = STAGE_W - 144; break;
+    case 'chat': h = pay.voice ? linesH + 190 : Math.min(4, Math.max(1, pay.messages?.length || 1)) * 118 + 28; break;
+    case 'counter': h = linesH + 252; w = STAGE_W - 200; break;
+    case 'chart': h = linesH + 258; w = STAGE_W - 160; break;
+    case 'toggle': h = linesH + 228; w = STAGE_W - 200; break;
+    case 'steps': { const n = Math.min(5, Math.max(2, pay.count || scene.lines.length || 3)); h = n * 104 + (n - 1) * 14 + 16; break; }
+    case 'checks': { const n = Math.min(5, Math.max(1, pay.rows?.length || 1)); h = n * 104 + (n - 1) * 14 + 16; break; }
+    // Card content-fit: boro faka glass card na (user 2026-12-31).
+    case 'network': h = linesH + 268; w = STAGE_W - 180; break;
+    case 'crowd': h = linesH + 272; w = STAGE_W - 160; break;
+    case 'compose': h = linesH + 196; w = STAGE_W - 160; break;
   }
   h = Math.min(520, Math.max(205, h));
   const bottom = Math.round(STAGE_H * 0.945);
@@ -285,7 +315,7 @@ export function videoRect(mode: VideoMode, scene: ResolvedScene | null, framing:
     // Majhe screen choto niche, kotha upore (position top)
     if (scene?.payload?.position === 'top') {
       const sw = Math.round(w * 0.82), sh = Math.round(h * 0.82);
-      return { x: (STAGE_W - sw) / 2, y: STAGE_H - sh - 90, w: sw, h: sh, r: 28 };
+      return { x: (STAGE_W - sw) / 2, y: 556, w: sw, h: sh, r: 28 }; // balanced: lekha upore, screen majh-niche, majhe faka na
     }
     return { x: (STAGE_W - w) / 2, y: 24, w, h, r: framing.frameShape === 'rectangular' ? 28 : Math.min(64, w * 0.16) };
   }
@@ -505,10 +535,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   if (scene && !scene.hidden) {
     const area = style.classClip
       ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, scene))
-      : scene.payload?.position === 'top'
-      ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
-      : scene.payload?.position === 'middle'
-        ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+      : scene.payload?.position === 'top' || scene.payload?.position === 'middle'
+      ? balancedContentArea(scene)
         : mode === 'full' && scene.type !== 'full' ? overlayArea(scene)
         : sceneArea(mode, ringSize, scene);
     const local = Math.max(0, s.time - scene.start);
@@ -521,10 +549,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const prevMode2 = modeOf(s.prevScene, s.framing);
       const prevArea = style.classClip
         ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, s.prevScene))
-        : s.prevScene.payload?.position === 'top'
-        ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
-        : s.prevScene.payload?.position === 'middle'
-          ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+        : s.prevScene.payload?.position === 'top' || s.prevScene.payload?.position === 'middle'
+        ? balancedContentArea(s.prevScene)
           : prevMode2 === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
           : sceneArea(prevMode2, ringSize, s.prevScene);
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
@@ -562,10 +588,8 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       const pm = modeOf(s.prevScene, s.framing);
       const pa = style.classClip
         ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, s.prevScene))
-        : s.prevScene.payload?.position === 'top'
-        ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
-        : s.prevScene.payload?.position === 'middle'
-          ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
+        : s.prevScene.payload?.position === 'top' || s.prevScene.payload?.position === 'middle'
+        ? balancedContentArea(s.prevScene)
           : pm === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
           : sceneArea(pm, ringSize, s.prevScene);
       drawArea = { x: lerp(pa.x, area.x, morphT2), y: lerp(pa.y, area.y, morphT2),
@@ -605,7 +629,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     ctx.strokeStyle = variant === 0 ? 'rgba(245,179,1,0.59)' : style.colors.border; ctx.lineWidth = 2; ctx.stroke();
     if (variant === 1) { ctx.fillStyle = '#F5B301'; rr(ctx, boxX + 14, boxY + 14, 6, boxH - 28, 3); ctx.fill(); }
     if (variant === 2) { ctx.fillStyle = '#793CD5'; rr(ctx, boxX + boxW / 2 - 36, boxY + boxH - 9, 72, 5, 3); ctx.fill(); }
-    ctx.fillStyle = style.colors.hero;
+    ctx.fillStyle = contrastTextColor('#0A0A1E', style.colors.hero);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(topic, STAGE_W / 2, boxY + boxH / 2 + 1);
     ctx.restore();
@@ -765,16 +789,23 @@ function drawLines(
         ctx.textAlign = 'center';
         // Premium font (GPT glossy idea, skill-e saved): hero word-e
         // halka gradient + soft shadow, glow na, flat-o na.
-        if (w.x && accent.startsWith('#')) {
+        // Lekha bg-r upor (position top/middle ba choto screen layout)
+        // hole bg onujayi contrast color; video-r upor hole sada.
+        const onBg = !!scene.payload?.position || scene.layout === 'ring' || scene.layout === 'mobile' || scene.layout === 'square-left';
+        const bgCol = s.bgOverride || style.gradient.from;
+        const lineColor = onBg ? contrastTextColor(bgCol, style.colors.fg) : '#FFFFFF';
+        const heroColor = onBg ? readableAccent(accent, bgCol) : accent;
+        if (w.x && heroColor.startsWith('#') && !onBg) {
           const fg2 = ctx.createLinearGradient(0, y - size * 0.55, 0, y + size * 0.55);
-          fg2.addColorStop(0, '#FFFFFF'); fg2.addColorStop(0.28, accent); fg2.addColorStop(1, accent);
+          fg2.addColorStop(0, '#FFFFFF'); fg2.addColorStop(0.28, heroColor); fg2.addColorStop(1, heroColor);
           ctx.fillStyle = fg2;
-        } else ctx.fillStyle = w.x ? accent : (scene.type === 'full' || scene.layout === 'full' || !scene.layout ? '#FFFFFF' : style.colors.fg);
-        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
-        if (scene.type === 'full' || scene.layout === 'full' || !scene.layout) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2 + (wordIcon(w.t) ? size * 0.48 : 0), y + (1 - fade) * 16); }
+        } else ctx.fillStyle = w.x ? heroColor : lineColor;
+        ctx.shadowColor = onBg && isLightColor(bgCol) ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = style.variant === 'minimal' ? 0 : 12;
+        if (!onBg) { ctx.lineWidth = Math.max(2, size * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.strokeText(w.t, x + (widths[i] * fit) / 2 + (wordIcon(w.t) ? size * 0.48 : 0), y + (1 - fade) * 16); }
         const pIcon = wordIcon(w.t);
         const textCx = x + (widths[i] * fit) / 2 + (pIcon ? size * 0.48 : 0);
-        if (pIcon) drawNodeIcon(ctx, pIcon, x + size * 0.52, y + (1 - fade) * 16 - (pIcon === 'up' ? fade * 6 : 0), size * 0.42 * (0.65 + 0.35 * e), w.x ? accent : accent, font);
+        if (pIcon) drawNodeIcon(ctx, pIcon, x + size * 0.52, y + (1 - fade) * 16 - (pIcon === 'up' ? fade * 6 : 0), size * 0.42 * (0.65 + 0.35 * e), heroColor, font);
         ctx.fillText(w.t, textCx, y + (1 - fade) * 16);
         ctx.restore();
       }
@@ -800,8 +831,56 @@ function card(ctx: CanvasRenderingContext2D, s: DrawState, x: number, y: number,
 }
 
 
-/** Network node icon: prompt-er icon name onujayi ashol glyph
- *  (age khali circle chilo — icon bhul). Brand-e letter glyph. */
+/** Node icon resolve: AI emoji/unknown glyph dile phone-e tofu box
+ *  ashe — shudhu canvas-e aka known icon-i cholbe. Subject label
+ *  theke manansoi aka icon: Physics=atom, Biology=leaf, Chemistry=flask. */
+export const KNOWN_NODE_ICONS = new Set(['facebook','instagram','linkedin','whatsapp','tiktok','youtube','google','telegram','pen','code','camera','ai','chart','book','bulb','chat','money','globe','phone','star','gear','heart','search','box','check','cross','clock','gift','medical','up','swap','atom','leaf','flask','dna']);
+export function resolveNodeIcon(icon?: string, label?: string): string {
+  const name = (icon || '').trim().toLowerCase();
+  const lab = (label || '').toLowerCase();
+  if (/physics|পদার্থ/.test(lab) || name === 'atom') return 'atom';
+  if (/biology|জীববিজ্ঞান|উদ্ভিদ|প্রাণী/.test(lab) || name === 'leaf' || name === 'dna') return 'leaf';
+  if (/chemistry|রসায়ন|রসায়ন/.test(lab) || name === 'flask') return 'flask';
+  if (/math|গণিত/.test(lab)) return 'chart';
+  if (/english|ইংরেজি/.test(lab)) return 'book';
+  return KNOWN_NODE_ICONS.has(name) ? name : 'star';
+}
+
+/** Network layout: label node-er baire radial dike — uporer node-er
+ *  label upore, nicher gula niche. Label centre star/line/circle
+ *  diye kate na (Physics mismatch fix). */
+export function networkLayout(
+  area: { x: number; y: number; w: number; h: number },
+  count: number, headH: number, labelW = 176, labelH = 46,
+) {
+  const nodeR = 42, centreR = 28;
+  const cx = area.x + area.w / 2;
+  const top = area.y + Math.max(0, headH) + 6;
+  const bottom = area.y + area.h - 6;
+  const cy = (top + bottom) / 2;
+  const ry = Math.max(56, Math.min(96, (bottom - top) / 2 - nodeR - labelH - 12));
+  const rx = Math.max(80, Math.min(178, area.w / 2 - labelW / 2 - 14));
+  const pts = Array.from({ length: Math.max(1, count) }, (_, i) => {
+    if (count === 1) return { x: cx, y: cy };
+    if (count === 2) return { x: cx + (i === 0 ? -rx : rx), y: cy };
+    const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+    return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
+  });
+  const labels = pts.map((pt) => {
+    const dx = pt.x - cx, dy = pt.y - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    let lx = pt.x + ux * (nodeR + 10 + labelW / 2) - labelW / 2;
+    let ly = pt.y + uy * (nodeR + 10 + labelH / 2) - labelH / 2;
+    if (Math.abs(uy) < 0.35 && count > 2) { lx = pt.x - labelW / 2; ly = pt.y + nodeR + 10; }
+    lx = Math.min(Math.max(10, lx), STAGE_W - labelW - 10);
+    ly = Math.min(Math.max(area.y, ly), STAGE_H - labelH - 24);
+    return { x: lx, y: ly, w: labelW, h: labelH };
+  });
+  return { cx, cy, nodeR, centreR, pts, labels };
+}
+
+/** Network node icon: canvas-e aka shape, font glyph na — tofu na. */
 export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, r: number, color: string, font: string) {
   ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, r * 0.14);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -849,8 +928,17 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: num
       ctx.beginPath(); ctx.moveTo(-r * 0.18, r * 0.4); ctx.lineTo(0, r * 0.9); ctx.lineTo(r * 0.18, r * 0.4); ctx.closePath(); ctx.fill(); ctx.restore(); break;
     case 'code': ctx.font = `800 ${r * 0.95}px ${font}`; ctx.fillText('</>', x, y + 2); break;
     case 'chart': [-0.55, 0, 0.55].forEach((o, i) => { const h = r * (0.55 + i * 0.42); rr(ctx, x + o * r - r * 0.17, y + r * 0.75 - h, r * 0.34, h, 4); ctx.fill(); }); break;
-    case 'book': rr(ctx, x - r * 0.62, y - r * 0.8, r * 1.24, r * 1.6, r * 0.16); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, y - r * 0.8); ctx.lineTo(x, y + r * 0.8); ctx.stroke(); break;
+    case 'book': // khola boi (age bondho box tofu-r moto lagto)
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 0.55);
+      ctx.quadraticCurveTo(x - r * 0.45, y - r * 0.85, x - r * 0.85, y - r * 0.62);
+      ctx.lineTo(x - r * 0.85, y + r * 0.62);
+      ctx.quadraticCurveTo(x - r * 0.45, y + r * 0.38, x, y + r * 0.68);
+      ctx.quadraticCurveTo(x + r * 0.45, y + r * 0.38, x + r * 0.85, y + r * 0.62);
+      ctx.lineTo(x + r * 0.85, y - r * 0.62);
+      ctx.quadraticCurveTo(x + r * 0.45, y - r * 0.85, x, y - r * 0.55);
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x, y + r * 0.68); ctx.stroke(); break;
     case 'bulb': ctx.beginPath(); ctx.arc(x, y - r * 0.18, r * 0.58, 0, Math.PI * 2); ctx.fill();
       rr(ctx, x - r * 0.24, y + r * 0.42, r * 0.48, r * 0.36, 4); ctx.fill(); break;
     case 'globe': ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, Math.PI * 2); ctx.stroke();
@@ -868,6 +956,43 @@ export function drawNodeIcon(ctx: CanvasRenderingContext2D, name: string, x: num
       ctx.beginPath(); ctx.moveTo(x + r * 0.22, y + r * 0.22); ctx.lineTo(x + r * 0.78, y + r * 0.78); ctx.stroke(); break;
     case 'box': rr(ctx, x - r * 0.72, y - r * 0.55, r * 1.44, r * 1.25, r * 0.14); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - r * 0.72, y - r * 0.12); ctx.lineTo(x + r * 0.72, y - r * 0.12); ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x, y - r * 0.12); ctx.stroke(); break;
+    case 'atom':
+      ctx.beginPath(); ctx.arc(x, y, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      [0, Math.PI / 3, -Math.PI / 3].forEach((rot) => {
+        ctx.beginPath(); ctx.ellipse(x, y, r * 0.88, r * 0.36, rot, 0, Math.PI * 2); ctx.stroke();
+      }); break;
+    case 'leaf':
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.62, y + r * 0.72);
+      ctx.bezierCurveTo(x - r * 0.72, y - r * 0.45, x + r * 0.1, y - r * 0.85, x + r * 0.78, y - r * 0.78);
+      ctx.bezierCurveTo(x + r * 0.72, y + r * 0.3, x + r * 0.05, y + r * 0.78, x - r * 0.62, y + r * 0.72);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2.5, r * 0.1);
+      ctx.beginPath(); ctx.moveTo(x - r * 0.5, y + r * 0.6); ctx.quadraticCurveTo(x, y, x + r * 0.58, y - r * 0.58); ctx.stroke(); break;
+    case 'flask':
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.28, y - r * 0.85); ctx.lineTo(x + r * 0.28, y - r * 0.85);
+      ctx.lineTo(x + r * 0.28, y - r * 0.2); ctx.lineTo(x + r * 0.78, y + r * 0.72);
+      ctx.quadraticCurveTo(x + r * 0.82, y + r * 0.88, x + r * 0.6, y + r * 0.88);
+      ctx.lineTo(x - r * 0.6, y + r * 0.88);
+      ctx.quadraticCurveTo(x - r * 0.82, y + r * 0.88, x - r * 0.78, y + r * 0.72);
+      ctx.lineTo(x - r * 0.28, y - r * 0.2); ctx.closePath(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.52, y + r * 0.3); ctx.lineTo(x + r * 0.52, y + r * 0.3);
+      ctx.lineTo(x + r * 0.7, y + r * 0.72);
+      ctx.quadraticCurveTo(x + r * 0.72, y + r * 0.82, x + r * 0.58, y + r * 0.82);
+      ctx.lineTo(x - r * 0.58, y + r * 0.82);
+      ctx.quadraticCurveTo(x - r * 0.72, y + r * 0.82, x - r * 0.7, y + r * 0.72);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.arc(x - r * 0.18, y + r * 0.58, r * 0.09, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + r * 0.22, y + r * 0.46, r * 0.07, 0, Math.PI * 2); ctx.fill(); break;
+    case 'dna':
+      ctx.beginPath(); ctx.moveTo(x - r * 0.45, y - r * 0.85);
+      ctx.bezierCurveTo(x + r * 0.7, y - r * 0.4, x - r * 0.7, y + r * 0.4, x + r * 0.45, y + r * 0.85); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r * 0.45, y - r * 0.85);
+      ctx.bezierCurveTo(x - r * 0.7, y - r * 0.4, x + r * 0.7, y + r * 0.4, x - r * 0.45, y + r * 0.85); ctx.stroke();
+      [-0.55, 0, 0.55].forEach((o) => { ctx.beginPath(); ctx.moveTo(x - r * 0.34, y + o * r); ctx.lineTo(x + r * 0.34, y + o * r); ctx.stroke(); }); break;
     default: ctx.beginPath();
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.42 : r * 0.85;
         const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
@@ -912,7 +1037,9 @@ function drawSceneContent(
   switch (scene.type) {
     case 'full': {
       if (scene.payload?.position === 'top' || scene.payload?.position === 'middle') {
-        drawLines(ctx, s, scene, area, local, font, 0);
+        // Lekha area-r majhe balanced, ekdom upore na
+        const estH = Math.max(1, scene.lines.length) * 150;
+        drawLines(ctx, s, scene, area, local, font, Math.max(8, (area.h - estH) / 2), 1.3);
       } else if (scene.layout === 'mobile' || scene.layout === 'ring' || scene.layout === 'square-left') {
         // Screen choto, khali jaygay lekha: boro font, area-r majhe.
         const estH = Math.max(1, scene.lines.length) * 185;
@@ -968,7 +1095,7 @@ function drawSceneContent(
         ctx.fillStyle = c.muted;
         for (let i = 0; i < 3; i++) {
           const bob = Math.sin(local * 7 + i * 1.1) * 4;
-          ctx.beginPath(); ctx.arc(area.x + 26 + i * 26, y + 16 + bob, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(area.x + 26 + i * 26, Math.min(area.y + area.h - 14, y + 16 + bob), 7, 0, Math.PI * 2); ctx.fill();
         }
       }
       break;
@@ -981,28 +1108,37 @@ function drawSceneContent(
       const countSpan = hitW ? Math.max(0.3, hitW.start - scene.start) : Math.max(0.3, (scene.end - scene.start) * 0.7);
       const value = from + (to - from) * easeOutQuint(Math.min(1, local / countSpan));
       const shown = Number.isInteger(to) ? String(Math.round(value)) : value.toFixed(1);
-      drawLines(ctx, s, scene, area, local, font, 0);
+      const counterHeadH = drawLines(ctx, s, scene, area, local, font, 0);
       const pop = 0.92 + 0.08 * easeOutBackSoft(local / 0.5);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-      const crad = Math.min(148, area.h * 0.30); ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.66, crad, 0, Math.PI * 2); ctx.fill();
+      const crad = Math.max(64, Math.min(118, (area.h - counterHeadH - 18) / 2, area.w / 2 - 24)); const ccy2 = area.y + counterHeadH + (area.h - counterHeadH) / 2; ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, ccy2, crad, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.66, crad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOutQuint(Math.min(1, local / countSpan))); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, ccy2, crad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOutQuint(Math.min(1, local / countSpan))); ctx.stroke();
       ctx.restore();
-      ctx.font = `${style.font.weight} ${Math.min(200, crad * 1.35) * pop * s.textScale}px ${font}`;
+      // Number (% shoho) britter vitorei: font shrink, baire na.
+      const counterText = shown + (pay.suffix || '');
+      let counterSize = Math.min(150, crad * 1.05) * pop * s.textScale;
+      ctx.font = `${style.font.weight} ${counterSize}px ${font}`;
+      const counterW = ctx.measureText(counterText).width;
+      const counterMaxW = crad * 1.58;
+      if (counterW > counterMaxW) {
+        counterSize = Math.max(30, counterSize * counterMaxW / counterW);
+        ctx.font = `${style.font.weight} ${counterSize}px ${font}`;
+      }
       ctx.textAlign = 'center'; ctx.fillStyle = accent;
       ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 16;
-      ctx.fillText(shown + (pay.suffix || ''), cx, area.y + area.h * 0.66);
+      ctx.fillText(counterText, cx, ccy2);
       ctx.shadowBlur = 0;
       break;
     }
     case 'chart': {
       const bars = (pay.bars && pay.bars.length ? pay.bars
         : [{ label: 'আগে', value: pay.direction === 'down' ? 85 : 30 }, { label: 'এখন', value: pay.direction === 'down' ? 30 : 90 }]).slice(0, 5);
-      drawLines(ctx, s, scene, area, local, font, 0);
-      const chartY = area.y + 165, chartH = Math.max(140, area.h - 255);
+      const chartHeadH = drawLines(ctx, s, scene, area, local, font, 0);
+      const chartY = area.y + Math.max(96, chartHeadH) + 44, chartH = Math.max(96, area.y + area.h - chartY - 52);
       const bw = Math.min(110, (area.w - 40) / bars.length - 26);
       const maxV = Math.max(...bars.map((b) => b.value), 1);
       ctx.save(); ctx.strokeStyle = c.border; ctx.lineWidth = 1;
@@ -1014,7 +1150,12 @@ function drawSceneContent(
         const bx = area.x + 20 + i * ((area.w - 40) / bars.length) + ((area.w - 40) / bars.length - bw) / 2;
         ctx.fillStyle = i === bars.length - 1 ? accent : c.muted;
         rr(ctx, bx, chartY + chartH - bh, bw, Math.max(6, bh), 12); ctx.fill();
-        ctx.font = `600 ${26 * s.textScale}px ${font}`; ctx.textAlign = 'center'; ctx.fillStyle = c.fg;
+        let chartLabelSize = 26 * s.textScale;
+        ctx.font = `600 ${chartLabelSize}px ${font}`;
+        const chartSlotW = (area.w - 40) / bars.length - 8;
+        const chartLabelW = ctx.measureText(b.label).width;
+        if (chartLabelW > chartSlotW) { chartLabelSize = Math.max(16, chartLabelSize * chartSlotW / chartLabelW); ctx.font = `600 ${chartLabelSize}px ${font}`; }
+        ctx.textAlign = 'center'; ctx.fillStyle = c.fg;
         ctx.fillText(b.label, bx + bw / 2, chartY + chartH + 30);
         ctx.fillText(String(b.value), bx + bw / 2, chartY + chartH - bh - 26);
       });
@@ -1024,7 +1165,7 @@ function drawSceneContent(
       const tLinesH = drawLines(ctx, s, scene, area, local, font, 0);
       const flip = easeInOutCubic((p - 0.38) / 0.24);
       const on = flip > 0.5;
-      const tw = 310, th = 146, tx = cx - tw / 2, ty = area.y + Math.max(96, tLinesH) + 28;
+      const tw = 280, th = 128, tx = cx - tw / 2, ty = Math.min(area.y + area.h - th - 62, area.y + Math.max(96, tLinesH) + 22);
       ctx.fillStyle = lerpColor(c.surface.startsWith('#') ? c.surface : '#333333', accent.startsWith('#') ? accent : '#C6F01C', flip);
       rr(ctx, tx, ty, tw, th, th / 2); ctx.fill();
       ctx.strokeStyle = c.border; ctx.lineWidth = 2; ctx.stroke();
@@ -1046,7 +1187,7 @@ function drawSceneContent(
       const words = scene.transcript.split(/\s+/).filter(Boolean);
       const per = Math.max(1, Math.ceil(words.length / count));
       const gapS = 16;
-      const cardHS = Math.min(190, (area.h - gapS * (count - 1)) / count);
+      const cardHS = Math.min(104, (area.h - gapS * (count - 1)) / count);
       let y = area.y + Math.max(0, (area.h - (cardHS * count + gapS * (count - 1))) / 2);
       for (let i = 0; i < count; i++) {
         const appear = easeOutQuint((local - i * 0.2) / 0.42);
@@ -1072,30 +1213,29 @@ function drawSceneContent(
       const nodes = (pay.nodes && pay.nodes.length ? pay.nodes
         : scene.transcript.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).map((label) => ({ icon: 'star', label }))).slice(0, 5);
       const headH = drawLines(ctx, s, scene, area, local, font, 0);
-      const cy = Math.min(area.y + area.h - 165, area.y + headH + 185);
-      const rx = Math.min(195, area.w / 2 - 82), ry = 105;
-      const pts = nodes.map((_, i) => {
-        if (nodes.length === 1) return { x: cx, y: cy };
-        if (nodes.length === 2) return { x: cx + (i === 0 ? -rx : rx), y: cy };
-        const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
-        return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
-      });
-      const nodeR = 46;
-      // Line centre theke node edge porjonto — label-er upor diye na
+      const labelFont = (label: string) => {
+        let size = 25 * s.textScale;
+        ctx.font = `700 ${size}px ${font}`;
+        const w = ctx.measureText(label).width;
+        if (w > 118) { size = Math.max(17, size * 118 / w); ctx.font = `700 ${size}px ${font}`; }
+        return size;
+      };
+      const labelWs = nodes.map((n) => { labelFont(n.label); return Math.min(184, ctx.measureText(n.label).width + 58); });
+      const lay = networkLayout(area, nodes.length, headH, Math.max(...labelWs, 120), 46);
+      const { cx: ncx, cy, nodeR, centreR, pts } = lay;
       pts.forEach((pt, i) => {
         const lp = easeOutQuint((local - i * 0.12) / 0.5);
-        const dx = pt.x - cx, dy = pt.y - cy, dist = Math.hypot(dx, dy) || 1;
-        const ex = cx + dx * Math.max(0, (dist - nodeR - 8) / dist) * lp;
-        const ey = cy + dy * Math.max(0, (dist - nodeR - 8) / dist) * lp;
+        const dx = pt.x - ncx, dy = pt.y - cy, dist = Math.hypot(dx, dy) || 1;
+        const sx = ncx + dx / dist * (centreR + 4), sy = cy + dy / dist * (centreR + 4);
+        const ex = sx + (pt.x - dx / dist * (nodeR + 6) - sx) * lp;
+        const ey = sy + (pt.y - dy / dist * (nodeR + 6) - sy) * lp;
         ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.7;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.restore();
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.restore();
       });
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
-      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      drawNodeIcon(ctx, 'star', cx, cy, 17, style.colors.onAccent, font);
       nodes.forEach((node, i) => {
         const appear = easeOutBackSoft((local - 0.1 - i * 0.14) / 0.42);
         if (appear <= 0) return;
+        const icon = resolveNodeIcon(node.icon, node.label);
         const r = nodeR * Math.min(1.06, Math.max(0.01, appear));
         ctx.save(); ctx.globalAlpha *= Math.min(1, appear);
         ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
@@ -1103,28 +1243,30 @@ function drawSceneContent(
         ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, r, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
-        drawNodeIcon(ctx, node.icon, pts[i].x, pts[i].y, 29, accent, font);
-        // Label pill: britto-r niche, screen-er vitore clamp, lekha kata na
-        ctx.font = `700 ${25 * s.textScale}px ${font}`;
-        const labelLines = wrapLines(ctx, node.label, 168).slice(0, 2);
-        const lw = Math.min(220, Math.max(...labelLines.map((l) => ctx.measureText(l).width)) + 64);
-        const lh = labelLines.length * 32 + 16;
-        const lx = Math.min(Math.max(12, pts[i].x - lw / 2), STAGE_W - lw - 12);
-        const ly = Math.min(pts[i].y + nodeR + 12, STAGE_H - lh - 26);
+        drawNodeIcon(ctx, icon, pts[i].x, pts[i].y, 27, accent, font);
+        // Label pill radial baire: uporer node-er label upore
+        const lw = labelWs[i], lh = 46;
+        const base = lay.labels[i];
+        const lx = Math.min(Math.max(10, base.x + (base.w - lw) / 2), STAGE_W - lw - 10);
+        const ly = base.y;
         ctx.fillStyle = c.surface; rr(ctx, lx, ly, lw, lh, 16); ctx.fill();
         ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.stroke();
+        drawNodeIcon(ctx, icon, lx + 25, ly + lh / 2, 13, accent, font);
+        labelFont(node.label);
         ctx.fillStyle = c.fg; ctx.textAlign = 'center';
-        drawNodeIcon(ctx, node.icon, lx + 24, ly + lh / 2, 13, accent, font);
-        labelLines.forEach((l, li) => ctx.fillText(l, lx + lw / 2 + 17, ly + lh / 2 + (li - (labelLines.length - 1) / 2) * 32));
+        ctx.fillText(node.label, lx + lw / 2 + 16, ly + lh / 2);
         ctx.restore();
       });
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(ncx, cy, centreR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      drawNodeIcon(ctx, 'star', ncx, cy, 16, style.colors.onAccent, font);
       break;
     }
     case 'checks': {
       const rows = (pay.rows && pay.rows.length ? pay.rows
         : [{ text: scene.transcript || 'সঠিক উত্তর', ok: true }]).slice(0, 5);
       const gap = 16;
-      const cardH = Math.min(210, (area.h - gap * (rows.length - 1)) / rows.length);
+      const cardH = Math.min(104, (area.h - gap * (rows.length - 1)) / rows.length);
       let y = area.y + Math.max(0, (area.h - (cardH * rows.length + gap * (rows.length - 1))) / 2);
       rows.forEach((row, i) => {
         const appear = easeOutQuint((local - i * 0.16) / 0.45);
@@ -1175,7 +1317,7 @@ function drawSceneContent(
           if (fade <= 0) continue;
           const x = area.x + 40 + col * ((area.w - 80) / (cols - 1));
           const wave = Math.sin(local * 5 + col * 0.8 + r) * 12;
-          const y = area.y + Math.max(110, crowdLinesH) + 62 + r * 66 + wave;
+          const crowdTop = area.y + Math.max(100, crowdLinesH) + 54; const crowdRowH = Math.min(66, Math.max(44, (area.y + area.h - crowdTop - 36) / Math.max(1, rowsN - 1))); const y = crowdTop + r * crowdRowH + wave * 0.5;
           ctx.save(); ctx.globalAlpha *= fade;
           ctx.fillStyle = i % 5 === 0 ? accent : c.muted;
           ctx.beginPath(); ctx.arc(x, y - 16, 16, 0, Math.PI * 2); ctx.fill();
@@ -1191,24 +1333,24 @@ function drawSceneContent(
       const graphemes = Array.from(full); // Bangla conjunct bhangbe na
       const typed = graphemes.slice(0, Math.floor(graphemes.length * clamp01(p * 1.6))).join('');
       const sent = p > 0.78;
-      const by = area.y + Math.max(96, compLinesH) + 24;
-      card(ctx, s, area.x, by, area.w, 150);
+      const by = Math.min(area.y + area.h - 176, area.y + Math.max(96, compLinesH) + 20);
+      card(ctx, s, area.x, by, area.w, 132);
       ctx.fillStyle = c.fg; ctx.textAlign = 'left';
       ctx.font = `600 ${30 * s.textScale}px ${font}`;
       const lines = wrapLines(ctx, typed + (sent ? '' : '|'), area.w - 150);
       lines.slice(0, 2).forEach((l, li) => ctx.fillText(l, area.x + 26, by + 38 + li * 38));
       ctx.fillStyle = sent ? c.correct : accent;
-      ctx.beginPath(); ctx.arc(area.x + area.w - 56, by + 55, 36 * (sent ? 0.85 + 0.15 * easeOutBackSoft((p - 0.78) / 0.18) : 1), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(area.x + area.w - 56, by + 50, 36 * (sent ? 0.85 + 0.15 * easeOutBackSoft((p - 0.78) / 0.18) : 1), 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.moveTo(area.x + area.w - 70, by + 55);
-      ctx.lineTo(area.x + area.w - 42, by + 40);
-      ctx.lineTo(area.x + area.w - 50, by + 72);
+      ctx.moveTo(area.x + area.w - 70, by + 50);
+      ctx.lineTo(area.x + area.w - 42, by + 35);
+      ctx.lineTo(area.x + area.w - 50, by + 67);
       ctx.closePath(); ctx.fill();
       if (sent) {
         ctx.fillStyle = c.correct; ctx.textAlign = 'center';
         ctx.font = `700 ${30 * s.textScale}px ${font}`;
-        ctx.fillText(pay.send || 'পাঠানো হয়েছে', cx, by + 160);
+        ctx.fillText(pay.send || 'পাঠানো হয়েছে', cx, Math.min(area.y + area.h - 18, by + 158));
       }
       break;
     }

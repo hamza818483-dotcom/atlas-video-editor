@@ -231,7 +231,7 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '- steps: {count,marks:[word marks]} numbered steps revealing in order.',
     '- network: {nodes:[{icon,label,at}]} 2-5 nodes; icon from:',
     '  facebook instagram linkedin whatsapp tiktok youtube google pen code',
-    '  camera ai chart book bulb chat money globe phone star gear heart search box.',
+    '  camera ai chart book bulb chat money globe phone star gear heart search box atom leaf flask.',
     '- checks: {rows:[{"t":"...","ok":true}]} 2-3 right/wrong rows.',
     '- crowd: {mode:"wave"|"vanish",wave:"w49",lines:[...]} people reacting.',
     '- compose: {text,send} text being typed then sent.',

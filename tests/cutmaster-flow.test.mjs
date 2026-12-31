@@ -487,7 +487,7 @@ test('Auto scroll off: strip nijer bhitore, page scroll na', () => {
 
 test('Screen change crossfade + icon glyph + lekha overlap na', () => {
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  assert.match(d, /drawNodeIcon\(ctx, node\.icon/);
+  assert.match(d, /drawNodeIcon\(ctx, icon, pts\[i\]\.x/);
   for (const icon of ['facebook','youtube','whatsapp','heart','search','gear','globe']) assert.ok(d.includes(`case '${icon}'`), icon);
   assert.match(d, /ctx\.globalAlpha = 1 - morphT; drawCrop\(prevMode\)/);
   assert.ok(d.includes('1 - morphT2 / 0.7'));
@@ -502,7 +502,7 @@ test('Premium polish skill: depth glow vignette card shadow stagger', () => {
 
 test('Network label pill + face kata na + refresh time + text click edit', () => {
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
-  assert.match(d, /nodes\.length === 2/); assert.match(d, /Label pill/);
+  assert.match(d, /count === 2/); assert.match(d, /Label pill radial baire/);
   assert.match(d, /crop expand \(marking pura vitore, face kata na/);
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   for (const k of ['restoreTimeRef','pagehide','setInterval(saveNow, 1000)','cm-inline-edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
@@ -760,4 +760,67 @@ test('video screen expand: 2 dike faka kom, pray full width', () => {
   assert.match(css, /\.cm-preview-col\{ padding:10px 4px/);
   assert.match(css, /\.cm-preview-wrap\{ width:100%; max-width:620px; \}/);
   assert.match(css, /aspect-ratio: 9 \/ 16/);
+});
+
+test('network mismatch: card choto, label star dhake na, tofu icon na, counter fit', async () => {
+  const { overlayArea, networkLayout, resolveNodeIcon, KNOWN_NODE_ICONS } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const mk = (type, payload={}, lines=[{words:[{t:'x'}]}]) =>
+    ({ id:type, index:0, type, start:0, end:3, transcript:'x', lines, payload });
+  const net = overlayArea(mk('network', { nodes:[{icon:'book',label:'Physics'}] }));
+  assert.ok(net.h <= 380, 'network card content-fit choto, boro faka na: ' + net.h);
+  assert.ok(net.w <= 560 && net.y >= 1280 * 0.58, 'pashe choto, buker niche');
+  const counter = overlayArea(mk('counter', { to:100, suffix:'%' }));
+  assert.ok(counter.h <= 360, 'counter card choto: ' + counter.h);
+  // 3 node: Physics upore, label upore — centre star label dhakbe na
+  const lay = networkLayout(net, 3, 86);
+  const topLabel = lay.labels[0];
+  assert.ok(topLabel.y + topLabel.h < lay.pts[0].y - lay.nodeR + 4, 'uporer label node-er upore');
+  for (const lab of lay.labels) {
+    const overlapX = lab.x < lay.cx + lay.centreR && lab.x + lab.w > lay.cx - lay.centreR;
+    const overlapY = lab.y < lay.cy + lay.centreR && lab.y + lab.h > lay.cy - lay.centreR;
+    assert.ok(!(overlapX && overlapY), 'label centre star dhake na');
+    assert.ok(lab.x >= 0 && lab.x + lab.w <= 720, 'label screen-er vitore');
+  }
+  for (let n = 2; n <= 5; n++) {
+    const l = networkLayout(net, n, 86);
+    for (const lab of l.labels) {
+      const ox = lab.x < l.cx + l.centreR && lab.x + lab.w > l.cx - l.centreR;
+      const oy = lab.y < l.cy + l.centreR && lab.y + lab.h > l.cy - l.centreR;
+      assert.ok(!(ox && oy), n + ' node label star dhake na');
+    }
+  }
+  // Tofu na: subject icon aka shape, emoji/unknown -> star
+  assert.equal(resolveNodeIcon('book', 'Physics'), 'atom');
+  assert.equal(resolveNodeIcon('book', 'Biology'), 'leaf');
+  assert.equal(resolveNodeIcon('book', 'Chemistry'), 'flask');
+  assert.equal(resolveNodeIcon('🧬', 'কোষ'), 'star');
+  assert.equal(resolveNodeIcon('⚛️', 'Physics'), 'atom');
+  assert.ok(KNOWN_NODE_ICONS.has('atom') && KNOWN_NODE_ICONS.has('flask'));
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /case 'atom'/); assert.match(d, /case 'leaf'/); assert.match(d, /case 'flask'/);
+  assert.match(d, /counterMaxW = crad \* 1\.58/, '100% britter vitore fit');
+  assert.match(d, /resolveNodeIcon\(node\.icon, node\.label\)/);
+  assert.doesNotMatch(d, /labelLines = wrapLines\(ctx, node\.label/, 'network label wrap/kata na, 1 line shrink');
+});
+
+test('balance + font contrast: lekha/screen majhe, halka bg-te dark font', async () => {
+  const { balancedContentArea, videoRect, contrastTextColor, readableAccent, isLightColor } =
+    await import('../src/cutmaster/sceneDraw.ts');
+  const top = { type:'full', payload:{ position:'top' }, lines:[{words:[{t:'x'}]}] };
+  const area = balancedContentArea(top);
+  assert.ok(area.y >= 200 && area.y + area.h <= 560, 'lekha ekdom upore na, screen-er kache balanced');
+  const fr = { mode:'ring', ringSize:59, zoom:1, offsetX:0, offsetY:0 };
+  const r = videoRect('ring', top, fr);
+  assert.ok(r.y - (area.y + area.h) <= 60, 'majhe bishal faka na');
+  assert.ok(r.y + r.h <= 1280 - 180, 'screen ekdom niche na');
+  // Studio halka bg: dark font; dark bg: light font
+  assert.equal(contrastTextColor('#F4F4F5', '#FFFFFF'), '#17181C');
+  assert.equal(contrastTextColor('#070B1E', '#17181C'), '#FFFFFF');
+  assert.equal(contrastTextColor('#F4F4F5', '#17181C'), '#17181C');
+  assert.ok(isLightColor('#FFFFFF') && !isLightColor('#070B1E'));
+  assert.notEqual(readableAccent('#C6F01C', '#F4F4F5'), '#C6F01C', 'halka accent halka bg-te dark hobe');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /contrastTextColor\(bgCol, style\.colors\.fg\)/);
+  assert.doesNotMatch(d, /y: 70, w: STAGE_W - 96, h: 300/, 'lekha ekdom upore area nai');
 });
