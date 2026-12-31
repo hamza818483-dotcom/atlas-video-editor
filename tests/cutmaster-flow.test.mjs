@@ -1023,7 +1023,7 @@ test('Font set + real logo + sample + drawer nav', async () => {
   assert.match(f, /\/logo-real\.png/, 'canvas real logo notun filename (cache-bust)');
   assert.match(f, /\/logo-real-icon\.png/);
   const app = readFileSync('src/App.tsx', 'utf8');
-  assert.match(app, /\/logo-real-icon\.png/, 'header-e choto icon');
+  assert.match(app, /\/app-logo\.png/, 'header-e app logo');
   assert.ok(!app.includes('src="/logo-real.png"'), 'header-e boro real logo na');
   // Purono orange logo asset/reference kothao nai (phone cache-e atke chilo)
   for (const old of ['/logo.png','/logo-transparent.png','/logo-icon.png','/logo-icon-transparent.png','logo.webp']) {
@@ -1096,11 +1096,11 @@ test('APK update smooth banner: version check + close chup', async () => {
   assert.equal(shouldShowAppUpdate(1, 2, 2), false);
   assert.equal(shouldShowAppUpdate(1, 3, 2), true);
   const v = JSON.parse(readFileSync('public/app-version.json', 'utf8'));
-  assert.equal(v.latestVersionCode, 9);
+  assert.equal(v.latestVersionCode, 10);
   assert.match(v.apkUrl, /atlas-video-editor\.apk$/);
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-  assert.match(manifest, /android:versionCode="9"/);
-  assert.match(manifest, /android:versionName="1\.8"/);
+  assert.match(manifest, /android:versionCode="10"/);
+  assert.match(manifest, /android:versionName="1.9"/);
   const java = readFileSync('android/app/src/main/java/com/atlas/videoeditor/MainActivity.java', 'utf8');
   // Native blocking popup nai — smooth web banner-i ekmatro (2026-12-31)
   assert.doesNotMatch(java, /checkForUpdate/);

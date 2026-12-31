@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.8");
+        s.setUserAgentString(s.getUserAgentString() + " AtlasVideoEditorApp/1.9");
         web.addJavascriptInterface(new Bridge(), "AtlasNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());

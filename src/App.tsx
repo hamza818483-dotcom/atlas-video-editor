@@ -75,7 +75,7 @@ export default function App() {
         </button>
         <button type="button" className="flex min-w-0 items-center gap-2 text-left" aria-label="ATLAS Video Editor home"
           onClick={() => window.dispatchEvent(new CustomEvent('atlas-editor-home'))}>
-          <img src="/logo-real-icon.png" height={28} alt="" style={{ height: 28, width: "auto" }} />
+          <img src="/app-logo.png" height={28} alt="" style={{ height: 28, width: 28, borderRadius: 7 }} />
           <h1 className="whitespace-nowrap text-[14px] font-bold leading-none">ATLAS Video Editor</h1>
         </button>
         <span style={{ marginLeft: 'auto' }} />
