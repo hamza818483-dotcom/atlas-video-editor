@@ -523,7 +523,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
    * app intent + clipboard prompt + audio download fallback. */
   const sendToProvider = useCallback(async (pr: typeof PROVIDERS[number]) => {
     setProvider(pr);
-    if (!samples || !parts.length) { setNote('Audio ekhono toiri hoyni — ektu wait korun'); return; }
+    if (!samples || !parts.length) { setBusy('Audio ready hocche — ektu wait kore abar Send chapben'); return; }
     setSendPreparing(true);
     setNote('Audio ready hocche...');
     await new Promise((r) => window.setTimeout(r, 1200));
@@ -1386,7 +1386,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                     <input type="file" accept="video/*" className="hidden"
                       onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
                   </label>
-                  <button className="btn min-h-[56px] flex-1 text-base" disabled={!!busy} onClick={() => setStep(1)}>
+                  <button className="btn min-h-[56px] flex-1 text-base" onClick={() => { setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                     Looks right
                   </button>
                 </div>
@@ -1435,7 +1435,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           </div>
           <div className="card cm-segment space-y-3 p-4" aria-label="Send audio and prompt">
             <p className="label">2. Send</p>
-            <button className="btn min-h-[60px] w-full text-lg" disabled={!samples || !!busy || sendPreparing}
+            <button className="btn min-h-[60px] w-full text-lg" disabled={sendPreparing}
               onClick={() => void sendToProvider(provider)}>
               {sendPreparing ? 'Audio ready hocche...' : `Send ${provider.name}`}
             </button>
