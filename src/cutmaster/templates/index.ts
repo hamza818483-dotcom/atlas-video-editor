@@ -27,11 +27,11 @@ export const TEMPLATE_CONFIGS: Record<string, unknown>[] = [
   {
     // Template 2 · Class Shorts — FB+YT daily class Shorts style
     // (user 2026-12-31): upore topic box, niche kotha onujayi
-    // subtitle box, speaker centred, navy/gold premium.
+    // subtitle box, class video majhkhane faint/blur bg-te, navy/gold.
     id: 'class-shorts', name: 'Class Shorts', template: true,
     desc: 'FB + YouTube class Shorts — topic box upore, kotha niche',
     tier: 'free', variant: 'premium',
-    subtitleOn: true, topicBox: true, promptVariant: 'class',
+    subtitleOn: true, topicBox: true, classClip: true, promptVariant: 'class',
     skills: ['motion', 'typography', 'sfx', 'word-icon', 'framing', 'overlay', 'mobile-frame', 'silence'],
     colors: { bg: '#0A1428', surface: '#12233F', fg: '#FFFFFF',
       muted: '#A9BCD4', accent: '#F9C846', onAccent: '#201806',

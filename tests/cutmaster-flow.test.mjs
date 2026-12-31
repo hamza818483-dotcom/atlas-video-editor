@@ -377,7 +377,7 @@ test('Desktop mode: preview majhkhane full-height, zoom-out, side-e na', () => {
   assert.match(flow, /cm-preview-wrap/); assert.match(flow, /cm-preview-canvas/);
   assert.doesNotMatch(flow, /max-w-\[330px\]/);
   assert.match(css, /@media \(min-width: 768px\)/);
-  assert.match(css, /\.cm-preview-canvas \{[^}]*width: min\(100%, 620px\)/);
+  assert.match(css, /\.cm-preview-wrap \{ width: min\(100%, 620px\)/);
   assert.doesNotMatch(css, /grid-template-columns: minmax\(340px, 46%\)/);
   assert.match(css, /margin-inline: auto/);
   assert.match(css, /overflow-x: clip/);
@@ -444,7 +444,7 @@ test('Template 2 Class Shorts: topic box upore, kotha box niche, class prompt', 
   assert.equal(parsed.ok, true); assert.equal(parsed.script.topic, 'কোষ বিভাজন');
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
   assert.match(d, /style\.topicBox && s\.topic/);
-  assert.match(d, /Nicher box: black-glass/);
+  assert.match(d, /Nicher box: V4 black-glass pill/);
   assert.match(d, /purple #793CD5 box/);
   const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
   assert.match(flow, /Topic name for the top box/);
@@ -505,7 +505,7 @@ test('Network label pill + face kata na + refresh time + text click edit', () =>
   assert.match(d, /nodes\.length === 2/); assert.match(d, /Label pill/);
   assert.match(d, /crop expand \(marking pura vitore, face kata na/);
   const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
-  for (const k of ['restoreTimeRef','pagehide','setInterval(saveTime, 1000)','cm-inline-edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
+  for (const k of ['restoreTimeRef','pagehide','setInterval(saveNow, 1000)','cm-inline-edit','setTextEditId(activeScene.id)']) assert.ok(f.includes(k), k);
 });
 
 test('Picture/logo size position slider preset drag select', () => {
@@ -581,7 +581,7 @@ test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {
   assert.match(flow, /cm-segment/); assert.match(css, /\.cm-segment/);
   assert.doesNotMatch(flow, /aria-label="Ring size"/);
   assert.match(flow, /pinchRef/); assert.match(flow, /pointersRef/);
-  assert.match(flow, /touchAction: step === 0 \? 'none' : 'pan-y'/);
+  assert.match(flow, /touchAction: 'pan-y'/, 'canvas scroll block na, frame handle alada');
 });
 
 test('cache cap 80MB, duplicate copy na, boro video JSON-only', () => {
@@ -697,4 +697,48 @@ test('frame box smooth: live ref drag, float pinch, smootherstep morph, thumb ca
   const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
   assert.match(d, /backgroundCanvas/, 'bg cache, proti frame gradient na');
   assert.match(d, /drawArea/, 'content area morph, lekha laf dey na');
+});
+
+test('video screen scroll: canvas pan-y, frame handle shudhu box-e none', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(flow, /touchAction: 'pan-y'/);
+  assert.doesNotMatch(flow, /touchAction: step === 0 \? 'none'/);
+  assert.match(flow, /cm-frame-handle/);
+  assert.match(flow, /onPointerDown=\{onFramePointerDown\}/);
+  assert.match(css, /\.cm-frame-handle\{[^}]*touch-action:none/);
+  assert.match(css, /\.cm-el-hit\{[^}]*touch-action:none/);
+  assert.match(flow, /cm-el-hit/, 'element dhore vertical tanleo norbe');
+});
+
+test('refresh restore: home na, eki step/template/model/JSON/topic/time', () => {
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  for (const k of ['restoring','setRestoring(false)','providerId: provider.id',
+    'saved?.providerId','atHome','latestStateRef','Select video again',
+    'list[0].state']) assert.ok(flow.includes(k), k);
+  assert.doesNotMatch(flow, /applySavedState\(saved, savedRec\.meta\.id\); setStep\(0\)/,
+    'boro video holeo step home-e na');
+  // localStorage sathe sathe save, 500ms debounce-e step haray na
+  assert.match(flow, /saveProjectState\(state\);\s+const t = setTimeout/);
+});
+
+test('Class Shorts asol format: class video majhkhane, blur bg, topic upore, kotha safe zone', async () => {
+  const { classClipRect, classContentArea, classBoxVariant, classZoomFactor,
+    CLASS_SUBTITLE_Y, CLASS_TOPIC_Y } = await import('../src/cutmaster/sceneDraw.ts');
+  const r = classClipRect(1920, 1080, { type: 'full' });
+  assert.ok(r.w >= 600 && Math.abs(r.w / r.h - 16 / 9) < 0.01, 'landscape pura screen majhkhane');
+  assert.ok(r.y > CLASS_TOPIC_Y + 60, 'topic box video-r upore');
+  assert.ok(r.y + r.h < CLASS_SUBTITLE_Y - 100, 'kotha box-er upore jayga');
+  const a = classClipRect(1920, 1080, { type: 'counter' });
+  assert.ok(a.w < r.w, 'animated scene-e video choto, element-er jayga');
+  const area = classContentArea(a);
+  assert.ok(area.y > a.y + a.h && area.y + area.h <= CLASS_SUBTITLE_Y, 'element video niche, kotha upore');
+  assert.ok(CLASS_SUBTITLE_Y <= 1280 - 180, 'kotha beshi niche na, safe zone');
+  assert.equal(classBoxVariant('কোষ বিভাজন'), classBoxVariant('কোষ বিভাজন'), 'ek video ek variant');
+  assert.ok(classZoomFactor({ type: 'counter' }, 0.5) > 1.1, 'relevant ongsho zoom');
+  const d = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(d, /blur\(22px\) saturate\(0\.45\) brightness\(0\.58\)/, 'V4 faint/blur bg');
+  assert.match(d, /classClip: true|style\.classClip/);
+  const tpl = readFileSync('src/cutmaster/templates/index.ts','utf8');
+  assert.match(tpl, /classClip: true/);
 });

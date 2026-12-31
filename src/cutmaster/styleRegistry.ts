@@ -34,6 +34,9 @@ export interface StyleConfig {
   subtitleOn?: boolean;
   /** Template behaviour: upore topic name box. */
   topicBox?: boolean;
+  /** Class clip format: landscape class video majhkhane, faint/blur bg,
+   *  upore topic box, niche kotha box (speaker full-screen na). */
+  classClip?: boolean;
   /** Prompt variant id (cutJson buildCutPrompt). */
   promptVariant?: string;
   skills?: string[];
@@ -178,6 +181,7 @@ export function validateStyleConfig(raw: unknown): StyleConfig {
     template: r.template === true,
     subtitleOn: r.subtitleOn === true,
     topicBox: r.topicBox === true,
+    classClip: r.classClip === true,
     promptVariant: typeof r.promptVariant === 'string' ? r.promptVariant : undefined,
     skills: Array.isArray(r.skills) ? r.skills.map(String) : undefined,
     variant,

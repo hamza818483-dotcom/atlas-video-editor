@@ -302,6 +302,52 @@ export function sceneVideoMode(scene: ResolvedScene | null, framing: Framing): V
 }
 const modeOf = sceneVideoMode;
 
+/* ---------- Class Shorts asol format (etodin-er daily Shorts) ----------
+ * Class video (landscape/smartboard) majhkhane, charpashe faint/blur
+ * background (V4: blur + saturation kom + brightness kom + plum/navy
+ * overlay). UPORE topic box, NICHE kotha box safe zone-e (V4 pill
+ * y1568/1920 = 1045/1280, bottom edge-e na). Speaker full-screen
+ * CutMaster style eta na. */
+export const CLASS_TOPIC_Y = 64;
+export const CLASS_SUBTITLE_Y = 1045; // V4 1568 * 1280/1920
+/** Class video rect: pura smartboard dekha jabe (contain), majhkhane.
+ *  Animated scene-e video ektu choto upore, niche animated element-er
+ *  jayga; full scene-e video boro. Scene change-e morph hoy. */
+export function classClipRect(vw: number, vh: number, scene?: ResolvedScene | null) {
+  const aspect = (vw || 16) / (vh || 9);
+  const animated = !!scene && scene.type !== 'full';
+  const maxW = animated ? 632 : 664;
+  const maxH = animated ? 560 : 640;
+  let w = maxW, h = w / aspect;
+  if (h > maxH) { h = maxH; w = h * aspect; }
+  const top = animated ? 196 : 216;
+  return { x: (STAGE_W - w) / 2, y: top, w, h, r: 24 };
+}
+/** Animated element / key line area: video-r niche, kotha box-er upore. */
+export function classContentArea(rect: { y: number; h: number }) {
+  const y = rect.y + rect.h + 26;
+  const bottom = CLASS_SUBTITLE_Y - 78;
+  return { x: 48, y, w: STAGE_W - 96, h: Math.max(120, bottom - y) };
+}
+/** Top/bottom box design prottek video-te ektu vary: topic theke
+ *  deterministic variant (0 gold pill, 1 navy glass accent-bar,
+ *  2 plum glass). Ek video-r sob scene-e ek-i variant. */
+export function classBoxVariant(topic?: string): 0 | 1 | 2 {
+  const t = (topic || '').trim();
+  if (!t) return 0;
+  let hash = 0;
+  for (let i = 0; i < t.length; i++) hash = (hash * 31 + t.charCodeAt(i)) >>> 0;
+  return (hash % 3) as 0 | 1 | 2;
+}
+/** Kotha onujayi relevant ongsho zoom: animated/zoom scene-e screen-er
+ *  relevant ongsho (marking centre) zoom kore, voice cholte thake. */
+export function classZoomFactor(scene?: ResolvedScene | null, sceneP = 0): number {
+  if (!scene) return 1;
+  if (scene.payload?.zoom) return 1 + 0.45 * Math.sin(Math.PI * clamp01(sceneP));
+  if (scene.type === 'counter' || scene.type === 'chart') return 1 + 0.22 * Math.sin(Math.PI * clamp01(sceneP));
+  return 1;
+}
+
 // Background gradient + ambient accent glow + vignette proti frame-e notun kore banale
 // phone-e canvas lag kore, box morph jhakuni dey. Ekbar offscreen-e
 // baniye cache: proti frame shudhu drawImage.
@@ -338,6 +384,29 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
   const bg = backgroundCanvas(s);
   if (bg) ctx.drawImage(bg, 0, 0);
   else { ctx.fillStyle = s.bgOverride || style.gradient.from; ctx.fillRect(0, 0, STAGE_W, STAGE_H); }
+  // Class Shorts: charpashe faint/blur background — class video-r-i
+  // blur version (V4: blur, saturation x0.45, brightness x0.58) +
+  // plum/navy overlay, halka parallax motion (static na).
+  const classSrc: FrameSource | null = style.classClip && !s.framingGuide
+    ? (s.video && s.video.readyState >= 2 ? s.video : (s.poster && s.poster.complete && s.poster.naturalWidth > 0 ? s.poster : null))
+    : null;
+  if (classSrc) {
+    const vw = srcW(classSrc), vh = srcH(classSrc);
+    const cover = Math.max(STAGE_W / vw, STAGE_H / vh) * 1.18;
+    const dw = vw * cover, dh = vh * cover;
+    const panX = Math.sin(s.time * 0.12) * 14;
+    ctx.save();
+    try { (ctx as any).filter = 'blur(22px) saturate(0.45) brightness(0.58) contrast(0.96)'; } catch { /* purano browser: overlay-i faint korbe */ }
+    ctx.drawImage(classSrc, (STAGE_W - dw) / 2 + panX, (STAGE_H - dh) / 2, dw, dh);
+    try { (ctx as any).filter = 'none'; } catch { /* ignore */ }
+    ctx.restore();
+    const plum = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+    plum.addColorStop(0, 'rgba(14,10,40,0.84)');
+    plum.addColorStop(0.22, 'rgba(16,12,44,0.48)');
+    plum.addColorStop(0.55, 'rgba(12,10,38,0.48)');
+    plum.addColorStop(1, 'rgba(10,8,32,0.93)');
+    ctx.fillStyle = plum; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+  }
 
   const mode = sceneVideoMode(s.scene, s.framing);
   // Framing guide (step 1): still frame completely fixed, tall yellow
@@ -364,9 +433,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // Screen change: video box ager scene-er rect theke notun rect-e
     // 450ms easeInOut morph — full<->box<->circle smooth, hard cut na,
     // pura frame fade/scale jump na. Bg stable thake.
-    const cur = videoRect(mode, s.scene, s.framing);
+    const cur = style.classClip
+      ? classClipRect(srcW(frameSrc), srcH(frameSrc), s.scene)
+      : videoRect(mode, s.scene, s.framing);
     const prevMode = s.prevScene ? modeOf(s.prevScene, s.framing) : mode;
-    const prev = s.prevScene ? videoRect(prevMode, s.prevScene, s.framing) : cur;
+    const prev = s.prevScene
+      ? (style.classClip ? classClipRect(srcW(frameSrc), srcH(frameSrc), s.prevScene) : videoRect(prevMode, s.prevScene, s.framing))
+      : cur;
     const morphT = s.prevScene && s.prevScene.id !== s.scene?.id ? easeInOutSmoother(local0 / MORPH_SEC) : 1;
     const rect = {
       x: lerp(prev.x, cur.x, morphT), y: lerp(prev.y, cur.y, morphT),
@@ -384,7 +457,13 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.fillStyle = '#000'; rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.fill(); ctx.restore(); }
     ctx.save(); rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r); ctx.clip();
     const drawCrop = (m: VideoMode) => {
-      if (m === 'full' || m === 'square-left' || m === 'mobile') {
+      if (style.classClip) {
+        // Pura class screen majhkhane; relevant scene-e screen-er
+        // ongsho zoom (marking centre dhore), voice background-e chole.
+        const zf = classZoomFactor(s.scene, sceneP);
+        if (zf > 1.01) drawHeadCrop(ctx, frameSrc, s.framing, rect.x, rect.y, rect.w, rect.h, zf);
+        else ctx.drawImage(frameSrc, rect.x, rect.y, rect.w, rect.h);
+      } else if (m === 'full' || m === 'square-left' || m === 'mobile') {
         drawVideoCover(ctx, frameSrc, rect.x, rect.y, rect.w, rect.h,
           { ...s.framing, zoom: slowZoom, offsetX: 0, offsetY: 0 });
       } else {
@@ -396,7 +475,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.save(); ctx.globalAlpha = 1 - morphT; drawCrop(prevMode); ctx.restore();
       ctx.save(); ctx.globalAlpha = morphT; drawCrop(mode); ctx.restore();
     } else drawCrop(mode);
-    if (mode === 'full' || prevMode === 'full') {
+    if (!style.classClip && (mode === 'full' || prevMode === 'full')) {
       const shadeA = 0.66 * clamp01((rect.w * rect.h) / (STAGE_W * STAGE_H));
       const shade = ctx.createLinearGradient(0, STAGE_H * 0.42, 0, STAGE_H);
       shade.addColorStop(0, 'rgba(0,0,0,0)');
@@ -404,6 +483,10 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
       ctx.fillStyle = shade; ctx.fillRect(0, STAGE_H * 0.42, STAGE_W, STAGE_H * 0.58);
     }
     ctx.restore();
+    if (style.classClip) {
+      rr(ctx, rect.x, rect.y, rect.w, rect.h, rect.r);
+      ctx.strokeStyle = 'rgba(245,179,1,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
     if (mode === 'ring' && rect.r >= 100) {
       ctx.beginPath(); ctx.arc(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, 0, Math.PI * 2);
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
@@ -420,7 +503,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
 
   const scene = s.scene;
   if (scene && !scene.hidden) {
-    const area = scene.payload?.position === 'top'
+    const area = style.classClip
+      ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, scene))
+      : scene.payload?.position === 'top'
       ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
       : scene.payload?.position === 'middle'
         ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
@@ -434,7 +519,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutSmoother(local / MORPH_SEC) : 1;
     if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
       const prevMode2 = modeOf(s.prevScene, s.framing);
-      const prevArea = s.prevScene.payload?.position === 'top'
+      const prevArea = style.classClip
+        ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, s.prevScene))
+        : s.prevScene.payload?.position === 'top'
         ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
         : s.prevScene.payload?.position === 'middle'
           ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
@@ -450,7 +537,7 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // Premium realistic overlay: full video-r upore glass sheet,
     // content niche alada box-e na. Soft shadow + inner highlight +
     // accent hairline — flat card na.
-    const overlay = mode === 'full' && scene.type !== 'full' && !scene.payload?.position;
+    const overlay = !style.classClip && mode === 'full' && scene.type !== 'full' && !scene.payload?.position;
     if (overlay) {
       const gx = area.x - 10, gy = area.y - 12, gw = area.w + 20, gh = area.h + 22;
       ctx.save();
@@ -473,7 +560,9 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     let drawArea = area;
     if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
       const pm = modeOf(s.prevScene, s.framing);
-      const pa = s.prevScene.payload?.position === 'top'
+      const pa = style.classClip
+        ? classContentArea(classClipRect(frameSrc ? srcW(frameSrc) : 1280, frameSrc ? srcH(frameSrc) : 720, s.prevScene))
+        : s.prevScene.payload?.position === 'top'
         ? { x: 48, y: 70, w: STAGE_W - 96, h: 300 }
         : s.prevScene.payload?.position === 'middle'
           ? { x: 48, y: STAGE_H / 2 - 160, w: STAGE_W - 96, h: 360 }
@@ -505,13 +594,17 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const boxW = Math.min(STAGE_W - 72, ctx.measureText(topic).width + 64);
     const boxH = tSize + 34;
     const boxX = (STAGE_W - boxW) / 2;
-    const boxY = 44;
+    const boxY = style.classClip ? CLASS_TOPIC_Y : 44;
+    const variant = classBoxVariant(topic);
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-    ctx.fillStyle = 'rgba(5,8,18,0.72)';
-    rr(ctx, boxX, boxY, boxW, boxH, boxH / 2); ctx.fill();
+    // Prottek video-te design ektu vary (topic hash variant)
+    ctx.fillStyle = variant === 1 ? 'rgba(10,20,44,0.82)' : variant === 2 ? 'rgba(34,16,48,0.82)' : 'rgba(7,7,18,0.82)';
+    rr(ctx, boxX, boxY, boxW, boxH, variant === 1 ? 18 : boxH / 2); ctx.fill();
     ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = style.colors.border; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = variant === 0 ? 'rgba(245,179,1,0.59)' : style.colors.border; ctx.lineWidth = 2; ctx.stroke();
+    if (variant === 1) { ctx.fillStyle = '#F5B301'; rr(ctx, boxX + 14, boxY + 14, 6, boxH - 28, 3); ctx.fill(); }
+    if (variant === 2) { ctx.fillStyle = '#793CD5'; rr(ctx, boxX + boxW / 2 - 36, boxY + boxH - 9, 72, 5, 3); ctx.fill(); }
     ctx.fillStyle = style.colors.hero;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(topic, STAGE_W / 2, boxY + boxH / 2 + 1);
@@ -549,17 +642,23 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         widths = slice.map((w) => ctx.measureText(w.word).width + 16 * k);
         total = widths.reduce((a, b) => a + b, 0);
       }
-      const subY = STAGE_H - 92;
+      // Class Shorts-e kotha box beshi niche nambe na: V4 safe zone
+      // (y1045/1280), bottom UI zone khali. Normal-e ager jayga.
+      const subY = style.classClip ? CLASS_SUBTITLE_Y : STAGE_H - 92;
       if (style.subtitleOn) {
-        // Nicher box: black-glass, content onujayi choto, 1 line.
-        const bw = Math.min(STAGE_W - 48, total + 44);
-        const bh = size + 36;
+        // Nicher box: V4 black-glass pill, gold hairline, content
+        // onujayi choto, 1 line. Design variant topic onujayi vary.
+        const bw = Math.min(STAGE_W - 48, total + 56);
+        const bh = size + 38;
+        const variant = classBoxVariant(s.topic);
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-        ctx.fillStyle = 'rgba(5,8,18,0.72)';
-        rr(ctx, (STAGE_W - bw) / 2, subY - bh / 2, bw, bh, 22); ctx.fill();
+        ctx.fillStyle = variant === 1 ? 'rgba(10,20,44,0.84)' : variant === 2 ? 'rgba(34,16,48,0.84)' : 'rgba(7,7,18,0.82)';
+        rr(ctx, (STAGE_W - bw) / 2, subY - bh / 2, bw, bh, variant === 1 ? 18 : 32 * STAGE_W / 1080); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = variant === 2 ? 'rgba(121,60,213,0.65)' : 'rgba(245,179,1,0.59)';
+        ctx.lineWidth = 1.5; ctx.stroke();
+        if (variant !== 2) { ctx.fillStyle = '#F5B301'; rr(ctx, (STAGE_W - bw) / 2 + 12, subY - bh / 2 + 13, 5, bh - 26, 3); ctx.fill(); }
         ctx.restore();
       }
       let x = STAGE_W / 2 - total / 2;

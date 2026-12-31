@@ -28,7 +28,7 @@ import {
 import { EDIT_TEMPLATES, TEMPLATE_CONFIGS } from './templates';
 import { sfxSchedule, type SfxKind } from './sfx';
 import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
-import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
+import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, ringGeometry, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
 const PROVIDERS = [
@@ -76,6 +76,7 @@ const sceneStripLabel = (sc: ResolvedScene) =>
 
 export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [step, setStep] = useState(0);
+  const [restoring, setRestoring] = useState(true); // refresh-e home flash na
   const [tab, setTab] = useState<Tab>('Style');
   const [menuOpen, setMenuOpen] = useState(false);
   // Header corner hamburger -> sidebar side theke khule, update ekhanei.
@@ -83,6 +84,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const open = () => setMenuOpen(true);
     const home = () => {
       setMenuOpen(false); setStep(0);
+      const cur = loadProjectState(); if (cur) saveProjectState({ ...cur, atHome: true, step: 0 });
       videoRef.current?.pause();
       void listSavedProjects().then(setSavedProjects);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -105,7 +107,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   // Class Shorts: colour style vitore change holeo topic box +
   // niche kotha box + purple current word locked thakbe.
   const drawStyle: StyleConfig = templateId === 'class-shorts'
-    ? { ...style, subtitleOn: true, topicBox: true,
+    ? { ...style, subtitleOn: true, topicBox: true, classClip: true,
         font: { ...style.font, subtitle: '"Hind Siliguri",sans-serif' },
         subtitle: { ...style.subtitle, currentColor: '#793CD5', scrimOpacity: Math.min(style.subtitle.scrimOpacity, 0.45) } }
     : style;
@@ -270,9 +272,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     if (saved?.tab) setTab(saved.tab);
     setKeepWhole(!!saved?.keepWhole);
     if (saved?.pauseMode) setPauseMode(saved.pauseMode);
+    const prov = PROVIDERS.find((pr) => pr.id === saved?.providerId);
+    if (prov) setProvider(prov);
+    if (Array.isArray(saved?.overlays)) setOverlays(saved.overlays.filter((o: any) => o && o.kind === 'text'));
+    if (typeof saved?.textScale === 'number') setTextScale(saved.textScale);
+    if (saved?.fontFamily) setFontFamily(saved.fontFamily);
+    if (saved?.bgOverride != null) setBgOverride(saved.bgOverride);
+    if (typeof saved?.sfxVol === 'number') setSfxVol(saved.sfxVol);
+    if (typeof saved?.musicVol === 'number') setMusicVol(saved.musicVol);
+    if (typeof saved?.voiceSync === 'number') setVoiceSync(saved.voiceSync);
+    if (saved?.selectedId) setSelectedId(saved.selectedId);
     if (typeof saved?.time === 'number' && saved.time > 0) { restoreTimeRef.current = saved.time; setTime(saved.time); }
     const hasScenes = Array.isArray(saved?.scenes) && saved.scenes.length > 0;
-    setStep(hasScenes ? 2 : saved?.jsonText ? 1 : 0);
+    // Refresh-e eki step: saved step thakle shetai, home-e ferot na
+    setStep(saved?.atHome ? 0
+      : typeof saved?.step === 'number' ? Math.min(3, Math.max(0, saved.step))
+      : hasScenes ? 2 : saved?.jsonText ? 1 : 0);
   }, []);
   const openSavedProject = useCallback(async (meta: SavedProjectMeta) => {
     const loaded = await loadSavedProject(meta.id);
@@ -331,42 +346,47 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
   useEffect(() => { if (props.initialFile) acceptFile(props.initialFile, true); }, [props.initialFile, acceptFile]);
   // Refresh persist: video + scene + style + step fire ashe, homepage na.
-  // Fresh start-e default Reel Edit; project thakle shetai restore.
+  // Restore shesh na howa porjonto home render hoy na (restoring),
+  // localStorage state na thakle Saved list-er sobcheye notun kaj
+  // theke restore hoy — refresh-e home page-e chole jabe na.
+  const latestStateRef = useRef<any>(null);
   useEffect(() => {
+    let dead = false;
+    const guard = setTimeout(() => { if (!dead) { restoredRef.current = true; setRestoring(false); } }, 4000);
     (async () => {
-      const saved = loadProjectState();
-      const savedRec = saved?.projectId ? await loadSavedProject(saved.projectId) : null;
-      const f = savedRec?.file || (saved ? await loadProjectFile() : null);
-      setSavedProjects(await listSavedProjects());
-      if (saved && !f && !props.initialFile && savedRec?.meta) {
-        pendingSavedRef.current = savedRec.meta;
-        applySavedState(saved, savedRec.meta.id); setStep(0);
-        setNote('Boro video cache cap-er karone rakha hoyni — Saved theke video select korlei JSON shoho edit fire ashbe');
-      } else if (saved && f && !props.initialFile) {
-        fileKeyRef.current = `${f.name}:${f.size}:${f.lastModified}`;
-        setFile(f); setUrl(URL.createObjectURL(f));
-        if (saved.styleId) { setStyleId(saved.styleId); }
-        if (saved.accent) setAccent(saved.accent);
-        if (saved.framing) { setFraming(saved.framing); framingLockedRef.current = true; }
-        if (Array.isArray(saved.scenes)) setScenes(saved.scenes);
-        if (Array.isArray(saved.words)) setWords(saved.words);
-        if (saved.jsonText) setJsonText(saved.jsonText);
-        if (saved.projectTitle) setProjectTitle(saved.projectTitle);
-        if (saved.templateId) setTemplateId(saved.templateId);
-        if (saved.topic) setTopic(saved.topic);
-        const restoredId = saved.projectId || 'project-' + Date.now().toString(36);
-        setProjectId(restoredId);
-        // Purono current project Saved list-e migrate (JSON shoho)
-        setSavedProjects(await saveSavedProject(restoredId, f, { ...saved, projectId: restoredId }));
-        void clearLegacyProjectFile(); // ek copy-i thakbe, duplicate na
-        if (saved.tab) setTab(saved.tab);
-        setKeepWhole(!!saved.keepWhole);
-        if (typeof saved.step === 'number') setStep(Math.min(3, Math.max(0, saved.step)));
-        if (typeof saved.time === 'number' && saved.time > 0) { restoreTimeRef.current = saved.time; setTime(saved.time); }
-        setNote('আগের edit ফিরে এলো — যেখানে ছিলে সেখান থেকেই');
+      try {
+        let saved = loadProjectState();
+        const list = await listSavedProjects();
+        if (!dead) setSavedProjects(list);
+        if (!saved && list.length && !props.initialFile) {
+          // localStorage hariye geleo Saved thekei eki kaj fire ashbe
+          saved = { ...list[0].state, projectId: list[0].id };
+        }
+        const savedRec = saved?.projectId ? await loadSavedProject(saved.projectId) : null;
+        const f = savedRec?.file || (saved ? await loadProjectFile() : null);
+        if (dead || props.initialFile) return;
+        if (saved && !f && savedRec?.meta) {
+          // Boro video cap-e rakha hoyni: step eki thakbe, home na —
+          // video select korlei JSON shoho eki jaygay fire ashbe.
+          pendingSavedRef.current = savedRec.meta;
+          applySavedState(saved, savedRec.meta.id);
+          setNote('Video ta abar select korun — JSON shoho eki edit-e fire ashbe');
+        } else if (saved && f) {
+          fileKeyRef.current = `${f.name}:${f.size}:${f.lastModified}`;
+          setFile(f); setUrl(URL.createObjectURL(f));
+          applySavedState(saved, saved.projectId || savedRec?.meta.id || 'project-' + Date.now().toString(36));
+          const restoredId = saved.projectId || savedRec?.meta.id;
+          if (restoredId) setSavedProjects(await saveSavedProject(restoredId, f, { ...saved, projectId: restoredId }));
+          void clearLegacyProjectFile(); // ek copy-i thakbe, duplicate na
+          setNote('আগের edit ফিরে এলো — যেখানে ছিলে সেখান থেকেই');
+        }
+      } catch { /* restore fail hole fresh start, atke thakbe na */ }
+      finally {
+        clearTimeout(guard);
+        if (!dead) { restoredRef.current = true; setRestoring(false); }
       }
-      restoredRef.current = true;
     })();
+    return () => { dead = true; clearTimeout(guard); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -374,25 +394,32 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     const state = {
       step, tab, styleId, accent, framing, scenes, words, jsonText,
       projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic,
+      providerId: provider.id,
+      overlays: overlays.filter((o) => o.kind === 'text').map(({ img, ...rest }) => rest),
+      textScale, fontFamily, bgOverride, sfxVol, musicVol, voiceSync, selectedId,
+      atHome: false,
       fileName: file.name, time: videoRef.current?.currentTime || time,
     };
+    latestStateRef.current = state;
+    // localStorage sathe sathe (refresh jekono muhurte holeo step thakbe),
+    // IndexedDB Saved debounce-e (boro video bar bar lekha na).
+    saveProjectState(state);
     const t = setTimeout(() => {
-      saveProjectState(state);
-      if (projectId) void saveSavedProject(projectId, file, state).then(setSavedProjects);
-    }, 500);
+      if (projectId) void saveSavedProject(projectId, file, latestStateRef.current || state).then(setSavedProjects);
+    }, 800);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic]);
-  // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e time save
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId, templateId, topic, provider, overlays, textScale, fontFamily, bgOverride, sfxVol, musicVol, voiceSync, selectedId]);
+  // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e pura state save
   useEffect(() => {
-    const saveTime = () => {
+    const saveNow = () => {
       if (!restoredRef.current || !file) return;
-      const cur = loadProjectState() || {};
-      saveProjectState({ ...cur, time: videoRef.current?.currentTime || 0 });
+      const cur = latestStateRef.current || loadProjectState() || {};
+      saveProjectState({ ...cur, time: videoRef.current?.currentTime || cur.time || 0 });
     };
-    const iv = setInterval(saveTime, 1000);
-    window.addEventListener('pagehide', saveTime);
-    document.addEventListener('visibilitychange', saveTime);
-    return () => { clearInterval(iv); window.removeEventListener('pagehide', saveTime); document.removeEventListener('visibilitychange', saveTime); };
+    const iv = setInterval(saveNow, 1000);
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', saveNow);
+    return () => { clearInterval(iv); window.removeEventListener('pagehide', saveNow); document.removeEventListener('visibilitychange', saveNow); };
   }, [file]);
   useEffect(() => {
     // Theme accent = selected style/accent (CutMaster moto UI accent mile)
@@ -920,6 +947,83 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       }),
     }));
 
+  // Frame box dhore tanle box norbe (handle overlay, touch-action
+  // none), baki video screen-e tanle page scroll hobe (canvas pan-y).
+  const onFramePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    downPosRef.current = { x: e.clientX, y: e.clientY };
+          framingLockedRef.current = true;
+          const canvasEl = (canvasRef.current || e.currentTarget) as HTMLElement;
+          const rect = canvasEl.getBoundingClientRect();
+          try { canvasEl.setPointerCapture(e.pointerId); } catch { /* purano browser */ }
+          const first = pointersRef.current.size === 0;
+          pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (!first) {
+            // ditiyo angul: pinch shuru, notun listener na
+            const [a, b] = [...pointersRef.current.values()];
+            pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+              ringSize: framingLiveRef.current.ringSize,
+              cx: framingLiveRef.current.ringX ?? 0.5, cy: framingLiveRef.current.ringY ?? 0.24 };
+            return;
+          }
+          framingDragRef.current = true;
+          const startX = e.clientX, startY = e.clientY;
+          let grabDX = (framingLiveRef.current.ringX ?? 0.5) - (e.clientX - rect.left) / rect.width;
+          let grabDY = (framingLiveRef.current.ringY ?? 0.24) - (e.clientY - rect.top) / rect.height;
+          let moved = false;
+          const clampX = (v: number) => Math.min(0.9, Math.max(0.1, v));
+          const clampY = (v: number) => Math.min(0.85, Math.max(0.08, v));
+          const move = (ev: PointerEvent) => {
+            if (!pointersRef.current.has(ev.pointerId)) return;
+            // coalesced event-er shesh point = shobcheye fresh, lag kom
+            const pts = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [];
+            const last = pts.length ? pts[pts.length - 1] : ev;
+            pointersRef.current.set(ev.pointerId, { x: last.clientX, y: last.clientY });
+            if (Math.hypot(last.clientX - startX, last.clientY - startY) > 4) moved = true;
+            const all = [...pointersRef.current.values()];
+            if (all.length >= 2 && pinchRef.current) {
+              const dist = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) || 1;
+              const midX = (all[0].x + all[1].x) / 2, midY = (all[0].y + all[1].y) / 2;
+              framingLiveRef.current = { ...framingLiveRef.current,
+                ringSize: Math.min(60, Math.max(10, pinchRef.current.ringSize * dist / pinchRef.current.dist)),
+                ringX: clampX(pinchRef.current.cx + (midX - (pinchRef.current as any).midX0 || 0) / rect.width),
+                ringY: clampY(pinchRef.current.cy + (midY - (pinchRef.current as any).midY0 || 0) / rect.height) };
+              if ((pinchRef.current as any).midX0 == null) {
+                (pinchRef.current as any).midX0 = midX; (pinchRef.current as any).midY0 = midY;
+              }
+            } else if (all.length === 1) {
+              framingLiveRef.current = { ...framingLiveRef.current,
+                ringX: clampX((last.clientX - rect.left) / rect.width + grabDX),
+                ringY: clampY((last.clientY - rect.top) / rect.height + grabDY) };
+            }
+          };
+          const up = (ev: PointerEvent) => {
+            pointersRef.current.delete(ev.pointerId);
+            if (pointersRef.current.size >= 1) {
+              // ek angul uthlo, arekta ache: pinch shesh, baki angul
+              // diye drag cholbe — grab offset notun kore, jump na.
+              pinchRef.current = null;
+              const rest = [...pointersRef.current.values()][0];
+              grabDX = (framingLiveRef.current.ringX ?? 0.5) - (rest.x - rect.left) / rect.width;
+              grabDY = (framingLiveRef.current.ringY ?? 0.24) - (rest.y - rect.top) / rect.height;
+              return;
+            }
+            pinchRef.current = null;
+            framingDragRef.current = false;
+            // tap (move hoyni) = oi jaygay box boshe, CutMaster moto
+            if (!moved) framingLiveRef.current = { ...framingLiveRef.current,
+              ringX: clampX((ev.clientX - rect.left) / rect.width),
+              ringY: clampY((ev.clientY - rect.top) / rect.height) };
+            setFraming({ ...framingLiveRef.current, ringSize: Math.round(framingLiveRef.current.ringSize * 10) / 10 });
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+          };
+          window.addEventListener('pointermove', move, { passive: true });
+          window.addEventListener('pointerup', up);
+          window.addEventListener('pointercancel', up);
+          return;
+  };
+
   const preview = (
     <div className="cm-preview-wrap">
       <canvas ref={canvasRef} width={STAGE_W} height={STAGE_H}
@@ -948,7 +1052,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           if (hit) { setElementId(hit.id); setTextEditId(null); return; }
           if (activeScene && py > 0.34) { setSelectedId(activeScene.id); setTextEditId(activeScene.id); setElementId(null); }
         }}
-        style={{ touchAction: step === 0 ? 'none' : 'pan-y' }}
+        style={{ touchAction: 'pan-y' }}
         onPointerDown={(e) => {
           downPosRef.current = { x: e.clientX, y: e.clientY };
           // Frame hat diye smooth: ek angul drag = place (grab offset
@@ -956,76 +1060,15 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           // (float size, integer step na). Move-e React state na — live
           // ref, canvas rAF sheta pore; chere dile ekbar commit.
           if (step === 0) {
-            framingLockedRef.current = true;
-            const canvasEl = e.currentTarget;
-            const rect = canvasEl.getBoundingClientRect();
-            try { canvasEl.setPointerCapture(e.pointerId); } catch { /* purano browser */ }
-            const first = pointersRef.current.size === 0;
-            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            if (!first) {
-              // ditiyo angul: pinch shuru, notun listener na
-              const [a, b] = [...pointersRef.current.values()];
-              pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
-                ringSize: framingLiveRef.current.ringSize,
-                cx: framingLiveRef.current.ringX ?? 0.5, cy: framingLiveRef.current.ringY ?? 0.24 };
-              return;
+            // Box-er baire touch = page scroll (canvas pan-y).
+            // Mouse click-e box oi jaygay boshe (CutMaster moto).
+            if (e.pointerType === 'mouse') {
+              const rect = e.currentTarget.getBoundingClientRect();
+              framingLockedRef.current = true;
+              setFraming((f) => ({ ...f,
+                ringX: Math.min(0.9, Math.max(0.1, (e.clientX - rect.left) / rect.width)),
+                ringY: Math.min(0.85, Math.max(0.08, (e.clientY - rect.top) / rect.height)) }));
             }
-            framingDragRef.current = true;
-            const startX = e.clientX, startY = e.clientY;
-            let grabDX = (framingLiveRef.current.ringX ?? 0.5) - (e.clientX - rect.left) / rect.width;
-            let grabDY = (framingLiveRef.current.ringY ?? 0.24) - (e.clientY - rect.top) / rect.height;
-            let moved = false;
-            const clampX = (v: number) => Math.min(0.9, Math.max(0.1, v));
-            const clampY = (v: number) => Math.min(0.85, Math.max(0.08, v));
-            const move = (ev: PointerEvent) => {
-              if (!pointersRef.current.has(ev.pointerId)) return;
-              // coalesced event-er shesh point = shobcheye fresh, lag kom
-              const pts = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [];
-              const last = pts.length ? pts[pts.length - 1] : ev;
-              pointersRef.current.set(ev.pointerId, { x: last.clientX, y: last.clientY });
-              if (Math.hypot(last.clientX - startX, last.clientY - startY) > 4) moved = true;
-              const all = [...pointersRef.current.values()];
-              if (all.length >= 2 && pinchRef.current) {
-                const dist = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) || 1;
-                const midX = (all[0].x + all[1].x) / 2, midY = (all[0].y + all[1].y) / 2;
-                framingLiveRef.current = { ...framingLiveRef.current,
-                  ringSize: Math.min(60, Math.max(10, pinchRef.current.ringSize * dist / pinchRef.current.dist)),
-                  ringX: clampX(pinchRef.current.cx + (midX - (pinchRef.current as any).midX0 || 0) / rect.width),
-                  ringY: clampY(pinchRef.current.cy + (midY - (pinchRef.current as any).midY0 || 0) / rect.height) };
-                if ((pinchRef.current as any).midX0 == null) {
-                  (pinchRef.current as any).midX0 = midX; (pinchRef.current as any).midY0 = midY;
-                }
-              } else if (all.length === 1) {
-                framingLiveRef.current = { ...framingLiveRef.current,
-                  ringX: clampX((last.clientX - rect.left) / rect.width + grabDX),
-                  ringY: clampY((last.clientY - rect.top) / rect.height + grabDY) };
-              }
-            };
-            const up = (ev: PointerEvent) => {
-              pointersRef.current.delete(ev.pointerId);
-              if (pointersRef.current.size >= 1) {
-                // ek angul uthlo, arekta ache: pinch shesh, baki angul
-                // diye drag cholbe — grab offset notun kore, jump na.
-                pinchRef.current = null;
-                const rest = [...pointersRef.current.values()][0];
-                grabDX = (framingLiveRef.current.ringX ?? 0.5) - (rest.x - rect.left) / rect.width;
-                grabDY = (framingLiveRef.current.ringY ?? 0.24) - (rest.y - rect.top) / rect.height;
-                return;
-              }
-              pinchRef.current = null;
-              framingDragRef.current = false;
-              // tap (move hoyni) = oi jaygay box boshe, CutMaster moto
-              if (!moved) framingLiveRef.current = { ...framingLiveRef.current,
-                ringX: clampX((ev.clientX - rect.left) / rect.width),
-                ringY: clampY((ev.clientY - rect.top) / rect.height) };
-              setFraming({ ...framingLiveRef.current, ringSize: Math.round(framingLiveRef.current.ringSize * 10) / 10 });
-              window.removeEventListener('pointermove', move);
-              window.removeEventListener('pointerup', up);
-              window.removeEventListener('pointercancel', up);
-            };
-            window.addEventListener('pointermove', move, { passive: true });
-            window.addEventListener('pointerup', up);
-            window.addEventListener('pointercancel', up);
             return;
           }
           // Video screen-e angul rekhe upor-niche scroll hobe:
@@ -1070,6 +1113,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           window.addEventListener('pointerup', up);
           window.addEventListener('pointercancel', cleanup);
         }} />
+      {step === 0 && file && (() => { const g = ringGeometry(framing.ringSize, framing.ringX, framing.ringY); return (
+        <div className="cm-frame-handle" aria-label="Frame box — dhore tano, pinch-e choto boro"
+          style={{ left: `${((g.cx - g.rx) / STAGE_W) * 100}%`, top: `${((g.cy - g.ry) / STAGE_H) * 100}%`,
+            width: `${((g.rx * 2) / STAGE_W) * 100}%`, height: `${((g.ry * 2) / STAGE_H) * 100}%`,
+            borderRadius: framing.frameShape === 'rectangular' ? 24 : '50%' }}
+          onPointerDown={onFramePointerDown} /> ); })()}
       {step === 2 && textEditId && (() => { const sc = scenes.find((x) => x.id === textEditId); if (!sc) return null; return (
         <div className="cm-inline-edit" style={{ top: sc.type === 'full' ? '58%' : '46%' }}>
           <textarea autoFocus rows={3} value={linesToText(sc.lines)} aria-label="Edit text on screen"
@@ -1077,6 +1126,40 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
               patchScene(sc.id, { lines: textToLines(e.target.value, hero, sc.lines) }); }} />
           <button type="button" className="btn" onClick={() => setTextEditId(null)}>Done</button>
         </div> ); })()}
+      {step === 2 && overlays.filter((o) => !o.hidden && o.id !== elementId &&
+        (o.scope === 'whole' || o.sceneId === activeScene?.id)).map((el) => {
+        const wPct = (el.kind === 'logo' ? 17 : el.kind === 'picture' ? 42 : 46) * el.size;
+        return (
+        <div key={el.id} className="cm-el-hit" aria-label="Element dhore tano"
+          style={{ left: `${el.x * 100}%`, top: `${el.y * 100}%`, width: `${Math.min(96, wPct)}%` }}
+          onPointerDown={(e) => {
+            // Element dhore vertical tanleo element-i norbe (scroll na);
+            // click (move na) hole select + text hole inline edit.
+            e.preventDefault(); e.stopPropagation();
+            const boxEl = e.currentTarget;
+            const wrap = (boxEl.parentElement as HTMLElement).getBoundingClientRect();
+            const grabDX = el.x - (e.clientX - wrap.left) / wrap.width;
+            const grabDY = el.y - (e.clientY - wrap.top) / wrap.height;
+            const startX = e.clientX, startY = e.clientY;
+            let nx = el.x, ny = el.y, moved = false;
+            const move = (ev: PointerEvent) => {
+              if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 5) moved = true;
+              nx = Math.min(0.97, Math.max(0.03, (ev.clientX - wrap.left) / wrap.width + grabDX));
+              ny = Math.min(0.97, Math.max(0.03, (ev.clientY - wrap.top) / wrap.height + grabDY));
+              boxEl.style.left = `${nx * 100}%`; boxEl.style.top = `${ny * 100}%`;
+              overlaysLiveRef.current = overlays.map((x) => x.id === el.id ? { ...x, x: nx, y: ny } : x);
+            };
+            const up = () => {
+              window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+              window.removeEventListener('pointercancel', up);
+              overlaysLiveRef.current = [];
+              setElementId(el.id);
+              if (moved) setOverlays((list) => list.map((x) => x.id === el.id ? { ...x, x: nx, y: ny } : x));
+            };
+            window.addEventListener('pointermove', move, { passive: true });
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+          }} /> ); })}
       {step === 2 && elementId && (() => { const el = overlays.find((o) => o.id === elementId); if (!el || el.hidden) return null;
         const wPct = (el.kind === 'logo' ? 17 : el.kind === 'picture' ? 42 : 46) * el.size;
         return (
@@ -1417,8 +1500,25 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     </>
   );
 
+  if (restoring) {
+    // Refresh: restore shesh na howa porjonto home page dekhabe na
+    return (
+      <div className="card cm-segment space-y-3 p-6 text-center" aria-label="Loading">
+        <p className="font-bold">Loading...</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
+      <input ref={newVideoInputRef} type="file" accept="video/*" className="hidden" aria-label="Select video again"
+        onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
+      {!file && step > 0 && (
+        <section className="card cm-segment space-y-3 p-4" aria-label="Select video again">
+          <p className="font-bold">Video ta abar select korun — JSON shoho eki edit-e fire ashbe</p>
+          <button type="button" className="btn min-h-[52px] w-full text-base"
+            onClick={() => newVideoInputRef.current?.click()}>Select video</button>
+        </section>
+      )}
       <video ref={videoRef} src={url || undefined} playsInline preload="auto" className="hidden"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onLoadedMetadata={(e) => {
