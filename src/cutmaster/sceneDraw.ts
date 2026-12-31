@@ -76,6 +76,11 @@ export function wordRevealStart(index: number, spokenAt: number | null, sceneSpa
   const at = spokenAt != null && Number.isFinite(spokenAt) ? Math.max(0, spokenAt) : stagger;
   return Math.min(at, Math.max(0, sceneSpan - 0.4));
 }
+/** Word order age-pore ultabe na: reveal start sobsomoy barte thakbe. */
+export function monotonicReveal(starts: number[]): number[] {
+  let last = 0;
+  return starts.map((v) => { last = Math.max(last, v); return last; });
+}
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -486,12 +491,16 @@ function drawLines(
   // Spoken timing match: line word jekhane bola hoy shekhanei reveal.
   const sceneWords = s.words.filter((w) => w.start >= scene.start - 0.05 && w.start < scene.end);
   let searchFrom = 0;
+  const norm = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, '');
   const spokenAt = (t: string): number | null => {
     for (let i = searchFrom; i < sceneWords.length; i++) {
-      if (sceneWords[i].word === t) { searchFrom = i + 1; return sceneWords[i].start - scene.start; }
+      if (norm(sceneWords[i].word) === norm(t)) { searchFrom = i + 1; return sceneWords[i].start - scene.start; }
     }
     return null;
   };
+  const revealStarts = monotonicReveal(
+    lines.flatMap((l) => l.words).map((w, i) => wordRevealStart(i, spokenAt(w.t), span)),
+  );
   const lineHeights = lines.map((line) => Math.max(...line.words.map((w) => base * (w.x ? 1.5 : w.k ? 1.24 : 0.94)), base) * 1.18);
   const totalH = lineHeights.reduce((a, b) => a + b, 0);
   const hFit = Math.min(1, Math.max(0.55, (area.h - yOffset) / Math.max(1, totalH)));
@@ -509,7 +518,7 @@ function drawLines(
     let x = align === 'left' ? area.x : area.x + (area.w - total * fit) / 2;
     ctx.textBaseline = 'middle';
     line.words.forEach((w, i) => {
-      const start = wordRevealStart(wordIdx++, spokenAt(w.t), span);
+      const start = revealStarts[wordIdx++];
       const t = (local - start) / 0.34;
       if (t > 0) {
         const e = easeOutBackSoft(t);
@@ -692,7 +701,10 @@ function drawSceneContent(
       ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
       ctx.fillStyle = c.surface; ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.68, 178, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.globalAlpha *= 0.75; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, area.y + area.h * 0.68, 178, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOutQuint(Math.min(1, local / countSpan))); ctx.stroke();
+      ctx.restore();
       ctx.font = `${style.font.weight} ${230 * pop * s.textScale}px ${font}`;
       ctx.textAlign = 'center'; ctx.fillStyle = accent;
       ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 16;
@@ -757,7 +769,7 @@ function drawSceneContent(
         ctx.save(); ctx.globalAlpha *= appear; ctx.translate((1 - appear) * -34, 0);
         const cardH = cardHS; card(ctx, s, area.x, y, area.w, cardH);
         ctx.fillStyle = accent;
-        ctx.beginPath(); ctx.arc(area.x + 56, y + cardH / 2, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(area.x + 56, y + cardH / 2, 30 * (0.6 + 0.4 * easeOutBackSoft((local - i * 0.2) / 0.42)), 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = style.colors.onAccent;
         ctx.font = `${style.font.weight} 34px ${font}`; ctx.textAlign = 'center';
         ctx.fillText(String(i + 1), area.x + 56, y + cardH / 2 + 2);
@@ -836,10 +848,25 @@ function drawSceneContent(
         const pop = 0.6 + 0.4 * easeOutBackSoft((local - i * 0.16) / 0.45);
         ctx.fillStyle = row.ok ? c.correct : c.wrong;
         ctx.beginPath(); ctx.arc(ccx, ccy, cr * pop, 0, Math.PI * 2); ctx.fill();
+        // Tick draw animation: stroke aste aste ashe + pulse ring
+        const tp = easeOutQuint((local - i * 0.16 - 0.14) / 0.38);
+        if (tp > 0 && tp < 1) {
+          ctx.save(); ctx.globalAlpha *= (1 - tp) * 0.55;
+          ctx.strokeStyle = row.ok ? c.correct : c.wrong; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(ccx, ccy, cr + tp * 16, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        }
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath();
-        if (row.ok) { ctx.moveTo(ccx - 12, ccy + 1); ctx.lineTo(ccx - 4, ccy + 9); ctx.lineTo(ccx + 13, ccy - 10); }
-        else { ctx.moveTo(ccx - 9, ccy - 9); ctx.lineTo(ccx + 9, ccy + 9); ctx.moveTo(ccx + 9, ccy - 9); ctx.lineTo(ccx - 9, ccy + 9); }
+        if (row.ok) {
+          const p1 = Math.min(1, tp * 2), p2 = Math.max(0, tp * 2 - 1);
+          ctx.moveTo(ccx - 12, ccy + 1);
+          ctx.lineTo(ccx - 12 + 8 * p1, ccy + 1 + 8 * p1);
+          if (p2 > 0) ctx.lineTo(ccx - 4 + 17 * p2, ccy + 9 - 19 * p2);
+        } else {
+          const p1 = Math.min(1, tp * 2), p2 = Math.max(0, tp * 2 - 1);
+          ctx.moveTo(ccx - 9, ccy - 9); ctx.lineTo(ccx - 9 + 18 * p1, ccy - 9 + 18 * p1);
+          if (p2 > 0) { ctx.moveTo(ccx + 9, ccy - 9); ctx.lineTo(ccx + 9 - 18 * p2, ccy - 9 + 18 * p2); }
+        }
         ctx.stroke();
         ctx.fillStyle = c.fg; ctx.textAlign = 'left';
         ctx.font = `600 ${36 * s.textScale}px ${font}`;
@@ -884,7 +911,7 @@ function drawSceneContent(
       const lines = wrapLines(ctx, typed + (sent ? '' : '|'), area.w - 150);
       lines.slice(0, 2).forEach((l, li) => ctx.fillText(l, area.x + 26, by + 38 + li * 38));
       ctx.fillStyle = sent ? c.correct : accent;
-      ctx.beginPath(); ctx.arc(area.x + area.w - 56, by + 55, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(area.x + area.w - 56, by + 55, 36 * (sent ? 0.85 + 0.15 * easeOutBackSoft((p - 0.78) / 0.18) : 1), 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
       ctx.moveTo(area.x + area.w - 70, by + 55);

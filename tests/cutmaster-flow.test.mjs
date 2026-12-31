@@ -571,3 +571,11 @@ test('overlay mukher upore na, buk niche max ordhek cover', async () => {
   assert.ok(a.h <= 1280 * 0.5, 'max 2/4 cover');
   assert.ok(a.y + a.h <= 1280);
 });
+
+test('tick animation + word order timing monotonic', async () => {
+  const { monotonicReveal } = await import('../src/cutmaster/sceneDraw.ts');
+  assert.deepEqual(monotonicReveal([0.5, 0.1, 0.9, 0.2]), [0.5, 0.5, 0.9, 0.9]);
+  const draw = readFileSync('src/cutmaster/sceneDraw.ts','utf8');
+  assert.match(draw, /Tick draw animation/);
+  assert.match(draw, /revealStarts/);
+});
