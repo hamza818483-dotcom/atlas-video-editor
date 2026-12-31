@@ -76,6 +76,16 @@ export const easeInOutCubic = (v: number) => { const x = clamp01(v); return x < 
 /** Smootherstep: du-prantei velocity 0 — box morph jhatka chara shuru/shesh. */
 export const easeInOutSmoother = (v: number) => { const x = clamp01(v); return x * x * x * (x * (x * 6 - 15) + 10); };
 export const MORPH_SEC = 0.55;
+/** Auto scene-transition variety: deterministic per scene index (stable
+ *  on scrub/re-render, no flicker) so consecutive cuts don't all read
+ *  the same — slide alternates direction, pop punches in, cross-fade
+ *  stays calm, lift rises. Picked from scene.index, skipping immediate
+ *  repeats so two scenes in a row never share a transition. */
+export type SceneTransitionKind = 'slide-l' | 'slide-r' | 'pop' | 'lift' | 'cross';
+const TRANSITION_CYCLE: SceneTransitionKind[] = ['slide-l', 'pop', 'slide-r', 'lift', 'cross'];
+export function pickSceneTransition(index: number): SceneTransitionKind {
+  return TRANSITION_CYCLE[((index % TRANSITION_CYCLE.length) + TRANSITION_CYCLE.length) % TRANSITION_CYCLE.length];
+}
 export const easeOutBackSoft = (v: number) => { const c = 1.2; const x = clamp01(v) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 const easeOut = easeOutQuint;
 const easeBack = easeOutBackSoft;
@@ -750,6 +760,11 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     // Content entrance: soft fade + rise, quint easing.
     const enter = easeOutQuint((local * 1000) / Math.max(1, style.animation.sceneMs));
     const morphT2 = s.prevScene && s.prevScene.id !== scene.id ? easeInOutSmoother(local / MORPH_SEC) : 1;
+    // Auto transition variety: a different, eye-catching screen-change
+    // feel per scene (slide left/right, pop, lift, cross-fade) instead
+    // of the same fade every cut — stable per scene.index, no flicker.
+    const trans = pickSceneTransition(scene.index);
+    const transOutT = Math.max(0, 1 - morphT2 / 0.7);
     if (morphT2 < 1 && s.prevScene && !s.prevScene.hidden) {
       const prevMode2 = modeOf(s.prevScene, s.framing);
       const prevArea = style.classClip
@@ -758,7 +773,14 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
         ? balancedContentArea(s.prevScene)
           : prevMode2 === 'full' && s.prevScene.type !== 'full' ? overlayArea(s.prevScene)
           : sceneArea(prevMode2, ringSize, s.prevScene);
-      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - morphT2 / 0.7);
+      ctx.save(); ctx.globalAlpha = transOutT;
+      const outDx = trans === 'slide-l' ? -60 * (1 - transOutT) : trans === 'slide-r' ? 60 * (1 - transOutT) : 0;
+      const outDy = trans === 'lift' ? -46 * (1 - transOutT) : 0;
+      const outScale = trans === 'pop' ? 1 + 0.18 * (1 - transOutT) : 1;
+      if (outDx || outDy || outScale !== 1) {
+        const ocx = STAGE_W / 2, ocy = prevArea.y + prevArea.h / 2;
+        ctx.translate(ocx + outDx, ocy + outDy); ctx.scale(outScale, outScale); ctx.translate(-ocx, -ocy);
+      }
       drawSceneContent(ctx, s, s.prevScene, prevArea, 1, Math.max(0, s.prevScene.end - s.prevScene.start - 0.01), font);
       ctx.restore();
     }
@@ -773,8 +795,16 @@ export function drawSceneFrame(ctx: CanvasRenderingContext2D, s: DrawState): voi
     const scaleAmt = ent === 'fade-rise' ? 0 : ent === 'word-stagger' ? 0.015 : 0.04;
     const popOvershoot = ent === 'pop' ? easeOutBackSoft((local * 1000) / Math.max(1, style.animation.sceneMs)) : enter;
     const scaleT = ent === 'pop' ? popOvershoot : enter;
+    // Incoming side of the auto transition (mirrors the outgoing one):
+    // slide/lift enters from the opposite direction, pop starts small.
+    const inT = morphT2 < 1 ? morphT2 : 1;
+    const inDx = trans === 'slide-l' ? 60 * (1 - inT) : trans === 'slide-r' ? -60 * (1 - inT) : 0;
+    const inDy = trans === 'lift' ? 46 * (1 - inT) : 0;
+    const inScale = trans === 'pop' ? 0.86 + 0.14 * inT : 1;
     ctx.globalAlpha = entAlpha * (morphT2 < 1 ? Math.max(0.5, morphT2) : 1);
-    ctx.translate(STAGE_W / 2, area.y + area.h / 2); ctx.scale(1 - scaleAmt + scaleAmt * scaleT, 1 - scaleAmt + scaleAmt * scaleT); ctx.translate(-STAGE_W / 2, -(area.y + area.h / 2) + (1 - enter) * riseAmt);
+    ctx.translate(STAGE_W / 2 + inDx, area.y + area.h / 2 + inDy);
+    ctx.scale((1 - scaleAmt + scaleAmt * scaleT) * inScale, (1 - scaleAmt + scaleAmt * scaleT) * inScale);
+    ctx.translate(-STAGE_W / 2, -(area.y + area.h / 2) + (1 - enter) * riseAmt);
     // Premium realistic overlay: full video-r upore glass sheet,
     // content niche alada box-e na. Soft shadow + inner highlight +
     // accent hairline — flat card na.
