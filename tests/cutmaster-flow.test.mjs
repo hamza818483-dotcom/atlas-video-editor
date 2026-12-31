@@ -316,11 +316,18 @@ test('transition + sfx CutMaster moto: whoosh/ding/typing, hard cut na', async (
   assert.ok(flow.includes('sfxSchedule')&&flow.includes('whoosh'));
 });
 
-test('Send buttons audio+prompt share, Open label nai', () => {
-  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /Send \{pr\.name\}/);
-  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /navigator\.share|nav\.share/);
-  assert.match(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /files: \[audioFile\], text: prompt/);
-  assert.doesNotMatch(readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8'), /Open \{provider\.name\}/);
+test('AI age model choose, pore Send sorasori app-e, share sheet na', () => {
+  const f = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(f, /1\. Choose model/);
+  assert.match(f, /role="radiogroup"/);
+  assert.match(f, /onClick=\{\(\) => setProvider\(pr\)\}/);
+  assert.match(f, /Send \{provider\.name\}/);
+  assert.doesNotMatch(f, /navigator\.share|nav\.share/);
+  assert.match(f, /gemini\.google\.com\/app\?q=/);
+  assert.match(f, /aistudio\.google\.com\/prompts\/new_chat\?prompt=/);
+  assert.ok(f.indexOf('1. Choose model') < f.indexOf('2. Send audio + prompt'));
+  assert.doesNotMatch(f, />\s*Download audio\s*</);
+  assert.doesNotMatch(f, />\s*Copy prompt\s*</);
 });
 
 test('Header hamburger sidebar drawer, button pill agger moto', () => {
@@ -393,7 +400,7 @@ test('exact marking crop + screen change type onujayi sfx', async () => {
 test('prompt 100% CutMaster structure + double kotha na', async () => {
   const { buildCutPrompt } = await import('../src/cutmaster/cutJson.ts');
   const p = buildCutPrompt({ parts: 34 });
-  for (const n of ['split into 34 parts separated by beeps','STEP 1 — words','[number,"word",part]','Part is 1..34','Bangla in Bangla script','STEP 2 — remove','[["w40","w47"]]','STEP 3 — scenes','about 20 scenes, 5–14 words','"w28e"','first scene is at:0','full:','chat:','counter:','chart:','toggle:','steps:','network:','checks:','crowd:','compose:','Open with chat or full','full scene every 2nd–3rd','same non-full type twice','KEY words, not subtitles','no added claim, number, name or brand','Output ONLY valid JSON','"style":"reel"']) assert.ok(p.includes(n), n);
+  for (const n of ['split into 34 parts separated by beeps','STEP 1 — words','[number,"word",part]','Part is 1..34','Bangla in Bangla script','STEP 2 — remove','[["w40","w47"]]','STEP 3 — scenes','about 20 scenes, 5–14 words','"w28e"','first scene is at:0','full:','chat:','counter:','chart:','toggle:','steps:','network:','checks:','crowd:','compose:','full is the DEFAULT: at least two thirds','Open and close with full','at least two full scenes between non-full','same non-full type twice','KEY words, not subtitles','no added claim, number, name or brand','Output ONLY valid JSON','"style":"reel"']) assert.ok(p.includes(n), n);
   const fs = await import('node:fs');
   const draw = fs.readFileSync(new URL('../src/cutmaster/sceneDraw.ts', import.meta.url), 'utf8');
   assert.ok(draw.includes('lineWords.has(s.words[idx].word)'));
@@ -510,4 +517,40 @@ test('SFX type onujayi alada, sob whoosh na', async () => {
   assert.deepEqual(kinds.crowd,['cheer']); assert.ok(kinds.compose.includes('type')&&kinds.compose.includes('send'));
   assert.ok(!kinds.chat.includes('whoosh')&&!kinds.network.includes('whoosh'));
   const steps=sfxForScene(mk('steps',{count:3}),false); assert.ok(steps[2].pitch>steps[0].pitch,'pitch bare');
+});
+
+test('full beshi box kom: auto scene overlay, manual ring thake', async () => {
+  const { sceneVideoMode, fullCoverOffset } = await import('../src/cutmaster/sceneDraw.ts');
+  const fr = { mode:'ring', ringSize:40, zoom:1, offsetX:0, offsetY:0, ringX:0.5, ringY:0.3 };
+  assert.equal(sceneVideoMode({ type:'chat' }, fr), 'full');
+  assert.equal(sceneVideoMode({ type:'chat', layout:'ring' }, fr), 'ring');
+  assert.equal(sceneVideoMode({ type:'full', layout:'full' }, fr), 'full');
+  const o = fullCoverOffset(fr, 720, 1280);
+  assert.ok(o.dx <= 0 && o.dy <= 0);
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(flow, /i % 4 === 3/);
+});
+
+test('logo home + New/Saved JSON + segment card + pinch slider nai', () => {
+  const app = readFileSync('src/App.tsx','utf8');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  const css = readFileSync('src/index.css','utf8');
+  assert.match(app, /atlas-editor-home/);
+  assert.match(app, /ATLAS Video Editor home/);
+  assert.match(flow, /New video/); assert.match(flow, /Saved/);
+  assert.match(flow, /JSON saved/); assert.match(flow, /openSavedProject/);
+  assert.match(flow, /cm-segment/); assert.match(css, /\.cm-segment/);
+  assert.doesNotMatch(flow, /aria-label="Ring size"/);
+  assert.match(flow, /pinchRef/); assert.match(flow, /pointersRef/);
+  assert.match(flow, /touchAction: step === 0 \? 'none' : 'pan-y'/);
+});
+
+test('cache cap 80MB, duplicate copy na, boro video JSON-only', () => {
+  const persist = readFileSync('src/cutmaster/persist.ts','utf8');
+  const flow = readFileSync('src/cutmaster/CutMasterFlow.tsx','utf8');
+  assert.match(persist, /MAX_SAVED_BYTES = 80 \* 1024 \* 1024/);
+  assert.match(persist, /needsVideo/);
+  assert.match(persist, /clearLegacyProjectFile/);
+  assert.doesNotMatch(flow, /saveProjectFile\(f\)/);
+  assert.match(flow, /Site data cap/);
 });

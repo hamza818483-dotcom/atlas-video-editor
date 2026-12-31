@@ -219,7 +219,11 @@ export function buildCutPrompt(opts: { parts: number; lang?: string; styleId?: s
     '- compose: {text,send} text being typed then sent.',
     '',
     'Rules:',
-    '- Open with chat or full. A full scene every 2nd–3rd scene.',
+    '- full is the DEFAULT: at least two thirds of all scenes are full.',
+    '- Open and close with full. Use a non-full type only when its visual',
+    '  truly helps (a real number, list, chat, switch or reaction).',
+    '- Keep at least two full scenes between non-full scenes, so the',
+    '  screen does not shrink and grow again and again.',
     '- Never use the same non-full type twice in a row.',
     '- Lines are KEY words, not subtitles. Use the speaker\'s own words,',
     '  correct spelling, no added claim, number, name or brand.',
@@ -461,6 +465,10 @@ export function resolveScenes(
       transcript, lines,
       wordStart: inScene[0]?.n ?? 0,
       wordEnd: inScene[inScene.length - 1]?.n ?? 0,
+      // Auto scene: video full screen thake, graphic content screen-er
+      // upore overlay hoy — ghono ghono box-e choto/boro hoy na.
+      // User Animation tab theke ring layout nile tokhoni box hobe.
+      layout: 'full',
       payload: s,
     };
   });
@@ -490,9 +498,11 @@ function classify(text: string, prev: CutSceneType | null, index: number): CutSc
   else if (/(সবাই|শিক্ষার্থী|মানুষ| crowd|হাজার)/.test(t)) type = 'crowd';
   else if (/(যুক্ত|সংযোগ|নেটওয়ার্ক|connect|সব বিষয়)/.test(t)) type = 'network';
   else if (bnNumber(t) !== null) type = 'counter';
-  if (index === 0) return type === 'chat' ? 'chat' : 'full';
-  if (index % 3 === 2) return 'full'; // full every 2nd–3rd scene
-  if (type !== 'full' && type === prev) return 'full'; // never same twice
+  if (index === 0) return 'full';
+  // Full beshi: graphic scene shudhu majhe majhe (proti 4 scene-e 1ta),
+  // screen ghono ghono choto-boro hobe na.
+  if (index % 4 !== 3) return 'full';
+  if (type !== 'full' && type === prev) return 'full';
   return type;
 }
 
@@ -537,7 +547,7 @@ export function autoScenesFromWords(timed: TimedCutWord[], duration: number): Re
       id: 'scene-' + (i + 1) + '-' + Math.round(start * 100),
       index: i, type, start, end: Math.max(start + 0.3, end),
       transcript, lines: linesFromTranscript(transcript),
-      wordStart: chunk[0].n, wordEnd: chunk[chunk.length - 1].n, payload,
+      wordStart: chunk[0].n, wordEnd: chunk[chunk.length - 1].n, layout: 'full', payload,
     });
   });
   return scenes;
@@ -557,7 +567,7 @@ export function scenesFromSpeech(
   }
   return merged.map((s, i) => ({
     id: 'scene-' + (i + 1) + '-' + Math.round(s.start * 100),
-    index: i, type: i % 3 === 2 ? 'full' : (i === 0 ? 'full' : 'steps'),
+    index: i, type: i % 4 === 3 ? 'steps' : 'full', layout: 'full',
     start: i === 0 ? 0 : s.start,
     end: i + 1 < merged.length ? merged[i + 1].start : duration,
     transcript: '', lines: [], wordStart: 0, wordEnd: 0,

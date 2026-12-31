@@ -27,7 +27,7 @@ import {
 } from './styleRegistry';
 import { TEMPLATE_CONFIGS } from './templates';
 import { sfxSchedule, type SfxKind } from './sfx';
-import { loadProjectFile, loadProjectState, saveProjectFile, saveProjectState } from './persist';
+import { MAX_SAVED_BYTES, clearLegacyProjectFile, deleteSavedProject, listSavedProjects, loadProjectFile, loadProjectState, loadSavedProject, saveProjectState, saveSavedProject, type SavedProjectMeta } from './persist';
 import { FACE_SAFE_DEFAULT, STAGE_H, STAGE_W, drawSceneFrame, faceSafeFraming, type Framing, type SceneOverlay } from './sceneDraw';
 
 const STEPS = ['Video', 'AI', 'Edit', 'MP4'] as const;
@@ -81,11 +81,18 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   // Header corner hamburger -> sidebar side theke khule, update ekhanei.
   useEffect(() => {
     const open = () => setMenuOpen(true);
+    const home = () => {
+      setMenuOpen(false); setStep(0);
+      videoRef.current?.pause();
+      void listSavedProjects().then(setSavedProjects);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
     window.addEventListener('atlas-editor-menu', open);
+    window.addEventListener('atlas-editor-home', home);
     // Canvas font ready: Baloo Da 2 800 load na hole fallback font-e
     // prothom frame ulta-palta dekhay.
     try { void document.fonts?.load('800 64px "Baloo Da 2"'); void document.fonts?.load('600 36px "Baloo Da 2"'); } catch { /* ignore */ }
-    return () => window.removeEventListener('atlas-editor-menu', open);
+    return () => { window.removeEventListener('atlas-editor-menu', open); window.removeEventListener('atlas-editor-home', home); };
   }, []);
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
@@ -150,6 +157,10 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const [removeCut, setRemoveCut] = useState<{ start: number; end: number }[]>([]);
   const [reshuffle, setReshuffle] = useState(0);
   const [projectTitle, setProjectTitle] = useState('');
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [savedProjects, setSavedProjects] = useState<SavedProjectMeta[]>([]);
+  const newVideoInputRef = useRef<HTMLInputElement>(null);
+  const pendingSavedRef = useRef<SavedProjectMeta | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const softTimerRef = useRef<number | null>(null);
@@ -161,6 +172,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   const fileKeyRef = useRef('');
   const restoredRef = useRef(false);
   const restoreTimeRef = useRef(0);
+  const framingLockedRef = useRef(false); // user marking / saved marking poster auto-detect diye paltabe na
+  const pinchRef = useRef<{ dist: number; ringSize: number } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const downPosRef = useRef<{x:number;y:number}|null>(null);
   const analyzedKeyRef = useRef('');
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -222,21 +236,77 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setFontFamily(s.font.display);
   }, []);
 
+  const applySavedState = useCallback((saved: any, id: string) => {
+    setProjectId(id);
+    if (saved?.styleId) setStyleId(saved.styleId);
+    if (saved?.accent) setAccent(saved.accent);
+    if (saved?.framing) { setFraming(saved.framing); framingLockedRef.current = true; }
+    setScenes(Array.isArray(saved?.scenes) ? saved.scenes : []);
+    setWords(Array.isArray(saved?.words) ? saved.words : []);
+    setJsonText(saved?.jsonText || '');
+    setProjectTitle(saved?.projectTitle || '');
+    setRemoveCut(Array.isArray(saved?.removeCut) ? saved.removeCut : []);
+    if (saved?.tab) setTab(saved.tab);
+    setKeepWhole(!!saved?.keepWhole);
+    if (saved?.pauseMode) setPauseMode(saved.pauseMode);
+    if (typeof saved?.time === 'number' && saved.time > 0) { restoreTimeRef.current = saved.time; setTime(saved.time); }
+    const hasScenes = Array.isArray(saved?.scenes) && saved.scenes.length > 0;
+    setStep(hasScenes ? 2 : saved?.jsonText ? 1 : 0);
+  }, []);
+  const openSavedProject = useCallback(async (meta: SavedProjectMeta) => {
+    const loaded = await loadSavedProject(meta.id);
+    if (!loaded) { setNote('Saved kaj pawa jayni'); return; }
+    if (!loaded.file) {
+      pendingSavedRef.current = loaded.meta;
+      setNote('Boro video cache cap-er karone rakha hoyni — ek video select korun, JSON shoho edit fire ashbe');
+      newVideoInputRef.current?.click();
+      return;
+    }
+    const f = loaded.file;
+    fileKeyRef.current = `${f.name}:${f.size}:${f.lastModified}`;
+    analyzedKeyRef.current = '';
+    setFile(f); setDuration(0); setSamples(null); setParts([]); setSilence(null); setDownload(null);
+    setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
+    applySavedState(loaded.meta.state, loaded.meta.id);
+    saveProjectState({ ...loaded.meta.state, projectId: loaded.meta.id, fileName: f.name });
+    void clearLegacyProjectFile();
+    setNote('Saved edit khullo — JSON shoho ager kaj');
+  }, [applySavedState]);
+  const removeSavedProject = useCallback(async (id: string) => {
+    await deleteSavedProject(id);
+    setSavedProjects(await listSavedProjects());
+    setNote('Saved kaj delete holo — site data komlo');
+  }, []);
+
   /* ---------- upload (browser-ei, duplicate nai) ---------- */
-  const acceptFile = useCallback((f: File | null | undefined, fromHome = false) => {
+  const acceptFile = useCallback((f: File | null | undefined, fromHome = false, forceNew = false) => {
     if (!f) return;
     if (!f.type.startsWith('video/') && !f.type.startsWith('audio/')) { setNote('শুধু ভিডিও ফাইল দিন'); return; }
     const key = `${f.name}:${f.size}:${f.lastModified}`;
-    if (key === fileKeyRef.current) { setNote('এই ভিডিওটাই আছে — duplicate copy বানানো হয়নি'); return; }
+    const pending = pendingSavedRef.current;
+    if (!pending && !forceNew && key === fileKeyRef.current) { setNote('এই ভিডিওটাই আছে — duplicate copy বানানো হয়নি'); return; }
     fileKeyRef.current = key;
-    void saveProjectFile(f);
-    setFile(f); setScenes([]); setWords([]); setDownload(null); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
+    analyzedKeyRef.current = '';
+    void clearLegacyProjectFile(); // duplicate copy na — cache cap
+    setFile(f); setOverlays([]); setSelectedId(null); setDuration(0); setSamples(null); setParts([]); setSilence(null);
+    setDownload(null);
     setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
-    setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
+    if (pending) {
+      pendingSavedRef.current = null;
+      applySavedState(pending.state, pending.id);
+      saveProjectState({ ...pending.state, projectId: pending.id, fileName: f.name });
+      setNote('Saved edit fire elo — JSON shoho');
+    } else {
+      framingLockedRef.current = false;
+      setProjectId('project-' + Date.now().toString(36));
+      setScenes([]); setWords([]); setJsonText(''); setProjectTitle(''); setRemoveCut([]);
+      setTime(0); setKeepWhole(false); setFraming(FACE_SAFE_DEFAULT);
+      setNote(`ভিডিও load হলো: ${f.name} — ring/framing ঠিক করে Looks right চাপুন`);
+      setStep(0);
+    }
     if (!fromHome) props.onVideo(f);
-    setStep(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [applySavedState]);
 
   useEffect(() => { if (props.initialFile) acceptFile(props.initialFile, true); }, [props.initialFile, acceptFile]);
   // Refresh persist: video + scene + style + step fire ashe, homepage na.
@@ -244,17 +314,28 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   useEffect(() => {
     (async () => {
       const saved = loadProjectState();
-      const f = saved ? await loadProjectFile() : null;
-      if (saved && f && !props.initialFile) {
+      const savedRec = saved?.projectId ? await loadSavedProject(saved.projectId) : null;
+      const f = savedRec?.file || (saved ? await loadProjectFile() : null);
+      setSavedProjects(await listSavedProjects());
+      if (saved && !f && !props.initialFile && savedRec?.meta) {
+        pendingSavedRef.current = savedRec.meta;
+        applySavedState(saved, savedRec.meta.id); setStep(0);
+        setNote('Boro video cache cap-er karone rakha hoyni — Saved theke video select korlei JSON shoho edit fire ashbe');
+      } else if (saved && f && !props.initialFile) {
         fileKeyRef.current = `${f.name}:${f.size}:${f.lastModified}`;
         setFile(f); setUrl(URL.createObjectURL(f));
         if (saved.styleId) { setStyleId(saved.styleId); }
         if (saved.accent) setAccent(saved.accent);
-        if (saved.framing) setFraming(saved.framing);
+        if (saved.framing) { setFraming(saved.framing); framingLockedRef.current = true; }
         if (Array.isArray(saved.scenes)) setScenes(saved.scenes);
         if (Array.isArray(saved.words)) setWords(saved.words);
         if (saved.jsonText) setJsonText(saved.jsonText);
         if (saved.projectTitle) setProjectTitle(saved.projectTitle);
+        const restoredId = saved.projectId || 'project-' + Date.now().toString(36);
+        setProjectId(restoredId);
+        // Purono current project Saved list-e migrate (JSON shoho)
+        setSavedProjects(await saveSavedProject(restoredId, f, { ...saved, projectId: restoredId }));
+        void clearLegacyProjectFile(); // ek copy-i thakbe, duplicate na
         if (saved.tab) setTab(saved.tab);
         setKeepWhole(!!saved.keepWhole);
         if (typeof saved.step === 'number') setStep(Math.min(3, Math.max(0, saved.step)));
@@ -267,12 +348,17 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
   }, []);
   useEffect(() => {
     if (!restoredRef.current || !file) return;
-    const t = setTimeout(() => saveProjectState({
+    const state = {
       step, tab, styleId, accent, framing, scenes, words, jsonText,
-      projectTitle, keepWhole, fileName: file.name, time: videoRef.current?.currentTime || time,
-    }), 400);
+      projectTitle, keepWhole, pauseMode, removeCut, projectId,
+      fileName: file.name, time: videoRef.current?.currentTime || time,
+    };
+    const t = setTimeout(() => {
+      saveProjectState(state);
+      if (projectId) void saveSavedProject(projectId, file, state).then(setSavedProjects);
+    }, 500);
     return () => clearTimeout(t);
-  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole]);
+  }, [file, step, tab, styleId, accent, framing, scenes, words, jsonText, projectTitle, keepWhole, pauseMode, removeCut, projectId]);
   // Refresh-e jekhane chilo sekhane: proti 1s + pagehide-e time save
   useEffect(() => {
     const saveTime = () => {
@@ -347,7 +433,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
             if (n > sw * sh * 0.004) { fx = sx / n / sw; fy = sy / n / sh; fw = Math.min(0.8, Math.max(0.3, (maxX - minX) / sw)); fh = Math.min(0.6, Math.max(0.28, (maxY - minY) / sh)); found = true; }
           }
         }
-        if (found && !dead) {
+        if (found && !dead && !framingLockedRef.current) {
           // Face-safe: ring boro, zoom kom, offset clamp — forehead/ears clip na.
           setFraming((f) => faceSafeFraming({ cx: fx, cy: fy, w: fw, h: fh }, c.width, c.height, f.mode));
         }
@@ -373,7 +459,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       setSpeech(segs);
       setParts(splitParts(decoded.duration, segs));
       setSilence(analyzeSamples(decoded.samples, 16000, { mode: pauseMode }));
-      setNote(`অডিও তৈরি: ${fmt(decoded.duration)} · AI step-e Download audio + Copy prompt paben`);
+      setNote(`অডিও তৈরি: ${fmt(decoded.duration)} · AI step-e model choose kore Send chapben`);
     } catch (e: any) {
       setNote('অডিও analysis হয়নি: ' + (e?.message || e));
     } finally { setBusy(''); }
@@ -424,33 +510,22 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }, [samples, parts]);
 
-  /** Send audio+prompt ekshathe AI app-e (user order 2026-12-31).
-   * Phone-e Web Share: file+prompt share sheet diye Gemini/Claude/
-   * ChatGPT app-e jay. Desktop-e prompt clipboard + audio download +
-   * provider chat open (ChatGPT/Claude-e prompt URL-e boshe).
-   * Auto-send browser theke sombhob na — app-e send button user chapbe. */
+  /** Send click-e sorasori chosen app khule, share sheet na (user 2026-12-31).
+   * Prompt app-e boshe (ChatGPT/Claude/Gemini query) + clipboard-eo thake.
+   * Browser onno app-er bhitore audio file dhukate pare na — audio
+   * download hoye attach-ready thake, app-e attach kore send chapte hoy. */
   const sendToProvider = useCallback(async (pr: typeof PROVIDERS[number]) => {
     setProvider(pr);
     if (!samples || !parts.length) { setNote('Audio ekhono toiri hoyni — ektu wait korun'); return; }
-    const bytes = buildBeepWav(samples, parts);
-    const audioFile = new File([bytes.buffer as ArrayBuffer], 'atlas-reel-audio.wav', { type: 'audio/wav' });
-    try { await navigator.clipboard.writeText(prompt); } catch { /* share text-e prompt jabe */ }
-    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-    if (nav.share && nav.canShare?.({ files: [audioFile] })) {
-      try {
-        await nav.share({ files: [audioFile], text: prompt, title: 'ATLAS reel audio + prompt' });
-        setNote(`${pr.name} select korun share sheet theke — audio + prompt ekshathe jabe, tarpor send chapben`);
-        return;
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return;
-      }
-    }
+    try { await navigator.clipboard.writeText(prompt); } catch { /* URL-e prompt jabe */ }
     downloadAudio();
     const q = encodeURIComponent(prompt);
     const url = pr.id === 'chatgpt' ? `https://chatgpt.com/?q=${q}`
-      : pr.id === 'claude' ? `https://claude.ai/new?q=${q}` : pr.url;
+      : pr.id === 'claude' ? `https://claude.ai/new?q=${q}`
+      : pr.id === 'gemini' ? `https://gemini.google.com/app?q=${q}`
+      : `https://aistudio.google.com/prompts/new_chat?prompt=${q}`;
     window.open(url, '_blank', 'noreferrer');
-    setNote(`Audio download holo, prompt copy holo — ${pr.name}-e audio attach kore paste kore send korun`);
+    setNote(`${pr.name} khullo — prompt bosheche/copy hoyeche, download kora audio attach kore send korun`);
   }, [samples, parts, prompt, downloadAudio]);
 
   /* ---------- preview draw loop + silence-cut playback ---------- */
@@ -810,8 +885,47 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
           if (hit) { setElementId(hit.id); setTextEditId(null); return; }
           if (activeScene && py > 0.34) { setSelectedId(activeScene.id); setTextEditId(activeScene.id); setElementId(null); }
         }}
+        style={{ touchAction: step === 0 ? 'none' : 'pan-y' }}
         onPointerDown={(e) => {
           downPosRef.current = { x: e.clientX, y: e.clientY };
+          // Frame hat diye: ek angul drag = place, dui angul pinch = choto/boro. Slider nai.
+          if (step === 0 && framing.mode !== 'full') {
+            framingLockedRef.current = true;
+            const rect = e.currentTarget.getBoundingClientRect();
+            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointersRef.current.size === 2) {
+              const [a, b] = [...pointersRef.current.values()];
+              pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, ringSize: framing.ringSize };
+            }
+            const place = (cx: number, cy: number) => setFraming((fr) => ({
+              ...fr,
+              ringX: Math.min(0.9, Math.max(0.1, (cx - rect.left) / rect.width)),
+              ringY: Math.min(0.85, Math.max(0.08, (cy - rect.top) / rect.height)),
+            }));
+            if (pointersRef.current.size === 1) place(e.clientX, e.clientY);
+            const move = (ev: PointerEvent) => {
+              if (!pointersRef.current.has(ev.pointerId)) return;
+              pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+              const pts = [...pointersRef.current.values()];
+              if (pts.length >= 2 && pinchRef.current) {
+                const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+                const size = Math.min(60, Math.max(10, Math.round(pinchRef.current.ringSize * dist / pinchRef.current.dist)));
+                setFraming((fr) => ({ ...fr, ringSize: size }));
+                place((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+              } else place(ev.clientX, ev.clientY);
+            };
+            const up = (ev: PointerEvent) => {
+              pointersRef.current.delete(ev.pointerId);
+              if (pointersRef.current.size < 2) pinchRef.current = null;
+              window.removeEventListener('pointermove', move);
+              window.removeEventListener('pointerup', up);
+              window.removeEventListener('pointercancel', up);
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+            return;
+          }
           // Video screen-e angul rekhe upor-niche scroll hobe:
           // touch-action pan-y browser-ke scroll dey, drag handler
           // vertical intent dekhlei nijeke cancel kore.
@@ -928,7 +1042,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     ctx.restore();
   };
   const sceneStrip = scenes.length > 0 && (
-    <div className="cm-strip-wrap">
+    <div className="cm-strip-wrap cm-segment">
       <div className="cm-strip" ref={stripRef} aria-label="Scenes">
         <div className="cm-strip-inner" style={{ width: scenes.length * (THUMB_W + THUMB_GAP) }}>
           <div className="cm-strip-ticks" aria-hidden>
@@ -978,11 +1092,12 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
         // CutMaster: scene layout reshuffle (style same thake)
         pushHistory();
         setReshuffle((n) => n + 1);
-        setScenes((prev) => prev.map((sc, i) => {
-          const opts = layoutsForScene(sc);
-          const def = opts[(i * 5 + reshuffle * 3 + 2) % opts.length];
-          return applySceneLayout(sc, def);
-        }));
+        setScenes((prev) => prev.map((sc, i) => (
+          // Ghono ghono choto-boro na: beshir bhag full overlay, majhe majhe box
+          i % 4 === 3
+            ? { ...sc, layout: 'ring' as const, layoutName: undefined }
+            : { ...sc, layout: 'full' as const, layoutName: 'full-screen' }
+        )));
         setNote('Laying out the scenes… Same style, arranged differently');
       }}>Same style, arranged differently</button>)}
     </div>
@@ -992,12 +1107,9 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
     <div className="space-y-3">
       <div className="flex gap-2">{(['circular','rectangular'] as const).map((sh) => (
         <button key={sh} type="button" aria-pressed={framing.frameShape === sh || (!framing.frameShape && sh === 'circular')} className="cm-shape-btn"
-          onClick={() => setFraming((f) => ({ ...f, frameShape: sh }))}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
+          onClick={() => { framingLockedRef.current = true; setFraming((f) => ({ ...f, frameShape: sh })); }}>{sh === 'circular' ? 'Circular' : 'Rectangular'}</button>))}
       </div>
-      <label className="block text-xs">Ring size · {framing.ringSize}
-        <input className="w-full" type="range" min={10} max={60} value={framing.ringSize} aria-label="Ring size"
-          onChange={(e) => setFraming((f) => ({ ...f, ringSize: Number(e.target.value) }))} />
-      </label>
+      <p className="muted text-[13px]">Frame-e hat diye drag kore boshan. Dui angul pinch kore frame choto-boro korun — slider lagbe na.</p>
     </div>
   );
 
@@ -1207,75 +1319,102 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {busy && <p className="text-[13px] muted">{busy}</p>}
 
       {step === 0 && (
-        <section className="card space-y-4 p-4 sm:p-6">
-          <div className="space-y-2">
+        <div className="space-y-3">
+          <section className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Start">
             <h2 className="cm-headline">Talking video in.<br />Finished reel out.</h2>
-            <p className="muted text-sm">Drop a video, choose a style, and it builds itself. Word by word captions, jump cuts, motion graphics, b-roll. Nothing to install, nothing to upload.</p><p className="muted text-[12px]">Free to start · No watermark · Works in your browser · বাংলা + English · Your video never leaves this device</p>
-          </div>
-          <div className="space-y-2">
+            <p className="muted text-sm">Drop a video, choose a style, and it builds itself. Word by word captions, jump cuts, motion graphics, b-roll. Nothing to install, nothing to upload.</p>
+            <p className="muted text-[12px]">Free to start · No watermark · Works in your browser · বাংলা + English · Your video never leaves this device</p>
+          </section>
+
+          <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="New video">
+            <h3 className="section-title">New</h3>
+            <label className="btn flex min-h-[56px] cursor-pointer items-center justify-center text-base">
+              New video
+              <input ref={newVideoInputRef} type="file" accept="video/*" className="hidden" aria-label="New video file"
+                onChange={(e) => { acceptFile(e.target.files?.[0], false, true); e.target.value = ''; }} />
+            </label>
+            <p className="muted text-[12px]">Notun kaj shuru hobe. Ager kaj niche Saved list-e JSON shoho thakbe. Site data cap {Math.round(MAX_SAVED_BYTES / 1048576)} MB.</p>
+          </section>
+
+          <section className="card cm-segment space-y-3 p-4 sm:p-6" aria-label="Saved work">
+            <h3 className="section-title">Saved</h3>
+            {savedProjects.length === 0 ? (
+              <p className="muted text-sm">Saved kaj nai — New video diye shuru korun.</p>
+            ) : savedProjects.map((item) => (
+              <div key={item.id} className="cm-saved-row">
+                <button type="button" className="cm-saved-main" onClick={() => void openSavedProject(item)}
+                  aria-label={`Open saved edit ${item.title}`}>
+                  <b>{item.title}</b>
+                  <span className="muted">{item.fileName} · {(item.fileSize / 1048576).toFixed(1)} MB</span>
+                  <span className="muted">{new Date(item.updatedAt).toLocaleString()} · {item.sceneCount} scene · {item.hasJson ? 'JSON saved' : 'JSON nai'}{item.needsVideo ? ' · video abar select korte hobe' : ''}</span>
+                </button>
+                <button type="button" className="btn2" aria-label={`Delete saved edit ${item.title}`}
+                  onClick={() => void removeSavedProject(item.id)}>Delete</button>
+              </div>
+            ))}
+          </section>
+
+          <section className="card cm-segment space-y-2 p-4 sm:p-6" aria-label="Style">
             <h3 className="section-title">Edit Video</h3>
             {stylePicker()}
-          </div>
-          <label className="cm-drop">
-            <span className="text-base font-bold">{file ? 'Choose another video' : 'Drop your video here'}</span>
-            <span className="muted text-sm">or click to choose — one person talking, upright 9:16 works best</span>
-            <input type="file" accept="video/*" className="hidden"
-              onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
-          {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
-          {file && (
-            <>
-              <h4 className="font-bold">Put the ring around the head</h4><p className="muted text-[12px]">Drag on the picture to place it. Everything from hair to chin should be inside.</p>
-              <div className="cm-frame-grid">
-                <div>{preview}</div>
-                <div className="space-y-3">{framingControls}</div>
-              </div>
-              <div className="flex gap-2">
-                <label className="btn2 flex min-h-[56px] flex-1 cursor-pointer items-center justify-center text-base">
-                  Another video
-                  <input type="file" accept="video/*" className="hidden"
-                    onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
-                <button className="btn min-h-[56px] flex-1 text-base" disabled={!!busy} onClick={() => setStep(1)}>
-                  Looks right
-                </button>
-              </div>
-            </>
-          )}
-        </section>
+          </section>
+
+          <section className="card cm-segment space-y-4 p-4 sm:p-6" aria-label="Video and frame">
+            <label className="cm-drop">
+              <span className="text-base font-bold">{file ? 'Choose another video' : 'Drop your video here'}</span>
+              <span className="muted text-sm">or click to choose — one person talking, upright 9:16 works best</span>
+              <input type="file" accept="video/*" className="hidden"
+                onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {file && <p className="text-sm">{file.name} · {(file.size / 1048576).toFixed(1)} MB{duration ? ` · ${fmt(duration)}` : ''}</p>}
+            {file && (
+              <>
+                <h4 className="font-bold">Put the ring around the head</h4>
+                <p className="muted text-[12px]">Drag on the picture to place it. Pinch with two fingers to make the frame smaller or bigger. Everything from hair to chin should be inside.</p>
+                <div className="cm-frame-grid">
+                  <div>{preview}</div>
+                  <div className="space-y-3">{framingControls}</div>
+                </div>
+                <div className="flex gap-2">
+                  <label className="btn2 flex min-h-[56px] flex-1 cursor-pointer items-center justify-center text-base">
+                    Another video
+                    <input type="file" accept="video/*" className="hidden"
+                      onChange={(e) => { acceptFile(e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  <button className="btn min-h-[56px] flex-1 text-base" disabled={!!busy} onClick={() => setStep(1)}>
+                    Looks right
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       )}
 
       {step === 1 && (
-        <section className="card space-y-4 p-4 sm:p-6">
+        <section className="card cm-segment space-y-4 p-4 sm:p-6">
           <h3 className="text-xl font-extrabold">2. Give it to the AI</h3>
-          <p className="muted text-sm">Send chaple audio + prompt ekshathe AI app-e jabe. Answer copy kore ekhane paste korun.</p>
-          <p className="label">Send audio + prompt</p>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Send to AI">
-            {PROVIDERS.map((pr) => (
-              <button key={pr.id} className={provider.id === pr.id ? 'btn min-h-[56px] text-base' : 'btn2 min-h-[56px] text-base'}
-                aria-pressed={provider.id === pr.id} disabled={!samples || !!busy}
-                onClick={() => void sendToProvider(pr)}>
-                Send {pr.name}
-              </button>
-            ))}
+          <p className="muted text-sm">Age model choose korun, pore Send chaple sorasori oi app khulbe. Answer copy kore ekhane paste korun.</p>
+          <div className="card cm-segment space-y-3 p-4" aria-label="Choose AI model">
+            <p className="label">1. Choose model</p>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Choose AI model">
+              {PROVIDERS.map((pr) => (
+                <button key={pr.id} role="radio" aria-checked={provider.id === pr.id}
+                  className={provider.id === pr.id ? 'btn min-h-[56px] text-base' : 'btn2 min-h-[56px] text-base'}
+                  onClick={() => setProvider(pr)}>
+                  {pr.name}
+                </button>
+              ))}
+            </div>
+            <p className="muted text-sm">{provider.hint}</p>
           </div>
-          <p className="muted text-sm">{provider.hint} Send chaple audio file + prompt ekshathe jabe.</p>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn2 min-h-[44px] flex-1" disabled={!samples || !!busy} onClick={downloadAudio}>
-              Download audio
+          <div className="card cm-segment space-y-3 p-4" aria-label="Send audio and prompt">
+            <p className="label">2. Send audio + prompt</p>
+            <button className="btn min-h-[60px] w-full text-lg" disabled={!samples || !!busy}
+              onClick={() => void sendToProvider(provider)}>
+              Send {provider.name}
             </button>
-            <button className="btn2 min-h-[44px] flex-1" disabled={!parts.length} onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(prompt);
-                setPromptFallback(false);
-                setNote(`Prompt copy holo — ${provider.name}-e audio-r sathe paste korun`);
-              } catch {
-                setPromptFallback(true);
-                setNote('Clipboard hoyni — nicher prompt select kore copy korun');
-              }
-            }}>
-              Copy prompt
-            </button>
+            <p className="muted text-[12px]">Send click-e sorasori {provider.name} app khulbe, share sheet na. Prompt boshe/copy thakbe, audio download hoye attach-ready thakbe.</p>
           </div>
           {busy && <p className="muted text-sm">{busy}</p>}
           {!busy && parts.length > 0 && (
@@ -1349,7 +1488,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
       {step === 2 && (
         <section className="space-y-3">
          <div className="cm-edit-grid">
-          <div className="card space-y-3 p-4 cm-preview-col">
+          <div className="card cm-segment space-y-3 p-4 cm-preview-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button className="btn2" onClick={() => setStep(1)}>Back</button>
               <h3 className="min-w-0 flex-1 truncate text-xl font-extrabold">{projectTitle || 'Make it yours'}</h3>
@@ -1413,7 +1552,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
 
           {/* Video/framing-er niche option button agger moto (user 2026-12-31);
               sidebar drawer extra hishebe thakbe. */}
-          <div className="card space-y-3 p-4 cm-below-controls" aria-label="Edit options">
+          <div className="card cm-segment space-y-3 p-4 cm-below-controls" aria-label="Edit options">
             {editControls('below')}
           </div>
 
@@ -1435,7 +1574,7 @@ export default function CutMasterFlow(props: CutMasterFlowProps) {
                 onDrop={() => { if (dragId) reorderScene(dragId, s.id); setDragId(null); }}
                 onClick={() => { setSelectedId(s.id); seek(s.start + 0.01); }}
                 onDoubleClick={() => setEditingId(s.id)}
-                className="card cursor-pointer space-y-2 p-3"
+                className="card cm-segment cursor-pointer space-y-2 p-3"
                 style={selectedId === s.id ? { outline: `2px solid ${accent}` } : undefined}>
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
                   <span aria-hidden className="flex h-14 w-9 shrink-0 flex-col items-center justify-center rounded text-[10px] font-bold"
